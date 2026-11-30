@@ -400,11 +400,8 @@ export function PracticesEditor({ frequency }: { frequency: Frequency }) {
             Пусто – один вариант на всю стихию. Число – столько недель, потом следующий, по кругу. У варианта можно
             поставить своё число: у одного типа 3 недели, у другого месяц.
             {frequency === "awareness" ? " Осознания не сменяют друг друга: каждое видно со своего дня." : ""}
-            {draft.alternation === "first"
-              ? " Когда недели медитации на качество силы закончились, до конца стихии идёт медитация на слабую стихию. Пусто – медитация на качество силы на всю стихию."
-              : ""}
-            {draft.alternation === "second"
-              ? " Начинается, когда закончилась медитация на качество силы, и идёт до конца стихии. Вместе их нет."
+            {draft.alternation === "first" || draft.alternation === "second"
+              ? " Медитация на качество силы и медитация на слабую стихию чередуются. Сколько недель держится каждая – это число или число у варианта. Пусто – эта медитация на всю стихию. Вместе их нет."
               : ""}
           </p>
         </div>
@@ -473,7 +470,7 @@ export function PracticesEditor({ frequency }: { frequency: Frequency }) {
                           {item.variants.length > 0 ? ` · вариантов: ${item.variants.length}` : item.body ? "" : " · без текста"}
                           {item.frequency !== "daily" ? (item.spanWeeks ? ` · ${item.spanWeeks} нед.` : " · на стихию") : ""}
                           {item.variants.some((variant) => variant.spanWeeks) ? " · у вариантов свои недели" : ""}
-                          {item.alternation === "second" ? " · сменяет медитацию на качество силы" : ""}
+                          {item.alternation === "second" ? " · чередуется с медитацией на качество силы" : ""}
                           {item.frequency !== "awareness" && !item.allowTogether ? " · не вместе" : ""}
                         </span>
                       </span>
