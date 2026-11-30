@@ -44,6 +44,22 @@ function reachFields(card: AccessCardDto | null) {
   };
 }
 
+/** Одна строка вместо открытых полей: куда писать и что уже записано. */
+function reachSummary(preferred: PreferredChannel, nick: string, phone: string) {
+  const channel = preferred === "viber" ? "Viber" : "Telegram";
+  const saved = [nick.trim(), phone.trim()].filter(Boolean);
+  const username = nick.trim().replace(/^@/, "");
+  const number = phone.replace(/[\s()-]/g, "");
+  const canWrite =
+    preferred === "telegram" ? /^[a-zA-Z0-9_]{5,32}$/.test(username) : /^\+\d{7,15}$/.test(number);
+  if (saved.length === 0) return { text: "Контакт не указан", canWrite: false };
+  const details = saved.join(" · ");
+  return {
+    text: canWrite ? `Написать в ${channel} · ${details}` : `${channel} · ${details}`,
+    canWrite,
+  };
+}
+
 /** Текст для чата, когда срок подходит или уже закончился. */
 function renewalText(card: AccessCardDto): string | null {
   const { status } = card;
@@ -78,6 +94,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
   const [preferred, setPreferred] = useState<PreferredChannel>(start.preferred);
   const [nick, setNick] = useState(start.nick);
   const [phone, setPhone] = useState(start.phone);
+  const [editingReach, setEditingReach] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(() => {
@@ -141,6 +158,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
     if (isStaticPrototype && card) {
       const telegram = nick.trim().replace(/^@/, "").toLowerCase();
       setCard({ ...card, reach: { telegram: telegram || null, phone: phone.trim() || null, preferred } });
+      setEditingReach(false);
       return;
     }
     setPending(true);
@@ -154,11 +172,33 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
       setPreferred(fields.preferred);
       setNick(fields.nick);
       setPhone(fields.phone);
+      setEditingReach(false);
     } catch (saveError) {
       setError((saveError as Error).message);
     } finally {
       setPending(false);
     }
+  }
+
+  function applyReach(next: AccessCardDto | null) {
+    const fields = reachFields(next);
+    setPreferred(fields.preferred);
+    setNick(fields.nick);
+    setPhone(fields.phone);
+  }
+
+  function openReach() {
+    applyReach(card);
+    setError(null);
+    setCopied(false);
+    setEditingReach(true);
+  }
+
+  function closeReach() {
+    applyReach(card);
+    setError(null);
+    setCopied(false);
+    setEditingReach(false);
   }
 
   function writeToPerson() {
@@ -192,6 +232,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
 
   const status = card?.status;
   const tone = status ? statusView(status).className : "";
+  const summary = reachSummary(preferred, nick, phone);
 
   return (
     <div className="mx-auto max-w-xl space-y-5">
@@ -231,12 +272,29 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
             )}
           </div>
 
-          {status.kind !== "staff" && (
+          {status.kind !== "staff" && !editingReach && (
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                className={cn(
+                  "min-h-11 min-w-0 truncate text-left text-sm",
+                  summary.canWrite ? "text-primary" : "text-muted-foreground",
+                )}
+                onClick={summary.canWrite ? writeToPerson : openReach}
+              >
+                {summary.text}
+              </button>
+              <button type="button" className="min-h-11 shrink-0 text-sm text-muted-foreground" onClick={openReach}>
+                Редактировать
+              </button>
+            </div>
+          )}
+          {copied && !editingReach && (
+            <p className="text-sm text-muted-foreground">Текст сообщения скопирован – вставьте его в чат</p>
+          )}
+
+          {status.kind !== "staff" && editingReach && (
             <div className="space-y-3">
-              <Button variant="outline" className="h-12 w-full text-base" onClick={writeToPerson}>
-                {preferred === "viber" ? "Написать в Viber" : "Написать в Telegram"}
-              </Button>
-              {copied && <p className="text-sm text-muted-foreground">Текст сообщения скопирован – вставьте его в чат</p>}
               <div className="flex gap-2">
                 {(
                   [
@@ -272,9 +330,14 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
                   onChange={(event) => setPhone(event.target.value)}
                 />
               </div>
-              <Button variant="secondary" className="h-11 w-full" disabled={pending} onClick={() => void saveReach()}>
-                Сохранить
-              </Button>
+              <div className="flex items-center justify-end gap-3">
+                <button type="button" className="min-h-11 text-sm text-muted-foreground" onClick={closeReach}>
+                  Отмена
+                </button>
+                <Button variant="secondary" size="sm" disabled={pending} onClick={() => void saveReach()}>
+                  Сохранить
+                </Button>
+              </div>
             </div>
           )}
 
