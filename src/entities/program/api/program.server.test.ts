@@ -273,14 +273,14 @@ describe("Варианты практик", () => {
         await Promise.all(weekly.map(async (item) => (await shownBody(item.title, item.variantId)) ?? item.title)),
       );
     }
-    // 3 недели медитация 1, потом 2 недели слабая стихия, потом медитация 2. Зарядка рядом всегда.
+    // 3 недели медитация 1, 2 недели медитация 2, потом слабая стихия, назад не возвращаемся. Зарядка рядом всегда.
     expect(weeks).toEqual([
       ["Медитация 1", "Полный цикл зарядки"],
       ["Медитация 1", "Полный цикл зарядки"],
       ["Медитация 1", "Полный цикл зарядки"],
-      ["Медитация на слабую стихию", "Полный цикл зарядки"],
-      ["Медитация на слабую стихию", "Полный цикл зарядки"],
       ["Медитация 2", "Полный цикл зарядки"],
+      ["Медитация 2", "Полный цикл зарядки"],
+      ["Медитация на слабую стихию", "Полный цикл зарядки"],
     ]);
   });
 
@@ -363,21 +363,23 @@ describe("Варианты практик", () => {
     expect(shown).toEqual(["Металл", "Металл", "Огонь", "Огонь", "Металл"]);
   });
 
-  it("первый месяц: медитация на качество с 8-го дня, осознание на слабую стихию с 15-го, медитация на слабую со второго месяца", async () => {
+  it("первый месяц: медитация на качество с 8-го дня, осознание на слабую стихию с 15-го, медитация на слабую – когда закончилась медитация на качество", async () => {
     await savePractice(manager, {
       title: "Медитация на качество силы",
       frequency: "weekly",
       position: 1,
       opensOnDay: 8,
-      spanWeeks: 3,
       alternation: "first",
-      variants: [{ body: "Качество", typeIds: [HEALER] }],
+      variants: [
+        { body: "Качество", typeIds: [HEALER], spanWeeks: 3 },
+        { body: "Качество Идеалиста", typeIds: [IDEALIST], spanWeeks: 1 },
+      ],
     });
     await savePractice(manager, {
       title: "Медитация на слабую стихию",
       frequency: "weekly",
       position: 2,
-      opensOnDay: 29,
+      opensOnDay: 8,
       alternation: "second",
       variants: [{ body: "Медитация Металл", weakElement: "metal" }],
     });
@@ -413,6 +415,17 @@ describe("Варианты практик", () => {
       ["Качество", "Осознание Металл"],
       ["Медитация Металл", "Осознание Металл"],
     ]);
+
+    // У Идеалиста медитация на качество одна неделя – со следующей недели уже медитация на слабую стихию.
+    const vera = await createPerson("Вера");
+    await saveMyTypeTest(vera, { group1: "В", group2: "2" });
+    await saveMyBirthDate(vera, "1988-03-15");
+    const veraWeeks = [];
+    for (const programDay of [1, 8, 15]) {
+      const meditation = (await getMyProgram(vera, day(programDay))).weekly.find((item) => item.title.startsWith("Медитация"));
+      veraWeeks.push(meditation ? await shownBody(meditation.title, meditation.variantId) : "–");
+    }
+    expect(veraWeeks).toEqual(["–", "Качество Идеалиста", "Медитация Металл"]);
   });
 
   it("вариант на стихию года – по текущей стихии, у всех типов один", async () => {

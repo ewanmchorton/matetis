@@ -238,6 +238,31 @@ function rotationKey(item: Practice): string | null {
   return null;
 }
 
+/**
+ * Медитации: сначала медитация на качество силы – столько недель, сколько задано у её вариантов,
+ * потом медитация на слабую стихию до конца стихии. К медитации на качество силы не возвращаемся.
+ * Пустое число недель у медитации на качество силы – она на всю стихию.
+ */
+function meditationStep(ordered: Practice[], person: Person, since: number): Step {
+  const first = ordered.filter((item) => item.alternation === "first").flatMap((item) => contentsOf(item, person));
+  const then = interleave(ordered.filter((item) => item.alternation !== "first").map((item) => contentsOf(item, person)));
+  const firstWeeks = first.length === 0 ? 0 : slotWeeks(first.map((step) => step.span));
+  if (then.length === 0 || firstWeeks === null || since < firstWeeks) {
+    return first[chainPosition(first.map((step) => step.span), since).index];
+  }
+  return then[chainPosition(then.map((step) => step.span), since - firstWeeks).index];
+}
+
+/** Сколько недель занимают шаги вместе. Есть шаг без числа недель – на всю стихию (null). */
+function slotWeeks(spans: (number | null)[]): number | null {
+  let total = 0;
+  for (const span of spans) {
+    if (typeof span !== "number" || !Number.isInteger(span) || span < 1) return null;
+    total += span;
+  }
+  return total;
+}
+
 /** Какая практика из пары видна в этот день. Остальные из пары не показываются. */
 function activeInGroups(practices: Practice[], person: Person, programDay: number): Map<string, VisiblePractice> {
   const groups = new Map<string, Practice[]>();
@@ -257,7 +282,7 @@ function activeInGroups(practices: Practice[], person: Person, programDay: numbe
     if (steps.length === 0) continue;
     const anchor = Math.min(...steps.map((step) => step.item.opensOnDay));
     const since = programWeek(programDay) - programWeek(anchor);
-    let chosen = steps[chainPosition(steps.map((step) => step.span), since).index];
+    let chosen = key === "meditation" ? meditationStep(ordered, person, since) : steps[chainPosition(steps.map((step) => step.span), since).index];
     if (chosen.item.opensOnDay > programDay) {
       chosen = steps.find((step) => step.item.opensOnDay <= programDay) ?? chosen;
     }
