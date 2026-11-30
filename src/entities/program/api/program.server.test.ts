@@ -363,6 +363,58 @@ describe("Варианты практик", () => {
     expect(shown).toEqual(["Металл", "Металл", "Огонь", "Огонь", "Металл"]);
   });
 
+  it("первый месяц: медитация на качество с 8-го дня, осознание на слабую стихию с 15-го, медитация на слабую со второго месяца", async () => {
+    await savePractice(manager, {
+      title: "Медитация на качество силы",
+      frequency: "weekly",
+      position: 1,
+      opensOnDay: 8,
+      spanWeeks: 3,
+      alternation: "first",
+      variants: [{ body: "Качество", typeIds: [HEALER] }],
+    });
+    await savePractice(manager, {
+      title: "Медитация на слабую стихию",
+      frequency: "weekly",
+      position: 2,
+      opensOnDay: 29,
+      alternation: "second",
+      variants: [{ body: "Медитация Металл", weakElement: "metal" }],
+    });
+    await savePractice(manager, {
+      title: "Осознание по книге «2 жизни»",
+      frequency: "awareness",
+      position: 1,
+      spanWeeks: 2,
+      variants: [{ body: "Про две жизни", typeIds: [HEALER] }],
+    });
+    await savePractice(manager, {
+      title: "Осознание на слабую стихию",
+      frequency: "awareness",
+      position: 2,
+      opensOnDay: 15,
+      variants: [{ body: "Осознание Металл", weakElement: "metal" }],
+    });
+    await saveMyBirthDate(anna, "1988-03-15");
+    const shown = [];
+    for (const programDay of [1, 8, 15, 22, 28, 29]) {
+      const { weekly, awareness } = await getMyProgram(anna, day(programDay));
+      const meditation = weekly.find((item) => item.title.startsWith("Медитация"));
+      shown.push([
+        meditation ? await shownBody(meditation.title, meditation.variantId) : "–",
+        await shownBody(awareness[0].title, awareness[0].variantId),
+      ]);
+    }
+    expect(shown).toEqual([
+      ["–", "Про две жизни"],
+      ["Качество", "Про две жизни"],
+      ["Качество", "Осознание Металл"],
+      ["Качество", "Осознание Металл"],
+      ["Качество", "Осознание Металл"],
+      ["Медитация Металл", "Осознание Металл"],
+    ]);
+  });
+
   it("вариант на стихию года – по текущей стихии, у всех типов один", async () => {
     await savePractice(manager, {
       title: "Полный цикл зарядки",
