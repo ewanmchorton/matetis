@@ -19,22 +19,11 @@ import { TeamBlock } from "./team-block";
 
 type Term = "1" | "3" | "12" | "until";
 
-const termButton: Record<Term, string> = {
-  "1": "+1 месяц",
-  "3": "+3 месяца",
-  "12": "+12 месяцев",
-  until: "Продлить до даты",
-};
-
 const otherTerms: { term: Term; label: string }[] = [
   { term: "3", label: "3 мес" },
   { term: "12", label: "12 мес" },
   { term: "until", label: "до даты" },
 ];
-
-function centsToInput(cents: number | null | undefined) {
-  return cents === null || cents === undefined ? "" : String(cents / 100);
-}
 
 function reachFields(card: AccessCardDto | null) {
   return {
@@ -89,7 +78,6 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
   const [pending, setPending] = useState(false);
   const start = reachFields(preview);
   const [term, setTerm] = useState<Term>("1");
-  const [amount, setAmount] = useState(preview ? centsToInput(preview.suggestedAmounts["1"]) : "");
   const [until, setUntil] = useState("");
   const [preferred, setPreferred] = useState<PreferredChannel>(start.preferred);
   const [nick, setNick] = useState(start.nick);
@@ -102,7 +90,6 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
     request<AccessCardDto>("/api/admin/access/person", { method: "POST", body: JSON.stringify({ contact }) })
       .then((loaded) => {
         setCard(loaded);
-        setAmount(centsToInput(loaded.suggestedAmounts["1"]));
         const fields = reachFields(loaded);
         setPreferred(fields.preferred);
         setNick(fields.nick);
@@ -113,12 +100,6 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
 
   useEffect(load, [load]);
 
-  function chooseTerm(next: Term) {
-    setTerm(next);
-    setError(null);
-    setAmount(next === "until" || !card ? "" : centsToInput(card.suggestedAmounts[next]));
-  }
-
   async function act(path: string, body: Record<string, unknown>) {
     setPending(true);
     setError(null);
@@ -127,7 +108,6 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
       setCard(updated);
       setTerm("1");
       setUntil("");
-      setAmount(centsToInput(updated.suggestedAmounts["1"]));
       onChanged();
     } catch (actError) {
       setError((actError as Error).message);
@@ -136,15 +116,13 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
     }
   }
 
-  function extend() {
-    const euros = Number(amount.replace(",", "."));
-    if (amount.trim() === "" || !Number.isFinite(euros) || euros < 0) return setError("Укажите сумму");
-    const amountCents = Math.round(euros * 100);
-    if (term === "until") {
-      if (!until) return setError("Укажите дату окончания");
-      return act("/api/admin/access/periods", { until: new Date(`${until}T23:59:59`).toISOString(), amountCents });
-    }
-    return act("/api/admin/access/periods", { months: Number(term), amountCents });
+  function openMonths(months: 1 | 3 | 12) {
+    void act("/api/admin/access/periods", { months });
+  }
+
+  function openUntil() {
+    if (!until) return setError("Укажите дату окончания");
+    void act("/api/admin/access/periods", { until: new Date(`${until}T23:59:59`).toISOString() });
   }
 
   function close() {
@@ -343,41 +321,50 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
 
           {status.kind !== "staff" && (
             <div className="space-y-3">
-              {term === "until" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="access-until">Доступ до</Label>
-                  <Input id="access-until" type="date" value={until} onChange={(event) => setUntil(event.target.value)} />
-                </div>
+              {term === "until" ? (
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="access-until">Доступ до</Label>
+                    <Input id="access-until" type="date" value={until} onChange={(event) => setUntil(event.target.value)} />
+                  </div>
+                  <Button className="h-12 w-full text-base" disabled={pending} onClick={openUntil}>
+                    {status.kind === "request" || status.kind === "none" ? "Одобрить до даты" : "Продлить до даты"}
+                  </Button>
+                </>
+              ) : (
+                <Button className="h-12 w-full text-base" disabled={pending} onClick={() => openMonths(1)}>
+                  {status.kind === "request" || status.kind === "none" ? "Одобрить на 1 месяц" : "+1 месяц"}
+                </Button>
               )}
-              <div className="space-y-1.5">
-                <Label htmlFor="access-amount">Сумма, €</Label>
-                <Input
-                  id="access-amount"
-                  inputMode="decimal"
-                  value={amount}
-                  placeholder="Введите сумму"
-                  onChange={(event) => setAmount(event.target.value)}
-                />
-              </div>
-              <Button className="h-12 w-full text-base" disabled={pending} onClick={() => void extend()}>
-                {termButton[term]}
-              </Button>
               <p className="text-center text-sm text-muted-foreground">
                 Другой срок:{" "}
-                {(term === "1" ? otherTerms : [{ term: "1" as Term, label: "1 мес" }, ...otherTerms.filter((item) => item.term !== term)]).map(
-                  (item, index) => (
-                    <span key={item.term}>
-                      {index > 0 && " · "}
-                      <button
-                        type="button"
-                        className="min-h-11 text-primary underline-offset-4 hover:underline"
-                        onClick={() => chooseTerm(item.term)}
-                      >
-                        {item.label}
-                      </button>
-                    </span>
-                  ),
-                )}
+                {(term === "until"
+                  ? [
+                      { term: "1" as Term, label: "1 мес" },
+                      { term: "3" as Term, label: "3 мес" },
+                      { term: "12" as Term, label: "12 мес" },
+                    ]
+                  : otherTerms
+                ).map((item, index) => (
+                  <span key={item.term}>
+                    {index > 0 && " · "}
+                    <button
+                      type="button"
+                      className="min-h-11 text-primary underline-offset-4 hover:underline"
+                      disabled={pending}
+                      onClick={() => {
+                        setError(null);
+                        if (item.term === "until") {
+                          setTerm("until");
+                          return;
+                        }
+                        openMonths(item.term === "1" ? 1 : item.term === "3" ? 3 : 12);
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  </span>
+                ))}
               </p>
             </div>
           )}
@@ -397,7 +384,9 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
                     <span>
                       {formatDay(period.startsAt)} – {formatDay(period.endsAt)}
                     </span>
-                    <span className="text-muted-foreground">{formatEuro(period.amountCents)}</span>
+                    {period.amountCents !== null && (
+                      <span className="text-muted-foreground">{formatEuro(period.amountCents)}</span>
+                    )}
                   </li>
                 ))}
               </ul>

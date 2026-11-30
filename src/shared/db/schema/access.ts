@@ -20,8 +20,8 @@ export const accessPeriod = pgTable(
     contact: text("contact").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
-    /** Сумма в евроцентах: 20 € = 2000. */
-    amountCents: integer("amount_cents").notNull(),
+    /** Сумма в евроцентах: 20 € = 2000. Пусто, если для срока нет цены: 12 месяцев и «до даты». */
+    amountCents: integer("amount_cents"),
     currency: text("currency").notNull().default("EUR"),
     method: accessPaymentMethod("method").notNull().default("manual"),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),

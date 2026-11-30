@@ -20,7 +20,8 @@ export type MyAccess = {
 export type AccessPeriodDto = {
   startsAt: string;
   endsAt: string;
-  amountCents: number;
+  /** null – для срока не было цены. */
+  amountCents: number | null;
   currency: string;
   method: "manual";
   createdAt: string;

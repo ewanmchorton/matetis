@@ -166,8 +166,12 @@ describe("Суммы", () => {
     expect(card.periods[0].amountCents).toBe(1500);
   });
 
-  it("без цены (12 месяцев) нужно указать сумму", async () => {
-    await expect(extendAccess(admin, anna.email, { months: 12 }, jan10)).rejects.toThrow("Укажите сумму");
+  it("без цены (12 месяцев и до даты) доступ открывается, сумма не записывается", async () => {
+    const year = await extendAccess(admin, anna.email, { months: 12 }, jan10);
+    expect(year.periods[0].amountCents).toBeNull();
+    const until = await extendAccess(admin, "boris@example.ru", { until: "2026-06-01T00:00:00Z" }, jan10);
+    expect(until.periods[0].amountCents).toBeNull();
+    expect(until.status.kind).toBe("active");
   });
 
   it("цены из настроек меняет администратор, новые суммы подставляются сразу", async () => {

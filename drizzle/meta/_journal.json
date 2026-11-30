@@ -204,6 +204,13 @@
       "when": 1795650000000,
       "tag": "0028_person_reach",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795653600000,
+      "tag": "0029_access_period_amount_optional",
+      "breakpoints": true
     }
   ]
 }

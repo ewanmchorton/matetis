@@ -27,7 +27,8 @@ export type AccessStatus =
 type PeriodDates = { startsAt: Date; endsAt: Date };
 
 export type AccessPeriod = PeriodDates & {
-  amountCents: number;
+  /** null – для этого срока цены нет, сумму в карточке не спрашиваем. */
+  amountCents: number | null;
   currency: string;
   method: "manual";
   createdAt: Date;
@@ -46,7 +47,7 @@ export type AccessSettings = {
 export const ACCESS_TERMS = [1, 3, 12] as const;
 export type AccessTerm = (typeof ACCESS_TERMS)[number];
 
-/** Подставленная сумма для каждого срока. null – цены нет, сумму вводит админ. */
+/** Подставленная сумма для каждого срока. null – цены нет, период сохранится без суммы. */
 export type SuggestedAmounts = Record<AccessTerm, number | null>;
 
 /** Статус по периодам одного человека. Без теста и роли: их учитывает вызывающий код. */
@@ -343,7 +344,7 @@ export type ExtendAccessInput = {
   months?: unknown;
   /** «До даты»: дата окончания вместо срока. */
   until?: unknown;
-  /** Сумма в евроцентах. Не передана – подставляется по ценам из настроек. */
+  /** Сумма в евроцентах. Не передана – берётся из цен, а если цены нет, период сохраняется без суммы. */
   amountCents?: unknown;
 };
 
@@ -385,7 +386,6 @@ export async function extendAccess(adminId: string, rawContact: unknown, input: 
     }
     amountCents = input.amountCents;
   }
-  if (amountCents === null) throw new AppError("amount_required", "Укажите сумму");
 
   await db.insert(accessPeriod).values({ contact, startsAt, endsAt, amountCents, createdBy: adminId });
   return cardOf(contact, now);
