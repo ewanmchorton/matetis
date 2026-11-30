@@ -4,9 +4,9 @@
 import { and, desc, eq, gt, sql, type SQL } from "drizzle-orm";
 
 import { assertAdmin } from "@/shared/auth/assert-admin";
-import { contactOf, normalizeContact, type ContactPerson } from "@/shared/auth/contact";
+import { contactOf, normalizeContact, normalizeTelegramUsername, type ContactPerson } from "@/shared/auth/contact";
 import { isStaff } from "@/shared/auth/roles";
-import { accessPeriod, accessSettings, db, typeTestAttempt, user } from "@/shared/db";
+import { accessPeriod, accessSettings, db, personReach, typeTestAttempt, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
 /** За сколько дней до окончания доступ считается «скоро закончится». */
@@ -226,6 +226,18 @@ export async function listAccessItems(search = "", now = new Date()): Promise<Ac
     );
 }
 
+export type PreferredChannel = "telegram" | "viber";
+
+/** Как писать человеку. Пустые поля – администратор ещё не записал. */
+export type PersonReach = {
+  /** Ник без @. */
+  telegram: string | null;
+  phone: string | null;
+  preferred: PreferredChannel;
+};
+
+const emptyReach = (): PersonReach => ({ telegram: null, phone: null, preferred: "telegram" });
+
 export type AccessCard = AccessListItem & {
   /** Зарегистрированный человек с этим контактом: id и роль. null – ещё не зарегистрировался. */
   userId: string | null;
@@ -233,6 +245,7 @@ export type AccessCard = AccessListItem & {
   /** Новые сверху. */
   periods: AccessPeriod[];
   suggestedAmounts: SuggestedAmounts;
+  reach: PersonReach;
 };
 
 /** Условие поиска человека по контакту: почта, ник или номер в Telegram. */
@@ -242,8 +255,22 @@ function personByContact(contact: string): SQL {
   return sql`lower(${user.email}) = ${contact}`;
 }
 
+async function reachOf(contact: string): Promise<PersonReach> {
+  const [row] = await db
+    .select({
+      telegram: personReach.telegramUsername,
+      phone: personReach.phone,
+      preferred: personReach.preferred,
+    })
+    .from(personReach)
+    .where(eq(personReach.contact, contact))
+    .limit(1);
+  if (!row || (row.preferred !== "telegram" && row.preferred !== "viber")) return emptyReach();
+  return { telegram: row.telegram, phone: row.phone, preferred: row.preferred };
+}
+
 async function cardOf(contact: string, now: Date): Promise<AccessCard> {
-  const [periods, [person], settings] = await Promise.all([
+  const [periods, [person], settings, reach] = await Promise.all([
     periodsOf(contact),
     db
       .select({ id: user.id, name: user.name, role: user.role })
@@ -251,6 +278,7 @@ async function cardOf(contact: string, now: Date): Promise<AccessCard> {
       .where(personByContact(contact))
       .limit(1),
     readSettings(),
+    reachOf(contact),
   ]);
   let status = isStaff(person?.role) ? ({ kind: "staff" } as const) : statusFromPeriods(periods, now);
   if (person && status.kind === "none" && (await hasTakenTest(person.id))) status = { kind: "request" };
@@ -262,6 +290,7 @@ async function cardOf(contact: string, now: Date): Promise<AccessCard> {
     status,
     periods,
     suggestedAmounts: suggestAmounts(settings, periods.length === 0),
+    reach,
   };
 }
 
@@ -269,6 +298,44 @@ async function cardOf(contact: string, now: Date): Promise<AccessCard> {
 export async function getAccessCardForAdmin(adminId: string, rawContact: unknown, now = new Date()) {
   await assertAdmin(adminId);
   return cardOf(normalizeContact(rawContact), now);
+}
+
+function parsePhone(raw: unknown): string | null {
+  const value = typeof raw === "string" ? raw.replace(/[\s()-]/g, "") : "";
+  if (!value) return null;
+  if (!/^\+\d{7,15}$/.test(value)) throw new AppError("invalid_phone", "Телефон – в формате +375291234567");
+  return value;
+}
+
+function parseTelegram(raw: unknown): string | null {
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (!value) return null;
+  const username = normalizeTelegramUsername(value);
+  if (!username) throw new AppError("invalid_telegram", "Ник в Telegram – латинские буквы, цифры и _, от 5 символов");
+  return username;
+}
+
+/** Записать, как писать человеку: ник, телефон и удобный способ. Возвращает обновлённую карточку. */
+export async function savePersonReach(
+  adminId: string,
+  rawContact: unknown,
+  input: { telegram?: unknown; phone?: unknown; preferred?: unknown },
+  now = new Date(),
+) {
+  await assertAdmin(adminId);
+  const contact = normalizeContact(rawContact);
+  const preferred = input.preferred === "viber" || input.preferred === "telegram" ? input.preferred : null;
+  if (!preferred) throw new AppError("invalid_channel", "Выберите Telegram или Viber");
+  const telegram = parseTelegram(input.telegram);
+  const phone = parsePhone(input.phone);
+  await db
+    .insert(personReach)
+    .values({ contact, telegramUsername: telegram, phone, preferred })
+    .onConflictDoUpdate({
+      target: personReach.contact,
+      set: { telegramUsername: telegram, phone, preferred, updatedAt: now },
+    });
+  return cardOf(contact, now);
 }
 
 export type ExtendAccessInput = {

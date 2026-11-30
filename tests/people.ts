@@ -8,7 +8,7 @@ import { db, user } from "@/shared/db";
 
 /** Удаляет людей и наполняемые таблицы, чтобы следующий тест начинал с пустой базы. */
 export async function clearDatabase() {
-  await db.execute(sql`truncate table "user", verification, access_period, access_expiry_reminder, daily_phrase, metal_start, practice, navigator_message, program_video, element_video_seen, element_recommendation, library_book_cover cascade`);
+  await db.execute(sql`truncate table "user", verification, access_period, person_reach, access_expiry_reminder, daily_phrase, metal_start, practice, navigator_message, program_video, element_video_seen, element_recommendation, library_book_cover cascade`);
 }
 
 /** Создаёт человека напрямую в базе, минуя регистрацию. */

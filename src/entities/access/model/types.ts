@@ -29,11 +29,21 @@ export type AccessPeriodDto = {
 /** contact – почта, @ник или tg:номер в Telegram. */
 export type AccessListItemDto = { contact: string; name: string | null; status: AccessStatusDto };
 
+export type PreferredChannel = "telegram" | "viber";
+
+export type PersonReachDto = {
+  /** Ник без @. */
+  telegram: string | null;
+  phone: string | null;
+  preferred: PreferredChannel;
+};
+
 export type AccessCardDto = AccessListItemDto & {
   userId: string | null;
   role: "user" | "content_manager" | "admin" | null;
   periods: AccessPeriodDto[];
   suggestedAmounts: Record<"1" | "3" | "12", number | null>;
+  reach: PersonReachDto;
 };
 
 export function hasAccessNow(status: AccessStatusDto): boolean {

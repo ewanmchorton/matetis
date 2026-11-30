@@ -3,8 +3,9 @@
 import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
-import { formatDay, formatEuro, type AccessCardDto } from "@/entities/access";
+import { formatDay, formatEuro, type AccessCardDto, type PreferredChannel } from "@/entities/access";
 import { request } from "@/shared/api/request";
+import { APP_NAME } from "@/shared/config/brand";
 import { isStaticPrototype } from "@/shared/config/env";
 import { previewAccessCard } from "@/shared/demo/admin-preview";
 import { cn } from "@/shared/lib/utils";
@@ -35,6 +36,34 @@ function centsToInput(cents: number | null | undefined) {
   return cents === null || cents === undefined ? "" : String(cents / 100);
 }
 
+function reachFields(card: AccessCardDto | null) {
+  return {
+    preferred: card?.reach.preferred ?? "telegram",
+    nick: card?.reach.telegram ? `@${card.reach.telegram}` : "",
+    phone: card?.reach.phone ?? "",
+  };
+}
+
+/** Текст для чата, когда срок подходит или уже закончился. */
+function renewalText(card: AccessCardDto): string | null {
+  const { status } = card;
+  if (status.kind !== "active" && status.kind !== "expired") return null;
+  if (status.kind === "active" && !status.expiring) return null;
+  const when =
+    status.kind === "expired"
+      ? `закончился ${formatDay(status.endedAt)}`
+      : `заканчивается ${formatDay(status.until)}`;
+  const month = card.suggestedAmounts["1"];
+  const three = card.suggestedAmounts["3"];
+  const price =
+    month != null && three != null
+      ? ` Продление: ${formatEuro(month)} в месяц или ${formatEuro(three)} за 3 месяца.`
+      : month != null
+        ? ` Продление: ${formatEuro(month)} в месяц.`
+        : "";
+  return `Здравствуйте! Доступ к программе ${APP_NAME} ${when}.${price}`;
+}
+
 /** Карточка Матэтиса: доступ и оплаты, тип и стихии, роль в команде. */
 /** contact – почта или ник в Telegram, как ввёл администратор или как пришло в списке. */
 export function AccessCard({ contact, onBack, onChanged }: { contact: string; onBack: () => void; onChanged: () => void }) {
@@ -42,9 +71,14 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
   const [card, setCard] = useState<AccessCardDto | null>(preview);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const start = reachFields(preview);
   const [term, setTerm] = useState<Term>("1");
   const [amount, setAmount] = useState(preview ? centsToInput(preview.suggestedAmounts["1"]) : "");
   const [until, setUntil] = useState("");
+  const [preferred, setPreferred] = useState<PreferredChannel>(start.preferred);
+  const [nick, setNick] = useState(start.nick);
+  const [phone, setPhone] = useState(start.phone);
+  const [copied, setCopied] = useState(false);
 
   const load = useCallback(() => {
     if (isStaticPrototype) return;
@@ -52,6 +86,10 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
       .then((loaded) => {
         setCard(loaded);
         setAmount(centsToInput(loaded.suggestedAmounts["1"]));
+        const fields = reachFields(loaded);
+        setPreferred(fields.preferred);
+        setNick(fields.nick);
+        setPhone(fields.phone);
       })
       .catch((loadError: Error) => setError(loadError.message));
   }, [contact]);
@@ -97,6 +135,61 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
     void act("/api/admin/access/close", {});
   }
 
+  async function saveReach() {
+    setError(null);
+    setCopied(false);
+    if (isStaticPrototype && card) {
+      const telegram = nick.trim().replace(/^@/, "").toLowerCase();
+      setCard({ ...card, reach: { telegram: telegram || null, phone: phone.trim() || null, preferred } });
+      return;
+    }
+    setPending(true);
+    try {
+      const updated = await request<AccessCardDto>("/api/admin/access/reach", {
+        method: "POST",
+        body: JSON.stringify({ contact, telegram: nick, phone, preferred }),
+      });
+      setCard(updated);
+      const fields = reachFields(updated);
+      setPreferred(fields.preferred);
+      setNick(fields.nick);
+      setPhone(fields.phone);
+    } catch (saveError) {
+      setError((saveError as Error).message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function writeToPerson() {
+    if (!card) return;
+    setError(null);
+    setCopied(false);
+    const text = renewalText(card);
+    if (preferred === "telegram") {
+      const username = nick.trim().replace(/^@/, "");
+      if (!/^[a-zA-Z0-9_]{5,32}$/.test(username)) {
+        setError(username ? "Ник в Telegram – латинские буквы, цифры и _, от 5 символов" : "Укажите ник в Telegram");
+        return;
+      }
+      const href = `https://t.me/${username}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+      window.open(href, "_blank", "noopener,noreferrer");
+      return;
+    }
+    const number = phone.replace(/[\s()-]/g, "");
+    if (!/^\+\d{7,15}$/.test(number)) {
+      setError(number ? "Телефон – в формате +375291234567" : "Укажите телефон");
+      return;
+    }
+    if (text) {
+      navigator.clipboard
+        ?.writeText(text)
+        .then(() => setCopied(true))
+        .catch(() => {});
+    }
+    window.location.href = `viber://chat?number=${encodeURIComponent(number)}`;
+  }
+
   const status = card?.status;
   const tone = status ? statusView(status).className : "";
 
@@ -137,6 +230,53 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
               <p className="text-lg font-semibold first-letter:uppercase">{statusView(status).label}</p>
             )}
           </div>
+
+          {status.kind !== "staff" && (
+            <div className="space-y-3">
+              <Button variant="outline" className="h-12 w-full text-base" onClick={writeToPerson}>
+                {preferred === "viber" ? "Написать в Viber" : "Написать в Telegram"}
+              </Button>
+              {copied && <p className="text-sm text-muted-foreground">Текст сообщения скопирован – вставьте его в чат</p>}
+              <div className="flex gap-2">
+                {(
+                  [
+                    ["telegram", "Telegram"],
+                    ["viber", "Viber"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={preferred === id}
+                    onClick={() => setPreferred(id)}
+                    className={cn(
+                      "min-h-11 flex-1 rounded-full border text-sm",
+                      preferred === id ? "border-primary bg-primary/10 text-primary" : "bg-background text-muted-foreground",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="reach-nick">Ник в Telegram</Label>
+                <Input id="reach-nick" value={nick} placeholder="@ник" onChange={(event) => setNick(event.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="reach-phone">Телефон</Label>
+                <Input
+                  id="reach-phone"
+                  inputMode="tel"
+                  value={phone}
+                  placeholder="+375291234567"
+                  onChange={(event) => setPhone(event.target.value)}
+                />
+              </div>
+              <Button variant="secondary" className="h-11 w-full" disabled={pending} onClick={() => void saveReach()}>
+                Сохранить
+              </Button>
+            </div>
+          )}
 
           {status.kind !== "staff" && (
             <div className="space-y-3">

@@ -9,6 +9,7 @@ import {
   addMonths,
   closeAccess,
   extendAccess,
+  savePersonReach,
   getAccessCardForAdmin,
   getAccessSettingsForAdmin,
   getMyAccess,
@@ -242,6 +243,32 @@ describe("Список «Доступы»", () => {
   });
 });
 
+describe("Как писать человеку", () => {
+  it("админ записывает ник, телефон и Viber, карточка их возвращает", async () => {
+    await registerAnna();
+    const card = await savePersonReach(admin, " Anna@Example.RU ", {
+      telegram: "@Anna_K",
+      phone: "+375 29 111-22-33",
+      preferred: "viber",
+    });
+    expect(card.contact).toBe("anna@example.ru");
+    expect(card.reach).toEqual({ telegram: "anna_k", phone: "+375291112233", preferred: "viber" });
+    expect((await getAccessCardForAdmin(admin, anna.email)).reach.preferred).toBe("viber");
+  });
+
+  it("пустые поля стирают записанное", async () => {
+    await savePersonReach(admin, anna.email, { telegram: "anna_k", phone: "+375291112233", preferred: "telegram" });
+    const card = await savePersonReach(admin, anna.email, { telegram: "", phone: "", preferred: "telegram" });
+    expect(card.reach).toEqual({ telegram: null, phone: null, preferred: "telegram" });
+  });
+
+  it("неверный телефон не сохраняется", async () => {
+    await expect(savePersonReach(admin, anna.email, { phone: "291112233", preferred: "viber" })).rejects.toThrow(
+      "Телефон – в формате +375291234567",
+    );
+  });
+});
+
 describe("Роли", () => {
   it("контент-менеджер не видит доступы, настройки и учеников", async () => {
     const message = "Доступно только администратору";
@@ -249,6 +276,7 @@ describe("Роли", () => {
     await expect(getAccessCardForAdmin(manager, anna.email)).rejects.toThrow(message);
     await expect(extendAccess(manager, anna.email, { months: 1 })).rejects.toThrow(message);
     await expect(closeAccess(manager, anna.email)).rejects.toThrow(message);
+    await expect(savePersonReach(manager, anna.email, { preferred: "telegram" })).rejects.toThrow(message);
     await expect(getAccessSettingsForAdmin(manager)).rejects.toThrow(message);
     await expect(getStudentForAdmin(manager, admin)).rejects.toThrow(message);
   });

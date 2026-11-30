@@ -6,6 +6,8 @@ export type {
   AccessSettings,
   AccessStatus,
   ExtendAccessInput,
+  PersonReach,
+  PreferredChannel,
   SuggestedAmounts,
 } from "./api/access.server";
 export {
@@ -18,6 +20,7 @@ export {
   getMyAccess,
   hasAccess,
   listAccessForAdmin,
+  savePersonReach,
   statusFromPeriods,
   updateAccessSettings,
 } from "./api/access.server";

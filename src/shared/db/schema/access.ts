@@ -35,6 +35,28 @@ export const accessPeriod = pgTable(
   ],
 );
 
+/** Как администратору писать человеку. Не вход: человек мог написать сам, а отвечать удобнее в Viber. */
+export const personReach = pgTable(
+  "person_reach",
+  {
+    /** Тот же контакт, что у периода доступа: почта, @ник или tg:номер. */
+    contact: text("contact").primaryKey(),
+    /** Ник в Telegram без @, строчными. */
+    telegramUsername: text("telegram_username"),
+    /** Телефон для Viber, в формате +375291234567. */
+    phone: text("phone"),
+    /** Куда открывать кнопку «Написать». */
+    preferred: text("preferred").notNull().default("telegram"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("person_reach_contact_format", sql`${table.contact} ~ ${CONTACT_PATTERN_SQL}`),
+    check("person_reach_preferred", sql`${table.preferred} in ('telegram', 'viber')`),
+    check("person_reach_phone", sql`${table.phone} is null or ${table.phone} ~ '^\\+[0-9]{7,15}$'`),
+    check("person_reach_telegram", sql`${table.telegramUsername} is null or ${table.telegramUsername} ~ '^[a-z0-9_]{5,32}$'`),
+  ],
+);
+
 /** Настройки доступа: всегда одна запись. Меняет только администратор. */
 export const accessSettings = pgTable(
   "access_settings",

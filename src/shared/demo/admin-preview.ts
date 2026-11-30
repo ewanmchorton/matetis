@@ -218,6 +218,7 @@ export function previewAccessCard(contact: string) {
     role: "user" as const,
     periods: [],
     suggestedAmounts: amounts,
+    reach: { telegram: null, phone: null, preferred: "telegram" as const },
   };
 }
 
