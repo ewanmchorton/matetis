@@ -313,30 +313,27 @@ describe("Варианты практик", () => {
     expect(await shownBody("Осознание на слабую стихию", later.variantId)).toBe("Про Металл");
   });
 
-  it("на экране одно осознание: следующее сменяет его, вместе их нет", async () => {
+  it("с 3-й недели на экране два осознания: по книге и на слабую стихию", async () => {
     await savePractice(manager, {
       title: "Осознание по книге «2 жизни»",
       frequency: "awareness",
       position: 1,
-      spanWeeks: 2,
       variants: [{ body: "Про две жизни", typeIds: [HEALER] }],
     });
     await savePractice(manager, {
       title: "Осознание на слабую стихию",
       frequency: "awareness",
       position: 2,
-      opensOnDay: 8,
-      spanWeeks: 2,
+      opensOnDay: 15,
       variants: [{ body: "Про Металл", weakElement: "metal" }],
     });
     await saveMyBirthDate(anna, "1988-03-15");
     const shown = [];
     for (const programDay of [1, 8, 15, 22]) {
       const { awareness } = await getMyProgram(anna, day(programDay));
-      expect(awareness).toHaveLength(1);
-      shown.push(await shownBody(awareness[0].title, awareness[0].variantId));
+      shown.push(await Promise.all(awareness.map((item) => shownBody(item.title, item.variantId))));
     }
-    expect(shown).toEqual(["Про две жизни", "Про две жизни", "Про Металл", "Про Металл"]);
+    expect(shown).toEqual([["Про две жизни"], ["Про две жизни"], ["Про две жизни", "Про Металл"], ["Про две жизни", "Про Металл"]]);
   });
 
   it("несколько слабых – каждая стихия держится свои недели", async () => {
@@ -387,7 +384,6 @@ describe("Варианты практик", () => {
       title: "Осознание по книге «2 жизни»",
       frequency: "awareness",
       position: 1,
-      spanWeeks: 2,
       variants: [{ body: "Про две жизни", typeIds: [HEALER] }],
     });
     await savePractice(manager, {
@@ -404,16 +400,16 @@ describe("Варианты практик", () => {
       const meditation = weekly.find((item) => item.title.startsWith("Медитация"));
       shown.push([
         meditation ? await shownBody(meditation.title, meditation.variantId) : "–",
-        await shownBody(awareness[0].title, awareness[0].variantId),
+        (await Promise.all(awareness.map((item) => shownBody(item.title, item.variantId)))).join(", "),
       ]);
     }
     expect(shown).toEqual([
       ["–", "Про две жизни"],
       ["Качество", "Про две жизни"],
-      ["Качество", "Осознание Металл"],
-      ["Качество", "Осознание Металл"],
-      ["Качество", "Осознание Металл"],
-      ["Медитация Металл", "Осознание Металл"],
+      ["Качество", "Про две жизни, Осознание Металл"],
+      ["Качество", "Про две жизни, Осознание Металл"],
+      ["Качество", "Про две жизни, Осознание Металл"],
+      ["Медитация Металл", "Про две жизни, Осознание Металл"],
     ]);
 
     // У Идеалиста медитация на качество одна неделя – со следующей недели уже медитация на слабую стихию.

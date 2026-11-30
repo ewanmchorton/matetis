@@ -230,10 +230,10 @@ function contentsOf(item: Practice, person: Person): Step[] {
 
 /**
  * Ключ пары, где на экране только одна практика.
- * Осознания сменяют друг друга. Медитации с «first» и «second» – тоже: вторая сменяет первую.
+ * Медитации с «first» и «second»: вторая начинается, когда закончилась первая.
+ * Осознания не сменяют друг друга: каждое видно со своего дня.
  */
 function rotationKey(item: Practice): string | null {
-  if (item.frequency === "awareness") return "awareness";
   if (item.frequency === "weekly" && (item.alternation === "first" || item.alternation === "second")) return "meditation";
   return null;
 }
@@ -295,7 +295,7 @@ function activeInGroups(practices: Practice[], person: Person, programDay: numbe
 /**
  * Практики человека в этот день программы. Без вариантов – текст самой практики для всех.
  * С вариантами – подходящий человеку. Не подошёл ни один – практики у него нет.
- * Осознание на экране одно. Медитация на слабую стихию сменяет медитацию на качество силы.
+ * Осознания видны вместе, каждое со своего дня. Медитация на слабую стихию идёт после медитации на качество силы.
  */
 export function visiblePractices(practices: Practice[], person: Person, programDay: number): VisiblePractice[] {
   const active = activeInGroups(practices, person, programDay);

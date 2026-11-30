@@ -40,7 +40,7 @@ const practices: Seed[] = [
   { title: "Медитация на слабую стихию", frequency: "weekly", daypart: null, opensOnDay: 8, alternation: "second" },
   { title: "Прогулка без телефона", frequency: "weekly", daypart: null, opensOnDay: 15, spanWeeks: 1 },
   { title: "Полный цикл зарядки", frequency: "weekly", daypart: null, opensOnDay: 1 },
-  { title: "Осознание по книге «2 жизни»", frequency: "awareness", daypart: null, opensOnDay: 1, spanWeeks: 2 },
+  { title: "Осознание по книге «2 жизни»", frequency: "awareness", daypart: null, opensOnDay: 1 },
   { title: "Осознание на слабую стихию", frequency: "awareness", daypart: null, opensOnDay: 15 },
 ];
 
