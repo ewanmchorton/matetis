@@ -3,16 +3,17 @@
 import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import type { AccessListItemDto } from "@/entities/access";
+import { type AccessListItemDto, type AccessMonthStatDto } from "@/entities/access";
 import { PushToggle } from "@/features/admin-notifications";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
-import { previewMatetis } from "@/shared/demo/admin-preview";
+import { previewAccessStats, previewMatetis } from "@/shared/demo/admin-preview";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 
 import { AccessCard } from "./access-card";
+import { AccessStats } from "./access-stats";
 import { AccessSettingsForm } from "./access-settings-form";
 import { StatusBadge } from "./status-badge";
 
@@ -43,6 +44,7 @@ export function AdminMatetisPage() {
   const [newContact, setNewContact] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const [openContact, setOpenContact] = useState<string | null>(null);
+  const [stats, setStats] = useState<AccessMonthStatDto[]>(isStaticPrototype ? previewAccessStats() : []);
 
   const load = useCallback(() => {
     if (isStaticPrototype) return;
@@ -61,6 +63,13 @@ export function AdminMatetisPage() {
   }, []);
 
   useEffect(load, [load]);
+
+  useEffect(() => {
+    if (isStaticPrototype) return;
+    request<AccessMonthStatDto[]>("/api/admin/access/stats")
+      .then(setStats)
+      .catch(() => setStats([]));
+  }, []);
 
   // Из уведомления: ?filter=request – заявки, ?filter=expiring – скоро закончится.
   useEffect(() => {
@@ -94,6 +103,8 @@ export function AdminMatetisPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="text-2xl font-semibold">Матэтисы</h1>
+
+      {stats.length > 0 && <AccessStats months={stats} />}
 
       <PushToggle />
 

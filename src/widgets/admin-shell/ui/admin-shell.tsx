@@ -13,11 +13,11 @@ import { buttonVariants } from "@/shared/ui/button";
 
 // adminOnly – раздел не виден контент-менеджеру.
 const allNav = [
+  { href: routes.adminMatetis, label: "Матэтисы", icon: Users, adminOnly: true },
   { href: routes.adminElements, label: "Стихии", icon: Image },
   { href: routes.adminNavigator, label: "Навигатор", icon: Compass },
   { href: routes.adminPractices, label: "Практики", icon: ListChecks },
   { href: routes.adminLibrary, label: "Библиотека", icon: Library },
-  { href: routes.adminMatetis, label: "Матэтисы", icon: Users, adminOnly: true },
 ];
 
 const roleLabels: Record<PersonRole, string> = {
@@ -30,11 +30,12 @@ const roleLabels: Record<PersonRole, string> = {
 export function AdminShell({ children, role }: { children: ReactNode; role: PersonRole }) {
   const pathname = usePathname();
   const nav = allNav.filter((item) => role === "admin" || !item.adminOnly);
+  const home = nav[0]?.href ?? routes.adminElements;
 
   return (
     <div className="flex min-h-dvh bg-muted/40">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-background p-4 md:flex">
-        <Link href={routes.adminElements} className="mb-8 flex items-center gap-2 px-2 font-semibold">
+        <Link href={home} className="mb-8 flex items-center gap-2 px-2 font-semibold">
           <span className="grid size-7 place-items-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
             {APP_NAME.charAt(0)}
           </span>

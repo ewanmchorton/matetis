@@ -10,6 +10,8 @@ import { staffRole } from "@/shared/auth/staff-roles";
 import { accessPeriod, accessSettings, db, personReach, typeTestAttempt, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
+import { minskMonthKey, recentMinskMonths } from "../model/months";
+
 /** За сколько дней до окончания доступ считается «скоро закончится». */
 export const EXPIRING_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -397,7 +399,7 @@ export async function extendAccess(adminId: string, rawContact: unknown, input: 
     amountCents = input.amountCents;
   }
 
-  await db.insert(accessPeriod).values({ contact, startsAt, endsAt, amountCents, createdBy: adminId });
+  await db.insert(accessPeriod).values({ contact, startsAt, endsAt, amountCents, createdBy: adminId, createdAt: now });
   return cardOf(contact, now);
 }
 
@@ -411,6 +413,46 @@ export async function closeAccess(adminId: string, rawContact: unknown, now = ne
     .set({ endsAt: sql`greatest(${accessPeriod.startsAt}, ${now})` })
     .where(and(eq(accessPeriod.contact, contact), gt(accessPeriod.endsAt, now)));
   return cardOf(contact, now);
+}
+
+export type AccessMonthStat = {
+  /** Год и месяц по Минску, например 2026-11. */
+  month: string;
+  /** Люди, которым в этом месяце открыли доступ впервые. */
+  newcomers: number;
+  /** Люди, которым в этом месяце продлили уже открытый доступ. */
+  renewals: number;
+};
+
+/** Сколько новых и продливших за последние 12 месяцев. Считается из периодов доступа, отдельно не хранится. */
+export async function accessMonthlyStats(adminId: string, now = new Date()): Promise<AccessMonthStat[]> {
+  await assertAdmin(adminId);
+  const rows = await db
+    .select({ contact: accessPeriod.contact, createdAt: accessPeriod.createdAt })
+    .from(accessPeriod);
+  const byContact = new Map<string, Date[]>();
+  for (const row of rows) {
+    const dates = byContact.get(row.contact) ?? [];
+    dates.push(row.createdAt);
+    byContact.set(row.contact, dates);
+  }
+  const newcomers = new Map<string, Set<string>>();
+  const renewals = new Map<string, Set<string>>();
+  for (const [contact, dates] of byContact) {
+    dates.sort((left, right) => left.getTime() - right.getTime());
+    dates.forEach((date, index) => {
+      const month = minskMonthKey(date);
+      const bucket = index === 0 ? newcomers : renewals;
+      const people = bucket.get(month) ?? new Set<string>();
+      people.add(contact);
+      bucket.set(month, people);
+    });
+  }
+  return recentMinskMonths(now, 12).map((month) => ({
+    month,
+    newcomers: newcomers.get(month)?.size ?? 0,
+    renewals: renewals.get(month)?.size ?? 0,
+  }));
 }
 
 export async function getAccessSettingsForAdmin(adminId: string): Promise<AccessSettings> {

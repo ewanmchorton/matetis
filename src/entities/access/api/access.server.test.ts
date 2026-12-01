@@ -7,6 +7,7 @@ import { accessSettings, db } from "@/shared/db";
 import { clearDatabase, createPerson, createTelegramPerson } from "../../../../tests/people";
 import {
   addMonths,
+  accessMonthlyStats,
   closeAccess,
   extendAccess,
   savePersonReach,
@@ -273,6 +274,19 @@ describe("Как писать человеку", () => {
   });
 });
 
+describe("Статистика", () => {
+  it("первый доступ – новый, следующий – продление; граница месяца по Минску", async () => {
+    await extendAccess(admin, anna.email, { months: 1 }, new Date("2026-01-31T22:00:00Z"));
+    await extendAccess(admin, anna.email, { months: 1 }, new Date("2026-02-15T10:00:00Z"));
+    await extendAccess(admin, "boris@example.ru", { months: 1 }, new Date("2026-02-02T10:00:00Z"));
+    const stats = await accessMonthlyStats(admin, new Date("2026-03-01T00:00:00Z"));
+    expect(stats).toHaveLength(12);
+    expect(stats.at(-1)?.month).toBe("2026-03");
+    expect(stats.find((item) => item.month === "2026-02")).toEqual({ month: "2026-02", newcomers: 2, renewals: 1 });
+    expect(stats.find((item) => item.month === "2026-01")).toEqual({ month: "2026-01", newcomers: 0, renewals: 0 });
+  });
+});
+
 describe("Роли", () => {
   it("контент-менеджер не видит доступы, настройки и учеников", async () => {
     const message = "Доступно только администратору";
@@ -281,6 +295,7 @@ describe("Роли", () => {
     await expect(extendAccess(manager, anna.email, { months: 1 })).rejects.toThrow(message);
     await expect(closeAccess(manager, anna.email)).rejects.toThrow(message);
     await expect(savePersonReach(manager, anna.email, { preferred: "telegram" })).rejects.toThrow(message);
+    await expect(accessMonthlyStats(manager)).rejects.toThrow(message);
     await expect(getAccessSettingsForAdmin(manager)).rejects.toThrow(message);
     await expect(getStudentForAdmin(manager, admin)).rejects.toThrow(message);
   });

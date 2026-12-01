@@ -1,5 +1,6 @@
 // Экраны админки на опубликованном сайте: сервера нет, поэтому примеры лежат здесь.
 // Тексты взяты из программы-примера и страницы Воды, люди – из прототипа «Вместе».
+import { recentMinskMonths } from "@/entities/access/model/months";
 import { getElementGuide, getElements, type ElementId } from "@/entities/element";
 import { readableBooks } from "@/entities/library/model/readable-books";
 import { getPersonType } from "@/entities/person-type";
@@ -190,6 +191,16 @@ export function previewPhrases() {
       createdAt: "2026-11-01T00:00:00.000Z",
     },
   ];
+}
+
+/** Пример графика: двое из примера получили доступ в прошлом месяце, продлений нет. */
+export function previewAccessStats() {
+  const months = recentMinskMonths(new Date(), 12);
+  return months.map((month, index) => ({
+    month,
+    newcomers: index === months.length - 2 ? 2 : 0,
+    renewals: 0,
+  }));
 }
 
 export function previewMatetis() {

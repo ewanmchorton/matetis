@@ -2,6 +2,7 @@
 export type {
   AccessCard,
   AccessListItem,
+  AccessMonthStat,
   AccessPeriod,
   AccessSettings,
   AccessStatus,
@@ -11,6 +12,7 @@ export type {
   SuggestedAmounts,
 } from "./api/access.server";
 export {
+  accessMonthlyStats,
   addMonths,
   closeAccess,
   EXPIRING_DAYS,

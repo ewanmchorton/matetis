@@ -39,6 +39,13 @@ export type PersonReachDto = {
   preferred: PreferredChannel;
 };
 
+export type AccessMonthStatDto = {
+  /** Год и месяц по Минску, например 2026-11. */
+  month: string;
+  newcomers: number;
+  renewals: number;
+};
+
 export type AccessCardDto = AccessListItemDto & {
   userId: string | null;
   role: "user" | "content_manager" | "admin" | null;
