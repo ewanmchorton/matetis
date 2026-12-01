@@ -1,0 +1,102 @@
+<!doctype html>
+<!--
+  Прототип письма с кодом входа МАТЭТИС. Открыть двойным щелчком в браузере.
+  Сейчас приложение отправляет то же письмо простым текстом: src/shared/auth/server.ts, sendVerificationOTP.
+  Письмо верстается таблицами и стилями прямо в тегах: так его одинаково показывают Gmail, Яндекс Почта, Mail.ru и Outlook.
+  Шрифт Cormorant Garamond показывают не все почтовые программы, остальные берут Georgia.
+  {{code}} – место для кода, {{minutes}} – сколько минут он действует.
+-->
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Код для входа в МАТЭТИС: {{code}}</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=Manrope:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body style="margin: 0; padding: 0; background-color: #e8e1d6">
+    <!-- Строка, которую почта показывает в списке писем рядом с темой -->
+    <div style="display: none; max-height: 0; overflow: hidden">Код действует {{minutes}} минут.</div>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #e8e1d6">
+      <tr>
+        <td align="center" style="padding: 32px 16px">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            style="max-width: 480px; background-color: #faf7f2; border-radius: 16px"
+          >
+            <tr>
+              <td align="center" style="padding: 32px 24px 8px">
+                <div
+                  style="
+                    font-family: 'Cormorant Garamond', Georgia, serif;
+                    font-weight: 500;
+                    font-size: 22px;
+                    letter-spacing: 0.2em;
+                    color: #355846;
+                  "
+                >
+                  МАТЭТИС
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding: 24px 24px 0">
+                <div
+                  style="
+                    font-family: Manrope, Arial, sans-serif;
+                    font-size: 17px;
+                    line-height: 1.45;
+                    color: #292c28;
+                  "
+                >
+                  Ваш код для входа:
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding: 16px 24px">
+                <div
+                  style="
+                    display: inline-block;
+                    padding: 16px 24px;
+                    background-color: #e8e1d6;
+                    border-radius: 16px;
+                    font-family: Manrope, Arial, sans-serif;
+                    font-weight: 500;
+                    font-size: 36px;
+                    letter-spacing: 0.3em;
+                    color: #292c28;
+                  "
+                >
+                  {{code}}
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding: 0 32px 32px">
+                <div
+                  style="
+                    font-family: Manrope, Arial, sans-serif;
+                    font-size: 15px;
+                    line-height: 1.4;
+                    color: #5f635d;
+                  "
+                >
+                  Код действует {{minutes}} минут. Если вы не&nbsp;входили в&nbsp;МАТЭТИС, просто удалите это письмо.
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
