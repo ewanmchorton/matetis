@@ -11,9 +11,26 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import type { Device } from "../model/device";
 import { useInstallPrompt } from "../model/install-prompt";
 
+/** Значок в тексте шага – заметным кружком, как кнопка внизу Safari. */
+function InlineIcon({ icon: Icon, label }: { icon: typeof Menu; label: string }) {
+  return (
+    <span className="mx-0.5 inline-grid size-7 place-items-center rounded-full bg-background align-middle text-foreground shadow-[0_1px_4px_rgb(41_44_40/0.12)]">
+      <Icon className="size-4" strokeWidth={2.5} aria-label={label} />
+    </span>
+  );
+}
+
 const installSteps = {
   iphone: [
-    { icon: Share, text: "Нажмите ⋯ справа внизу, затем «Поделиться»" },
+    {
+      icon: Share,
+      text: (
+        <>
+          Нажмите <InlineIcon icon={Menu} label="Меню" /> внизу, затем «Поделиться»{" "}
+          <InlineIcon icon={Share} label="Поделиться" />
+        </>
+      ),
+    },
     { icon: SquarePlus, text: "Пролистайте вниз и выберите «Добавить на экран „Домой“»" },
   ],
   inApp: [
@@ -81,10 +98,12 @@ export function InstallSheet({
           </Button>
         ) : (
           <ol className="space-y-3">
-            {steps.map((step) => (
-              <li key={step.text} className="flex items-center gap-4 rounded-2xl bg-secondary/55 p-4">
+            {steps.map((step, index) => (
+              <li key={index} className="flex items-center gap-4 rounded-2xl bg-secondary/55 p-4">
                 <step.icon className="size-6 shrink-0 text-primary" />
-                <span className="type-body">{withMenuButton(typograph(step.text))}</span>
+                <span className="type-body">
+                  {typeof step.text === "string" ? withMenuButton(typograph(step.text)) : step.text}
+                </span>
               </li>
             ))}
           </ol>
