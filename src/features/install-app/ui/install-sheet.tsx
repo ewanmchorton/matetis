@@ -11,8 +11,17 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import type { Device } from "../model/device";
 import { useInstallPrompt } from "../model/install-prompt";
 
+/** Меню Safari в адресной строке: две длинные полоски и короткая снизу, с одного левого края. */
+function SafariMenuIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
+      <path d="M4 7h16M4 12h16M4 17h10.5" />
+    </svg>
+  );
+}
+
 /** Значок в тексте шага – заметным кружком, как кнопка внизу Safari. */
-function InlineIcon({ icon: Icon, label }: { icon: typeof Menu; label: string }) {
+function InlineIcon({ icon: Icon, label }: { icon: typeof SafariMenuIcon; label: string }) {
   return (
     <span className="mx-0.5 inline-grid size-7 place-items-center rounded-full bg-background align-middle text-foreground shadow-[0_1px_4px_rgb(41_44_40/0.12)]">
       <Icon className="size-4" strokeWidth={2.5} aria-label={label} />
@@ -26,7 +35,7 @@ const installSteps = {
       icon: Share,
       text: (
         <>
-          Нажмите <InlineIcon icon={Menu} label="Меню" /> внизу, затем «Поделиться»{" "}
+          Нажмите <InlineIcon icon={SafariMenuIcon} label="Меню" /> внизу, затем «Поделиться»{" "}
           <InlineIcon icon={Share} label="Поделиться" />
         </>
       ),
