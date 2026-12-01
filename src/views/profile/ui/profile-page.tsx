@@ -123,7 +123,7 @@ function PersonTypeCard({ typeId }: { typeId: string | null }) {
     <GlassCard aria-label="Ваш психотип" className="space-y-3">
       <p className="type-secondary text-primary">Ваш психотип</p>
       <h2 className="type-section">
-        {type.number}. {type.name}
+        {type.name}
       </h2>
       <ul className="flex flex-wrap gap-2">
         {type.traits.map((trait) => (
