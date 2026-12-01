@@ -24,7 +24,7 @@ export const SESSION_DAYS = 30;
 export const TEAM_SESSION_DAYS = 100;
 
 /** Сколько минут действует код из письма. */
-export const SIGN_IN_CODE_MINUTES = 20;
+export const SIGN_IN_CODE_MINUTES = 15;
 /** Новый код на ту же почту – не раньше, чем через столько секунд после прошлого. */
 export const SIGN_IN_CODE_RESEND_SECONDS = 60;
 

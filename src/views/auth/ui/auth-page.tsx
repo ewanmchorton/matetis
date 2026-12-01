@@ -15,7 +15,7 @@ import { ScreenLayout } from "@/widgets/screen-layout";
 
 const CODE_LENGTH = 6;
 /** Совпадает с SIGN_IN_CODE_MINUTES в shared/auth/server.ts. */
-const CODE_MINUTES = 20;
+const CODE_MINUTES = 15;
 /** Совпадает с SIGN_IN_CODE_RESEND_SECONDS в shared/auth/server.ts. */
 const CODE_RESEND_SECONDS = 60;
 /** Как часто спрашивать сервер, подтвердил ли человек вход в боте. */
