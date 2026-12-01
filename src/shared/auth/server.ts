@@ -5,12 +5,12 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins";
-import { and, eq, ne } from "drizzle-orm";
+import { and, desc, eq, gt, ne } from "drizzle-orm";
 
 import { isStaff, personRoles } from "@/shared/auth/roles";
 import { db } from "@/shared/db";
 import * as schema from "@/shared/db/schema";
-import { user } from "@/shared/db/schema";
+import { user, verification } from "@/shared/db/schema";
 import { APP_NAME } from "@/shared/config/brand";
 import { sendEmail } from "@/shared/email/send-email";
 
@@ -25,6 +25,21 @@ export const TEAM_SESSION_DAYS = 100;
 
 /** Сколько минут действует код из письма. */
 export const SIGN_IN_CODE_MINUTES = 10;
+/** Новый код на ту же почту – не раньше, чем через столько секунд после прошлого. */
+export const SIGN_IN_CODE_RESEND_SECONDS = 60;
+
+/** Сколько секунд ещё ждать до нового кода на эту почту. 0 – можно отправлять. */
+async function secondsUntilNextCode(email: string): Promise<number> {
+  const since = new Date(Date.now() - SIGN_IN_CODE_RESEND_SECONDS * 1000);
+  const [last] = await db
+    .select({ createdAt: verification.createdAt })
+    .from(verification)
+    .where(and(eq(verification.identifier, `sign-in-otp-${email}`), gt(verification.createdAt, since)))
+    .orderBy(desc(verification.createdAt))
+    .limit(1);
+  if (!last) return 0;
+  return Math.max(1, Math.ceil((last.createdAt.getTime() - since.getTime()) / 1000));
+}
 
 function isBlank(value: unknown): boolean {
   return typeof value !== "string" || value.trim() === "";
@@ -68,6 +83,15 @@ export const auth = betterAuth({
         const [person] = await db.select({ role: user.role }).from(user).where(eq(user.email, email));
         // Не сотруднику – тот же ответ, что при неверном пароле: не выдаём, есть ли такая почта.
         if (!isStaff(person?.role)) throw new APIError("UNAUTHORIZED", { message: "Неверная почта или пароль" });
+      }
+      // Better Auth ограничивает запросы с одного устройства. Здесь – ещё и на одну почту:
+      // иначе с разных устройств можно засыпать человека письмами и потратить суточный лимит писем.
+      if (ctx.path === "/email-otp/send-verification-otp" && ctx.body?.type === "sign-in") {
+        const email = typeof ctx.body.email === "string" ? ctx.body.email.toLowerCase() : "";
+        const wait = email ? await secondsUntilNextCode(email) : 0;
+        if (wait > 0) {
+          throw new APIError("TOO_MANY_REQUESTS", { message: `Новый код можно отправить через ${wait} с` });
+        }
       }
       if (ctx.path === "/update-user" && ctx.body && "name" in ctx.body && isBlank(ctx.body.name)) {
         throw new APIError("BAD_REQUEST", { message: "Имя не может быть пустым" });

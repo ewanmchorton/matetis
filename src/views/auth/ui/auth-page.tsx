@@ -16,6 +16,8 @@ import { ScreenLayout } from "@/widgets/screen-layout";
 const CODE_LENGTH = 6;
 /** Совпадает с SIGN_IN_CODE_MINUTES в shared/auth/server.ts. */
 const CODE_MINUTES = 10;
+/** Совпадает с SIGN_IN_CODE_RESEND_SECONDS в shared/auth/server.ts. */
+const CODE_RESEND_SECONDS = 60;
 /** Как часто спрашивать сервер, подтвердил ли человек вход в боте. */
 const TELEGRAM_POLL_MS = 2000;
 /** Ссылка на бота действует 10 минут (TELEGRAM_LOGIN_MINUTES на сервере): обновляем её чуть раньше. */
@@ -62,8 +64,9 @@ const authErrorText: Record<string, string> = {
 
 function errorText(error: { code?: string; message?: string; status?: number }): string {
   if (error.code && authErrorText[error.code]) return authErrorText[error.code];
-  if (error.status === 429) return "Слишком часто. Подождите минуту и попробуйте ещё раз";
-  if (error.status === 400 && error.message && /[а-яё]/i.test(error.message)) return error.message;
+  const russianMessage = error.message && /[а-яё]/i.test(error.message) ? error.message : null;
+  if (error.status === 429) return russianMessage ?? "Слишком часто. Подождите минуту и попробуйте ещё раз";
+  if (error.status === 400 && russianMessage) return russianMessage;
   return "Не получилось. Проверьте интернет и попробуйте ещё раз";
 }
 
@@ -88,6 +91,14 @@ export function AuthPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
+  /** Сколько секунд ждать до повторной отправки кода. */
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = window.setTimeout(() => setResendIn((seconds) => seconds - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendIn]);
 
   async function sendCode() {
     setPending(true);
@@ -98,6 +109,7 @@ export function AuthPage() {
       setError(errorText(sendError));
       return false;
     }
+    setResendIn(CODE_RESEND_SECONDS);
     return true;
   }
 
@@ -268,8 +280,16 @@ export function AuthPage() {
             className="text-center text-[22px]! tracking-[0.5em]"
             autoFocus
           />
-          <Button type="button" variant="link" className="min-h-11 type-secondary" disabled={pending} onClick={() => void resend()}>
-            {resent ? "Код отправлен ещё раз" : "Отправить код ещё раз"}
+          <Button
+            type="button"
+            variant="link"
+            className="min-h-11 type-secondary"
+            disabled={pending || resendIn > 0}
+            onClick={() => void resend()}
+          >
+            {resendIn > 0
+              ? `${resent ? "Код отправлен ещё раз. " : ""}Новый код – через ${resendIn} с`
+              : "Отправить код ещё раз"}
           </Button>
         </form>
         {error && (
