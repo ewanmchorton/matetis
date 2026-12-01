@@ -27,6 +27,11 @@ function localParts(moment: Date, timeZone: string): LocalParts {
   };
 }
 
+/** Который час по часам человека (0–23). */
+export function localHour(moment: Date, timeZone: string): number {
+  return localParts(moment, timeZone).hour;
+}
+
 /** Сегодняшний день по часам человека: «2026-12-25». */
 export function localDay(moment: Date, timeZone: string): string {
   const { year, month, day } = localParts(moment, timeZone);

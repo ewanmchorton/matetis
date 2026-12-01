@@ -103,7 +103,10 @@ export async function sendDailyPhrases(now = new Date(), random: () => number = 
       timeZone: personSettings.timeZone,
     })
     .from(user)
-    .innerJoin(pushSubscription, eq(pushSubscription.userId, user.id))
+    .innerJoin(
+      pushSubscription,
+      and(eq(pushSubscription.userId, user.id), eq(pushSubscription.audience, "person")),
+    )
     .leftJoin(personSettings, eq(personSettings.userId, user.id));
 
   let sentCount = 0;

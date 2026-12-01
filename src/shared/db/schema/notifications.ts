@@ -1,9 +1,14 @@
-// Уведомления администратору на телефон (web-push). Раздел «Доступ по подписке» в docs/data-model.md.
-import { index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+// Уведомления на телефон (web-push). Раздел «Доступ по подписке» в docs/data-model.md.
+import { sql } from "drizzle-orm";
+import { check, date, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
 
-/** Устройство, на которое администратор разрешил уведомления. Одно на браузер. */
+/**
+ * Устройство, на которое разрешили уведомления. Одно на приложение на телефоне.
+ * person – главное приложение (фраза дня и напоминания о практиках).
+ * admin – «МАТЭТИС Админ» (заявки и сводка о доступах).
+ */
 export const pushSubscription = pgTable(
   "push_subscription",
   {
@@ -11,13 +16,40 @@ export const pushSubscription = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** Какое приложение на телефоне примет уведомление. */
+    audience: text("audience").notNull().default("person"),
     /** Адрес службы уведомлений браузера (Apple, Google, Mozilla). */
     endpoint: text("endpoint").notNull().unique(),
     p256dh: text("p256dh").notNull(),
     auth: text("auth").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("push_subscription_user_idx").on(table.userId)],
+  (table) => [
+    index("push_subscription_user_idx").on(table.userId),
+    check("push_subscription_audience", sql`${table.audience} in ('person', 'admin')`),
+  ],
+);
+
+/**
+ * Напоминание о практике уже ушло в этот день.
+ * Одна строка на человека, день и часть дня – утром и вечером не придёт дважды.
+ */
+export const practiceReminderDelivery = pgTable(
+  "practice_reminder_delivery",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** День по часовому поясу телефона человека. */
+    day: date("day").notNull(),
+    /** morning – практика дня в 8:00, evening – размышление в 20:00. */
+    part: text("part").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.day, table.part] }),
+    check("practice_reminder_delivery_part", sql`${table.part} in ('morning', 'evening')`),
+  ],
 );
 
 /**

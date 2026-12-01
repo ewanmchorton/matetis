@@ -10,7 +10,14 @@ import type { ProfileData } from "../model/types";
 /** Демо-данные: на GitHub Pages (там нет сервера) и при локальной разработке без входа. */
 const demoProfile: ProfileData = {
   me: { name: "Анна", contact: "anna@example.ru", companionStage: 5, typeId: "t7", birthDate: "1992-03-14" },
-  settings: { autoMatchConsent: true, phraseNotifications: true, phraseFromHour: 9, phraseToHour: 21 },
+  settings: {
+    autoMatchConsent: true,
+    phraseNotifications: true,
+    phraseFromHour: 9,
+    phraseToHour: 21,
+    morningReminder: true,
+    eveningReminder: false,
+  },
   friends: [
     { id: "marina", name: "Марина", companionStage: 1 },
     { id: "igor", name: "Игорь", companionStage: 3 },
@@ -114,5 +121,5 @@ export function useProfile() {
     }
   }
 
-  return { state, actionError, setPhraseSettings, setBirthDate, answerRequest };
+  return { state, actionError, setActionError, setPhraseSettings, setBirthDate, answerRequest };
 }

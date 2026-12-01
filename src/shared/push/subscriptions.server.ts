@@ -9,8 +9,11 @@ import { sendPush, type PushMessage } from "./send-push";
 
 export type SubscriptionInput = { endpoint?: unknown; keys?: unknown };
 
-/** Сохранить устройство человека. Повторное сохранение того же устройства обновляет ключи. */
-export async function savePushSubscription(userId: string, input: SubscriptionInput) {
+/** Какое приложение на телефоне примет уведомления с этого устройства. */
+export type PushAudience = "person" | "admin";
+
+/** Сохранить устройство. Повторное сохранение того же адреса обновляет ключи и приложение. */
+export async function savePushSubscription(userId: string, input: SubscriptionInput, audience: PushAudience = "person") {
   const keys = (input.keys && typeof input.keys === "object" ? input.keys : {}) as Record<string, unknown>;
   const { endpoint } = input;
   if (typeof endpoint !== "string" || !endpoint.startsWith("https://")) {
@@ -19,7 +22,7 @@ export async function savePushSubscription(userId: string, input: SubscriptionIn
   if (typeof keys.p256dh !== "string" || typeof keys.auth !== "string") {
     throw new AppError("invalid_subscription", "Не удалось включить уведомления");
   }
-  const row = { userId, endpoint, p256dh: keys.p256dh, auth: keys.auth };
+  const row = { userId, audience, endpoint, p256dh: keys.p256dh, auth: keys.auth };
   await db.insert(pushSubscription).values(row).onConflictDoUpdate({ target: pushSubscription.endpoint, set: row });
   return { ok: true };
 }
@@ -37,11 +40,15 @@ export async function removePushSubscription(userId: string, endpoint: unknown) 
  * Отправить уведомление на все устройства человека. Устаревшие устройства удаляются.
  * Возвращает, на сколько устройств ушло.
  */
-export async function sendPushToUser(userId: string, message: PushMessage): Promise<number> {
+export async function sendPushToUser(
+  userId: string,
+  message: PushMessage,
+  audience: PushAudience = "person",
+): Promise<number> {
   const targets = await db
     .select({ endpoint: pushSubscription.endpoint, p256dh: pushSubscription.p256dh, auth: pushSubscription.auth })
     .from(pushSubscription)
-    .where(eq(pushSubscription.userId, userId));
+    .where(and(eq(pushSubscription.userId, userId), eq(pushSubscription.audience, audience)));
   const gone: string[] = [];
   let delivered = 0;
   await Promise.all(

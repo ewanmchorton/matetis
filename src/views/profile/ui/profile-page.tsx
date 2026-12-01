@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { CompanionImage } from "@/entities/companion";
 import { ElementBadge, getCurrentElement } from "@/entities/element";
 import { getPersonType } from "@/entities/person-type";
 import { PhraseSettings } from "@/features/phrase-notifications";
+import { enableOnDevice } from "@/features/phrase-notifications/model/device";
 import { authClient } from "@/shared/auth/client";
 import { isTelegramContact } from "@/shared/auth/contact";
 import { isStaticPrototype } from "@/shared/config/env";
@@ -26,7 +27,7 @@ const checkboxClass = "size-6 rounded-md border-primary/40 bg-background/70 [&_s
 
 export function ProfilePage() {
   const router = useRouter();
-  const { state, actionError, setPhraseSettings, setBirthDate, answerRequest } = useProfile();
+  const { state, actionError, setActionError, setPhraseSettings, setBirthDate, answerRequest } = useProfile();
   const journal = useJournal();
 
   useEffect(() => {
@@ -76,11 +77,27 @@ export function ProfilePage() {
 
       <ProfileJournal state={journal} />
 
-      <Reminders>
-        {state.status === "ready" && (
+      {state.status === "ready" ? (
+        <Reminders
+          morning={state.data.settings.morningReminder}
+          evening={state.data.settings.eveningReminder}
+          onChange={async (changes) => {
+            await setPhraseSettings(changes);
+            const turnedOn = changes.morningReminder === true || changes.eveningReminder === true;
+            if (turnedOn && !state.demo) {
+              try {
+                await enableOnDevice();
+              } catch (error) {
+                setActionError((error as Error).message || "Не удалось включить уведомления");
+              }
+            }
+          }}
+        >
           <PhraseSettings value={state.data.settings} demo={state.demo} onChange={setPhraseSettings} />
-        )}
-      </Reminders>
+        </Reminders>
+      ) : (
+        <Reminders morning={true} evening={false} />
+      )}
 
       {state.status === "ready" && (
         <GlassCard aria-labelledby="profile-settings-title" className="space-y-4">
@@ -140,22 +157,39 @@ function PersonTypeCard({ typeId }: { typeId: string | null }) {
   );
 }
 
-/** children – пункты, которые хранятся на сервере (фраза дня). */
-function Reminders({ children }: { children?: ReactNode }) {
-  const [morning, setMorning] = useState(true);
-  const [evening, setEvening] = useState(false);
-
+/** children – фраза дня. Утро и вечер тоже сохраняются на сервере. */
+function Reminders({
+  morning,
+  evening,
+  onChange,
+  children,
+}: {
+  morning: boolean;
+  evening: boolean;
+  onChange?: (changes: { morningReminder?: boolean; eveningReminder?: boolean }) => Promise<void>;
+  children?: ReactNode;
+}) {
   return (
     <GlassCard aria-labelledby="profile-reminders-title" className="space-y-2">
       <h2 id="profile-reminders-title" className="type-section">
         Напоминания
       </h2>
       <label className="flex min-h-11 cursor-pointer items-center gap-3">
-        <Checkbox className={checkboxClass} aria-label="Утреннее напоминание" checked={morning} onCheckedChange={(v) => setMorning(v === true)} />
+        <Checkbox
+          className={checkboxClass}
+          aria-label="Утреннее напоминание"
+          checked={morning}
+          onCheckedChange={(checked) => void onChange?.({ morningReminder: checked === true })}
+        />
         <span className="type-secondary text-foreground">{typograph("Утром – напоминание о практике дня")}</span>
       </label>
       <label className="flex min-h-11 cursor-pointer items-center gap-3">
-        <Checkbox className={checkboxClass} aria-label="Вечернее напоминание" checked={evening} onCheckedChange={(v) => setEvening(v === true)} />
+        <Checkbox
+          className={checkboxClass}
+          aria-label="Вечернее напоминание"
+          checked={evening}
+          onCheckedChange={(checked) => void onChange?.({ eveningReminder: checked === true })}
+        />
         <span className="type-secondary text-foreground">{typograph("Вечером – размышление или медитация")}</span>
       </label>
       {children}

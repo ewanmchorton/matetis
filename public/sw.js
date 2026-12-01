@@ -48,7 +48,7 @@ self.addEventListener("fetch", (event) => {
   if (isDesignImage(event.request)) event.respondWith(savedImageThenRefresh(event));
 });
 
-// Уведомления администратору: заявки и сводка о доступах (src/shared/push/send-push.ts).
+// Уведомления главного приложения и админки. Какое приложение их покажет, решает подписка устройства.
 self.addEventListener("push", (event) => {
   const message = event.data ? event.data.json() : {};
   event.waitUntil(

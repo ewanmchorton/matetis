@@ -1,7 +1,7 @@
 // Уведомления администратору о доступах. Только серверный код.
 // Заявка – сразу, на каждую. Доступ скоро закончится – одна сводка в день в 10:00 по Минску,
 // если есть кого упомянуть; каждый человек попадает в сводку один раз за срок доступа.
-import { eq, gte, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray } from "drizzle-orm";
 
 import { assertAdmin } from "@/shared/auth/assert-admin";
 import { contactOf, type ContactPerson } from "@/shared/auth/contact";
@@ -21,7 +21,7 @@ const MINSK_OFFSET_MS = 3 * 60 * 60 * 1000;
 /** Сохранить устройство, на которое администратор разрешил уведомления. */
 export async function saveMyPushSubscription(adminId: string, input: SubscriptionInput) {
   await assertAdmin(adminId);
-  return savePushSubscription(adminId, input);
+  return savePushSubscription(adminId, input, "admin");
 }
 
 /** Выключить уведомления на этом устройстве. */
@@ -35,7 +35,7 @@ async function notifyAdmins(message: PushMessage) {
     .select({ endpoint: pushSubscription.endpoint, p256dh: pushSubscription.p256dh, auth: pushSubscription.auth })
     .from(pushSubscription)
     .innerJoin(user, eq(user.id, pushSubscription.userId))
-    .where(eq(user.role, "admin"));
+    .where(and(eq(user.role, "admin"), eq(pushSubscription.audience, "admin")));
   const gone: string[] = [];
   await Promise.all(
     targets.map(async (target) => {

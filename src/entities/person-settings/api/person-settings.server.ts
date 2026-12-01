@@ -14,6 +14,10 @@ export type PersonSettings = {
   phraseFromHour: number;
   /** До какого часа может прийти фраза дня, не включительно (1–24). */
   phraseToHour: number;
+  /** Утром в 8:00 по часам телефона – напоминание о практике дня. */
+  morningReminder: boolean;
+  /** Вечером в 20:00 по часам телефона – размышление или медитация. */
+  eveningReminder: boolean;
 };
 
 export type PersonSettingsChanges = Partial<PersonSettings> & {
@@ -26,6 +30,8 @@ const defaults: PersonSettings = {
   phraseNotifications: true,
   phraseFromHour: 9,
   phraseToHour: 21,
+  morningReminder: true,
+  eveningReminder: false,
 };
 
 const columns = {
@@ -33,6 +39,8 @@ const columns = {
   phraseNotifications: personSettings.phraseNotifications,
   phraseFromHour: personSettings.phraseFromHour,
   phraseToHour: personSettings.phraseToHour,
+  morningReminder: personSettings.morningReminder,
+  eveningReminder: personSettings.eveningReminder,
 };
 
 export async function getMySettings(viewerId: string): Promise<PersonSettings> {
@@ -61,6 +69,8 @@ export async function updateMySettings(viewerId: string, changes: PersonSettings
   if (typeof changes.phraseNotifications === "boolean") set.phraseNotifications = changes.phraseNotifications;
   if (isHour(changes.phraseFromHour, 0, 23)) set.phraseFromHour = changes.phraseFromHour;
   if (isHour(changes.phraseToHour, 1, 24)) set.phraseToHour = changes.phraseToHour;
+  if (typeof changes.morningReminder === "boolean") set.morningReminder = changes.morningReminder;
+  if (typeof changes.eveningReminder === "boolean") set.eveningReminder = changes.eveningReminder;
   if (typeof changes.timeZone === "string" && isTimeZone(changes.timeZone)) set.timeZone = changes.timeZone;
   if (Object.keys(set).length === 0) return getMySettings(viewerId);
 

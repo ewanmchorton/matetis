@@ -119,6 +119,16 @@ describe("Отправка фразы дня", () => {
     expect(sent.messages).toEqual([]);
   });
 
+  it("подписка админского приложения фразу не получает", async () => {
+    await savePushSubscription(
+      anna,
+      { endpoint: "https://push.example/admin-app", keys: { p256dh: "key", auth: "secret" } },
+      "admin",
+    );
+    expect(await sendDailyPhrases(middle, first)).toBe(1);
+    expect(sent.messages.map((message) => message.endpoint)).toEqual([`https://push.example/${anna}`]);
+  });
+
   it("без доступа к программе не приходит", async () => {
     const id = await createPerson("Олег", "user", "oleg@example.ru");
     await savePushSubscription(id, { endpoint: "https://push.example/oleg", keys: { p256dh: "key", auth: "secret" } });

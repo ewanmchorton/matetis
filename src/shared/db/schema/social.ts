@@ -64,6 +64,10 @@ export const personSettings = pgTable(
     /** Промежуток, когда может прийти фраза: с какого часа (включительно) и до какого (не включительно). */
     phraseFromHour: smallint("phrase_from_hour").notNull().default(9),
     phraseToHour: smallint("phrase_to_hour").notNull().default(21),
+    /** Утром в 8:00 по часам телефона – напоминание о практике дня. */
+    morningReminder: boolean("morning_reminder").notNull().default(true),
+    /** Вечером в 20:00 по часам телефона – размышление или медитация. По умолчанию выключено. */
+    eveningReminder: boolean("evening_reminder").notNull().default(false),
     /** Часовой пояс телефона, например «Europe/Minsk». Пусто – считаем по Минску. */
     timeZone: text("time_zone"),
     updatedAt: timestamp("updated_at", { withTimezone: true })

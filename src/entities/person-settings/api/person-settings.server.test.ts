@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { clearDatabase, createPerson } from "../../../../tests/people";
 import { getMySettings, updateMySettings } from "./person-settings.server";
 
-const phraseDefaults = { phraseNotifications: true, phraseFromHour: 9, phraseToHour: 21 };
+const phraseDefaults = {
+  phraseNotifications: true,
+  phraseFromHour: 9,
+  phraseToHour: 21,
+  morningReminder: true,
+  eveningReminder: false,
+};
 
 let anna: string;
 let boris: string;

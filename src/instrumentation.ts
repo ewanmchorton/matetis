@@ -1,6 +1,6 @@
 // Запускается один раз при старте сервера Next.js.
 // Таймеры: ежедневная сводка администратору «доступ скоро закончится» (10:00 по Минску)
-// и фразы дня людям в случайное время.
+// фразы дня и напоминания о практиках – в главное приложение.
 
 /** Как часто проверять, не пора ли отправить сводку. Сама сводка уходит не чаще раза в сутки. */
 const DIGEST_CHECK_MS = 10 * 60 * 1000;
@@ -26,8 +26,13 @@ export async function register() {
   void check();
 
   const { sendDailyPhrases } = await import("@/entities/daily-phrase/server");
+  const { sendPracticeReminders } = await import("@/entities/person-settings/server");
   const sendPhrases = () =>
     sendDailyPhrases().catch((error: unknown) => console.error("Фразы дня не отправлены", error));
+  const sendReminders = () =>
+    sendPracticeReminders().catch((error: unknown) => console.error("Напоминания о практиках не отправлены", error));
   setInterval(sendPhrases, PHRASE_CHECK_MS).unref();
+  setInterval(sendReminders, PHRASE_CHECK_MS).unref();
   void sendPhrases();
+  void sendReminders();
 }
