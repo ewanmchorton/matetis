@@ -142,8 +142,6 @@ export function AdminMatetisPage() {
         </button>
       </div>
 
-      <PushToggle />
-
       <form className="flex gap-2" onSubmit={add} noValidate>
         <Input
           type="text"
@@ -232,6 +230,7 @@ export function AdminMatetisPage() {
           <AccessSettingsForm />
         </div>
       </details>
+      <PushToggle />
     </div>
   );
 }
