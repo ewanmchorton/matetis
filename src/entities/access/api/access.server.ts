@@ -11,6 +11,7 @@ import { accessPeriod, accessSettings, db, personReach, typeTestAttempt, user } 
 import { AppError } from "@/shared/lib/app-error";
 
 import { minskMonthKey, recentMinskMonths } from "../model/months";
+import { notifyAccessOpened } from "./access-opened.server";
 
 /** За сколько дней до окончания доступ считается «скоро закончится». */
 export const EXPIRING_DAYS = 3;
@@ -400,6 +401,8 @@ export async function extendAccess(adminId: string, rawContact: unknown, input: 
   }
 
   await db.insert(accessPeriod).values({ contact, startsAt, endsAt, amountCents, createdBy: adminId, createdAt: now });
+  // «Одобрить» и повторное открытие после окончания. Продление идущего доступа – без сообщения.
+  if (card.status.kind !== "active" && card.status.kind !== "staff") await notifyAccessOpened(contact);
   return cardOf(contact, now);
 }
 
