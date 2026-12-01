@@ -61,25 +61,28 @@ function ElementsList() {
   );
 }
 
+// Размер кружка – как на макете: у «Вместе» он меньше, чем у программы.
 const togetherParts = [
-  { image: mockIcon("together-friends"), title: "Друзья", text: "Добавляйте людей, которые тоже проходят программу." },
-  { image: mockIcon("together-practice"), title: "Совместная практика", text: "Одна практика на двоих. Каждый проходит её в своё время." },
-  { image: mockIcon("together-support"), title: "Поддержка", text: "В ленте видны важные шаги друзей: их можно поддержать." },
+  { image: mockIcon("together-friends"), imageSize: "size-10", title: "Друзья", text: "Добавляйте людей, которые тоже проходят программу." },
+  { image: mockIcon("together-practice"), imageSize: "size-10", title: "Совместная практика", text: "Одна практика на двоих. Каждый проходит её в своё время." },
+  { image: mockIcon("together-support"), imageSize: "size-10", title: "Поддержка", text: "В ленте видны важные шаги друзей: их можно поддержать." },
 ];
 
 const programParts = [
-  { image: mockIcon("program-practice"), title: "Практика на сегодня", text: "Набор коротких практик и медитаций на каждый день." },
+  { image: mockIcon("program-practice"), imageSize: "size-[45px]", title: "Практика на сегодня", text: "Набор коротких практик и медитаций на каждый день." },
   {
     image: mockIcon("program-rituals"),
+    imageSize: "size-[45px]",
     title: "Ритуалы недели",
     text: "Зарядка, медитации, которые можно выполнять в удобное время среди недели.",
   },
-  { image: mockIcon("program-library"), title: "Библиотека", text: "Видео, книги и фильмы в библиотеке." },
+  { image: mockIcon("program-library"), imageSize: "size-[45px]", title: "Библиотека", text: "Видео, книги и фильмы в библиотеке." },
 ];
 
 function IconCard({
   icon: Icon,
   image,
+  imageSize = "size-11",
   title,
   text,
   compact = false,
@@ -87,6 +90,7 @@ function IconCard({
   icon?: ComponentType<{ className?: string }>;
   /** Кружок со значком, вырезанный из макета. */
   image?: string;
+  imageSize?: string;
   title: string;
   text: string;
   /** Плотнее: внизу картинки должно остаться место для графики. */
@@ -95,7 +99,7 @@ function IconCard({
   return (
     <GlassCard className={cn("flex", compact ? "gap-3 p-4" : "gap-4")}>
       {image ? (
-        <img src={image} alt="" className={cn("shrink-0", compact ? "size-11" : "size-12")} />
+        <img src={image} alt="" className={cn("shrink-0", imageSize)} />
       ) : (
         <span
           className={cn(
