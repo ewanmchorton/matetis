@@ -23,10 +23,19 @@ self.addEventListener("push", (event) => {
   );
 });
 
+// Путь из уведомления (/admin/...) открываем внутри приложения.
+// Область служебного сценария совпадает с префиксом: на сервере /app, на GitHub Pages /matetis.
+function notificationUrl(path) {
+  if (typeof path === "string" && path.startsWith("http")) return path;
+  const scopePath = new URL(self.registration.scope).pathname.replace(/\/$/, "");
+  const inside = typeof path === "string" && path.startsWith("/") ? path : "/";
+  return new URL(`${scopePath}${inside}`, self.location.origin).href;
+}
+
 // Нажатие на уведомление: открыть нужный раздел в уже открытом окне приложения или в новом.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data.url, self.location.origin).href;
+  const url = notificationUrl(event.notification.data && event.notification.data.url);
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
       const open = windows.find((client) => client.url.startsWith(self.location.origin));
