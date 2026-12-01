@@ -89,12 +89,6 @@ export function AdminShell({ children, role }: { children: ReactNode; role: Pers
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-4 border-b bg-background px-6 py-3">
-          <span
-            aria-label={roleLabels[role]}
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 font-medium text-primary"
-          >
-            {roleLabels[role].charAt(0)}
-          </span>
           <nav aria-label="Разделы админки" className="flex min-w-0 flex-1 gap-1 overflow-x-auto md:hidden">
             {nav.map((item) => (
               <Link
