@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_BASE_PATH: basePath,
     // На GitHub Pages нет сервера: проверки входа там пропускаются (см. src/shared/auth/session.ts).
     NEXT_PUBLIC_STATIC_PROTOTYPE: isGithubPages ? "true" : "",
+    NEXT_PUBLIC_SERVER_BUILD: isStandalone ? "true" : "",
   },
   ...(basePath ? { basePath } : {}),
   ...(isGithubPages

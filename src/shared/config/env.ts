@@ -6,3 +6,6 @@ export const isStaticPrototype = process.env.NEXT_PUBLIC_STATIC_PROTOTYPE === "t
 
 /** Локальный запуск разработчиком (pnpm dev). */
 export const isDevelopment = process.env.NODE_ENV === "development";
+
+/** Сборка для сервера с людьми (Dockerfile). В ней нет кнопки «Экраны» и других помощников разработки. */
+export const isServerBuild = process.env.NEXT_PUBLIC_SERVER_BUILD === "true";
