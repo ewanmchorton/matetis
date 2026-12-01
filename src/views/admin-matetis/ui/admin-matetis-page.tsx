@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ArrowLeft, ChartColumn, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { type AccessListItemDto, type AccessMonthStatDto } from "@/entities/access";
@@ -44,7 +44,9 @@ export function AdminMatetisPage() {
   const [newContact, setNewContact] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const [openContact, setOpenContact] = useState<string | null>(null);
+  const [showStats, setShowStats] = useState(false);
   const [stats, setStats] = useState<AccessMonthStatDto[]>(isStaticPrototype ? previewAccessStats() : []);
+  const [statsError, setStatsError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (isStaticPrototype) return;
@@ -67,8 +69,11 @@ export function AdminMatetisPage() {
   useEffect(() => {
     if (isStaticPrototype) return;
     request<AccessMonthStatDto[]>("/api/admin/access/stats")
-      .then(setStats)
-      .catch(() => setStats([]));
+      .then((months) => {
+        setStats(months);
+        setStatsError(null);
+      })
+      .catch((error: Error) => setStatsError(error.message));
   }, []);
 
   // Из уведомления: ?filter=request – заявки, ?filter=expiring – скоро закончится.
@@ -94,6 +99,29 @@ export function AdminMatetisPage() {
     return <AccessCard contact={openContact} onBack={() => setOpenContact(null)} onChanged={load} />;
   }
 
+  if (showStats) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-5">
+        <button
+          type="button"
+          onClick={() => setShowStats(false)}
+          className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground"
+        >
+          <ArrowLeft className="size-4" />
+          Матэтисы
+        </button>
+        <h1 className="text-2xl font-semibold">Статистика</h1>
+        {statsError && (
+          <p role="alert" className="text-sm text-destructive">
+            {statsError}
+          </p>
+        )}
+        {!statsError && stats.length === 0 && <p className="text-sm text-muted-foreground">Загружаем…</p>}
+        {stats.length > 0 && <AccessStats months={stats} />}
+      </div>
+    );
+  }
+
   const items = state.status === "ready" ? state.items : [];
   const query = search.trim().toLowerCase();
   const visible = items
@@ -102,9 +130,17 @@ export function AdminMatetisPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <h1 className="text-2xl font-semibold">Матэтисы</h1>
-
-      {stats.length > 0 && <AccessStats months={stats} />}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Матэтисы</h1>
+        <button
+          type="button"
+          aria-label="Статистика"
+          onClick={() => setShowStats(true)}
+          className="grid size-11 place-items-center rounded-lg text-primary"
+        >
+          <ChartColumn className="size-5" />
+        </button>
+      </div>
 
       <PushToggle />
 
