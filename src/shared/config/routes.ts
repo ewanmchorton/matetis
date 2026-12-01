@@ -1,6 +1,7 @@
 export const routes = {
   auth: "/auth",
   onboarding: "/onboarding",
+  installPreview: "/install",
   typeTest: "/test",
   typeResult: "/test/result",
   program: "/program",

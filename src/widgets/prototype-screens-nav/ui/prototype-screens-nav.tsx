@@ -21,6 +21,7 @@ import {
 const prototypeScreens: { href: string; label: string; note?: string }[] = [
   { href: routes.auth, label: "Регистрация и вход" },
   { href: routes.onboarding, label: "Онбординг" },
+  { href: routes.installPreview, label: "Установите приложение", note: "iPhone" },
   { href: routes.typeTest, label: "Тест на тип" },
   { href: `${routes.typeResult}?demo=request`, label: "Результат теста" },
   { href: routes.program, label: "Программа" },
