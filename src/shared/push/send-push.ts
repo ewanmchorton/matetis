@@ -23,7 +23,8 @@ export async function sendPush(target: PushTarget, message: PushMessage): Promis
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return "skipped";
   if (!configured) {
-    webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:admin@matetis.local", publicKey, privateKey);
+    // iPhone не принимает адрес вида …@….local: отвечает «плохой ключ» и уведомление не показывает.
+    webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "https://matetis.ru", publicKey, privateKey);
     configured = true;
   }
   try {
