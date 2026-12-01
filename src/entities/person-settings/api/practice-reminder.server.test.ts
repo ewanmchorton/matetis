@@ -16,10 +16,12 @@ vi.mock("@/shared/push/send-push", () => ({
 }));
 
 /** 25 декабря 2026, 8:00 по Минску. */
-const morning = new Date("2026-12-25T05:00:00Z");
-/** 25 декабря 2026, 20:00 по Минску. */
-const evening = new Date("2026-12-25T17:00:00Z");
-/** Середина дня, не 8 и не 20. */
+const at8 = new Date("2026-12-25T05:00:00Z");
+/** 9:00 по Минску – нижняя граница промежутка по умолчанию (с 9 до 21). */
+const at9 = new Date("2026-12-25T06:00:00Z");
+/** 20:00 по Минску. */
+const at20 = new Date("2026-12-25T17:00:00Z");
+/** Середина дня: не 8, не 9 и не 20. */
 const noon = new Date("2026-12-25T09:00:00Z");
 
 let admin: string;
@@ -35,18 +37,42 @@ beforeEach(async () => {
 });
 
 describe("Напоминания о практиках", () => {
-  it("утром в 8:00 приходит один раз, днём и повторно в тот же час – нет", async () => {
+  it("по умолчанию утро приходит в 9:00, а не в 8:00: восьмой час вне промежутка с 9 до 21", async () => {
     expect(await sendPracticeReminders(noon)).toBe(0);
-    expect(await sendPracticeReminders(morning)).toBe(1);
+    expect(await sendPracticeReminders(at8)).toBe(0);
+    expect(await sendPracticeReminders(at9)).toBe(1);
     expect(sent.messages).toEqual([{ endpoint: "https://push.example/anna", body: "Практика дня ждёт вас." }]);
-    expect(await sendPracticeReminders(new Date("2026-12-25T05:20:00Z"))).toBe(0);
+    expect(await sendPracticeReminders(new Date("2026-12-25T06:20:00Z"))).toBe(0);
     expect(sent.messages).toHaveLength(1);
   });
 
+  it("если 8:00 и 20:00 входят в промежуток, напоминания остаются на этих часах", async () => {
+    await updateMySettings(anna, { phraseFromHour: 7, phraseToHour: 22, eveningReminder: true });
+    expect(await sendPracticeReminders(at8)).toBe(1);
+    expect(await sendPracticeReminders(at20)).toBe(1);
+    expect(sent.messages.map((message) => message.body)).toEqual([
+      "Практика дня ждёт вас.",
+      "Время размышления или медитации.",
+    ]);
+  });
+
+  it("промежуток мимо 8 и 20: утро в час «с», вечер в час «до»", async () => {
+    await updateMySettings(anna, { phraseFromHour: 10, phraseToHour: 15, eveningReminder: true });
+    expect(await sendPracticeReminders(at8)).toBe(0);
+    expect(await sendPracticeReminders(at20)).toBe(0);
+    // 10:00 и 15:00 по Минску.
+    expect(await sendPracticeReminders(new Date("2026-12-25T07:00:00Z"))).toBe(1);
+    expect(await sendPracticeReminders(new Date("2026-12-25T12:00:00Z"))).toBe(1);
+    expect(sent.messages.map((message) => message.body)).toEqual([
+      "Практика дня ждёт вас.",
+      "Время размышления или медитации.",
+    ]);
+  });
+
   it("вечером приходит только если человек включил вечернее напоминание", async () => {
-    expect(await sendPracticeReminders(evening)).toBe(0);
+    expect(await sendPracticeReminders(at20)).toBe(0);
     await updateMySettings(anna, { eveningReminder: true });
-    expect(await sendPracticeReminders(evening)).toBe(1);
+    expect(await sendPracticeReminders(at20)).toBe(1);
     expect(sent.messages[0].body).toBe("Время размышления или медитации.");
   });
 
@@ -57,7 +83,7 @@ describe("Напоминания о практиках", () => {
       { endpoint: "https://push.example/admin-app", keys: { p256dh: "key", auth: "secret" } },
       "admin",
     );
-    expect(await sendPracticeReminders(morning)).toBe(0);
+    expect(await sendPracticeReminders(at9)).toBe(0);
     expect(sent.messages).toEqual([]);
   });
 });

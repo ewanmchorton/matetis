@@ -1,5 +1,7 @@
 // Напоминания о практиках в главное приложение. Только серверный код.
-// Утро – в 8:00 по часам телефона, вечер – в 20:00. Часы в профиле не выбираются.
+// Обычно утро в 8:00 и вечер в 20:00 по часам телефона.
+// Если этот час не входит в промежуток уведомлений из профиля, напоминание уходит на границу промежутка:
+// утро – в час «с», вечер – в час «до».
 import { and, eq } from "drizzle-orm";
 
 import { hasAccess } from "@/entities/access/server";
@@ -12,6 +14,22 @@ import { sendPushToUser } from "@/shared/push/subscriptions.server";
 
 const MORNING_HOUR = 8;
 const EVENING_HOUR = 20;
+/** Промежуток уведомлений, если человек его ещё не менял: с 9 до 21. */
+const DEFAULT_FROM_HOUR = 9;
+const DEFAULT_TO_HOUR = 21;
+
+/**
+ * В какой час отправить утро и вечер.
+ * 8 и 20 остаются, если они внутри промежутка «с–до». Иначе утро – нижняя граница, вечер – верхняя.
+ * «До 24:00» – это полночь, час 0.
+ */
+export function practiceReminderHours(fromHour: number, toHour: number): { morning: number; evening: number } {
+  const inside = (hour: number) => hour >= fromHour && hour < toHour;
+  return {
+    morning: inside(MORNING_HOUR) ? MORNING_HOUR : fromHour,
+    evening: inside(EVENING_HOUR) ? EVENING_HOUR : toHour === 24 ? 0 : toHour,
+  };
+}
 
 const texts = {
   morning: "Практика дня ждёт вас.",
@@ -35,6 +53,8 @@ export async function sendPracticeReminders(now = new Date()): Promise<number> {
       role: user.role,
       morningReminder: personSettings.morningReminder,
       eveningReminder: personSettings.eveningReminder,
+      fromHour: personSettings.phraseFromHour,
+      toHour: personSettings.phraseToHour,
       timeZone: personSettings.timeZone,
     })
     .from(user)
@@ -48,10 +68,11 @@ export async function sendPracticeReminders(now = new Date()): Promise<number> {
   for (const person of people) {
     const timeZone = person.timeZone ?? DEFAULT_TIME_ZONE;
     const hour = localHour(now, timeZone);
+    const slots = practiceReminderHours(person.fromHour ?? DEFAULT_FROM_HOUR, person.toHour ?? DEFAULT_TO_HOUR);
     const due: Part[] = [];
     // Нет строки настроек – утро включено, вечер выключен.
-    if (hour === MORNING_HOUR && person.morningReminder !== false) due.push("morning");
-    if (hour === EVENING_HOUR && person.eveningReminder === true) due.push("evening");
+    if (hour === slots.morning && person.morningReminder !== false) due.push("morning");
+    if (hour === slots.evening && person.eveningReminder === true) due.push("evening");
     for (const part of due) {
       try {
         if (await sendReminder(person, part, localDay(now, timeZone), now)) sentCount++;
