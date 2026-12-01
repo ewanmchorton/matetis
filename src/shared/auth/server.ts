@@ -15,6 +15,7 @@ import { APP_NAME } from "@/shared/config/brand";
 import { sendEmail } from "@/shared/email/send-email";
 
 import { isOwner } from "./owners";
+import { staffRole } from "./staff-roles";
 import { telegramLogin } from "./telegram-plugin";
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -120,15 +121,17 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
+        // Назначенная команда (STAFF_ROLES) получает свою роль при каждом входе.
         // Владелец (OWNER_ADMINS, см. owners.ts) при каждом входе становится администратором.
         before: async (session) => {
           const [person] = await db
             .select({ email: user.email, telegramUsername: user.telegramUsername })
             .from(user)
             .where(eq(user.id, session.userId));
-          if (person && isOwner(person)) {
-            await db.update(user).set({ role: "admin" }).where(and(eq(user.id, session.userId), ne(user.role, "admin")));
-          }
+          if (!person) return;
+          const assigned = isOwner(person) ? "admin" : staffRole(person);
+          if (!assigned) return;
+          await db.update(user).set({ role: assigned }).where(and(eq(user.id, session.userId), ne(user.role, assigned)));
         },
       },
     },

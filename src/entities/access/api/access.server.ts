@@ -6,6 +6,7 @@ import { and, desc, eq, gt, sql, type SQL } from "drizzle-orm";
 import { assertAdmin } from "@/shared/auth/assert-admin";
 import { contactOf, normalizeContact, normalizeTelegramUsername, type ContactPerson } from "@/shared/auth/contact";
 import { isStaff } from "@/shared/auth/roles";
+import { staffRole } from "@/shared/auth/staff-roles";
 import { accessPeriod, accessSettings, db, personReach, typeTestAttempt, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
@@ -270,6 +271,13 @@ async function reachOf(contact: string): Promise<PersonReach> {
   return { telegram: row.telegram, phone: row.phone, preferred: row.preferred };
 }
 
+/** Роль, назначенная контакту заранее. null – в списке команды его нет. */
+function roleAssignedTo(contact: string) {
+  if (contact.startsWith("@")) return staffRole({ telegramUsername: contact.slice(1) });
+  if (contact.startsWith("tg:")) return null;
+  return staffRole({ email: contact });
+}
+
 async function cardOf(contact: string, now: Date): Promise<AccessCard> {
   const [periods, [person], settings, reach] = await Promise.all([
     periodsOf(contact),
@@ -281,13 +289,15 @@ async function cardOf(contact: string, now: Date): Promise<AccessCard> {
     readSettings(),
     reachOf(contact),
   ]);
-  let status = isStaff(person?.role) ? ({ kind: "staff" } as const) : statusFromPeriods(periods, now);
+  // Роль из списка команды видна сразу, ещё до первого входа. Уже выданная роль сотрудника важнее.
+  const role = isStaff(person?.role) ? person.role : (roleAssignedTo(contact) ?? person?.role ?? null);
+  let status = isStaff(role) ? ({ kind: "staff" } as const) : statusFromPeriods(periods, now);
   if (person && status.kind === "none" && (await hasTakenTest(person.id))) status = { kind: "request" };
   return {
     contact,
     name: person?.name ?? null,
     userId: person?.id ?? null,
-    role: person?.role ?? null,
+    role,
     status,
     periods,
     suggestedAmounts: suggestAmounts(settings, periods.length === 0),

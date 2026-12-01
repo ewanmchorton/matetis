@@ -7,7 +7,9 @@ import { hashPassword } from "better-auth/crypto";
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { assertAdmin } from "@/shared/auth/assert-admin";
+import { contactOf } from "@/shared/auth/contact";
 import { isStaff, type PersonRole } from "@/shared/auth/roles";
+import { parseStaffRoles } from "@/shared/auth/staff-roles";
 import { account, db, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
@@ -51,7 +53,14 @@ export async function storePassword(userId: string, password: string) {
 export async function listStaffForAdmin(adminId: string): Promise<StaffMember[]> {
   await assertAdmin(adminId);
   const people = await db
-    .select({ id: user.id, name: user.name, email: user.email, role: user.role })
+    .select({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      telegramId: user.telegramId,
+      telegramUsername: user.telegramUsername,
+      role: user.role,
+    })
     .from(user)
     .where(inArray(user.role, ["admin", "content_manager"]))
     .orderBy(asc(user.role), asc(user.email));
@@ -63,12 +72,20 @@ export async function listStaffForAdmin(adminId: string): Promise<StaffMember[]>
         .where(and(eq(account.providerId, PASSWORD_PROVIDER), inArray(account.userId, people.map((person) => person.id))))
     ).map((row) => row.userId),
   );
-  return people.map((person) => ({
-    ...person,
-    email: person.email ?? "",
+  const registered = people.map((person) => ({
+    id: person.id,
+    name: person.name,
+    // В списке команды контакт – почта или @ник. По нему открывается карточка.
+    email: contactOf(person) ?? "",
     role: person.role as PersonRole,
     hasPassword: withPassword.has(person.id),
   }));
+  const present = new Set(registered.map((person) => person.email));
+  // Назначенные заранее видны сразу, даже если ещё ни разу не входили.
+  const assigned = [...parseStaffRoles(process.env.STAFF_ROLES).entries()]
+    .filter(([contact]) => !present.has(contact))
+    .map(([contact, role]) => ({ id: contact, name: "", email: contact, role, hasPassword: false }));
+  return [...registered, ...assigned];
 }
 
 /**

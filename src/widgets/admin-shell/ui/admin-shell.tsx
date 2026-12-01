@@ -87,8 +87,15 @@ export function AdminShell({ children, role }: { children: ReactNode; role: Pers
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-4 border-b bg-background px-6 py-3">
-          <nav aria-label="Разделы админки" className="flex gap-1 overflow-x-auto md:hidden">
+        <header className="flex items-center gap-4 border-b bg-background px-6 py-3">
+          <Link
+            href={routes.profile}
+            aria-label="Профиль"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 font-medium text-primary"
+          >
+            {roleLabels[role].charAt(0)}
+          </Link>
+          <nav aria-label="Разделы админки" className="flex min-w-0 flex-1 gap-1 overflow-x-auto md:hidden">
             {nav.map((item) => (
               <Link
                 key={item.href}
@@ -102,13 +109,7 @@ export function AdminShell({ children, role }: { children: ReactNode; role: Pers
               </Link>
             ))}
           </nav>
-          <span className="hidden md:block" />
-          <div className="flex shrink-0 items-center gap-2 text-sm">
-            <span className="grid size-8 place-items-center rounded-full bg-primary/10 font-medium text-primary">
-              {roleLabels[role].charAt(0)}
-            </span>
-            <span className="hidden sm:inline">{roleLabels[role]}</span>
-          </div>
+          <span className="ml-auto hidden text-sm sm:inline">{roleLabels[role]}</span>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-6 lg:p-8">{children}</main>
       </div>

@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { account, db, user } from "@/shared/db";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
+import { getAccessCardForAdmin } from "@/entities/access/api/access.server";
+
 import { canSignInWithPassword, listStaffForAdmin, resetStaffPassword, setStaffRole } from "./staff.server";
 
 let admin: string;
@@ -70,6 +72,23 @@ describe("Назначение сотрудников", () => {
     await setStaffRole(admin, { email: "maria@example.ru", role: "user" });
     expect(await roleOf(maria)).toBe("user");
     expect(await storedPassword(maria)).toBeNull();
+  });
+
+  it("человек из списка команды виден ещё до регистрации", async () => {
+    const saved = process.env.STAFF_ROLES;
+    process.env.STAFF_ROLES = "@editor:content_manager";
+    try {
+      const staff = await listStaffForAdmin(admin);
+      expect(staff.find((member) => member.email === "@editor")).toMatchObject({
+        role: "content_manager",
+        name: "",
+      });
+      const card = await getAccessCardForAdmin(admin, "@editor");
+      expect(card.role).toBe("content_manager");
+      expect(card.status.kind).toBe("staff");
+    } finally {
+      process.env.STAFF_ROLES = saved;
+    }
   });
 
   it("свою роль администратора снять нельзя", async () => {
