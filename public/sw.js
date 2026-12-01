@@ -2,14 +2,51 @@ self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
+// Картинки оформления (фоны, спутник, значки) хранятся на телефоне: экран открывается сразу,
+// а свежая версия картинки докачивается в фоне и видна при следующем открытии.
+// Если картинки поменялись целиком, номер в названии увеличивают – старое хранилище удалится.
+const IMAGE_CACHE = "matetis-images-v1";
+const IMAGE_FOLDERS = ["backgrounds", "character", "nav", "onboarding"];
+
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) =>
+        Promise.all(
+          names.filter((name) => name.startsWith("matetis-images-") && name !== IMAGE_CACHE).map((name) => caches.delete(name)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
 });
 
-// Обработчик нужен, чтобы сайт можно было поставить на экран «Домой».
-// Запрос здесь не перехватываем: иначе в разработке админка зависает на «Загружаем…»,
+function isDesignImage(request) {
+  if (request.method !== "GET") return false;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return false;
+  const scopePath = new URL(self.registration.scope).pathname;
+  return IMAGE_FOLDERS.some((folder) => url.pathname.startsWith(`${scopePath}${folder}/`));
+}
+
+async function savedImageThenRefresh(event) {
+  const cache = await caches.open(IMAGE_CACHE);
+  const saved = await cache.match(event.request);
+  const fresh = fetch(event.request).then((response) => {
+    if (response.ok) cache.put(event.request, response.clone());
+    return response;
+  });
+  if (!saved) return fresh;
+  event.waitUntil(fresh.catch(() => {}));
+  return saved;
+}
+
+// Обработчик нужен ещё и для того, чтобы сайт можно было поставить на экран «Домой».
+// Остальные запросы не перехватываем: иначе в разработке админка зависает на «Загружаем…»,
 // потому что служебный сценарий встаёт между страницей и сервером.
-self.addEventListener("fetch", () => {});
+self.addEventListener("fetch", (event) => {
+  if (isDesignImage(event.request)) event.respondWith(savedImageThenRefresh(event));
+});
 
 // Уведомления администратору: заявки и сводка о доступах (src/shared/push/send-push.ts).
 self.addEventListener("push", (event) => {

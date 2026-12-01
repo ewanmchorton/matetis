@@ -5,8 +5,8 @@ import type { CompanionStage } from "../model/stage";
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 /** Картинки из design/character, собранные scripts/build-character.sh. */
-export const companionImageSrc = (stage: CompanionStage) => `${basePath}/character/stage-${stage}.png`;
-const avatarSrc = (stage: CompanionStage) => `${basePath}/character/avatar-${stage}.png`;
+export const companionImageSrc = (stage: CompanionStage) => `${basePath}/character/stage-${stage}.webp`;
+const avatarSrc = (stage: CompanionStage) => `${basePath}/character/avatar-${stage}.webp`;
 
 /** Спутник в полный рост, квадратная картинка с прозрачным фоном. */
 export function CompanionImage({ stage, className }: { stage: CompanionStage; className?: string }) {

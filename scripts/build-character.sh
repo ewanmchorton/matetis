@@ -3,6 +3,7 @@
 #   stage N.PNG  → stage-N.png – в полный рост, 800 px;
 #   ava N.PNG (или avatar N.PNG) → avatar-N.png – кружок, 256 px.
 #   Пока кружка нет, он вырезается из stage N: голова и плечи, как в макете профиля.
+#   В конце PNG переводятся в WebP (scripts/build-webp.mts).
 # Запуск: bash scripts/build-character.sh
 set -euo pipefail
 
@@ -38,4 +39,5 @@ for n in 1 2 3 4 5 6; do
   fi
 done
 
+node scripts/build-webp.mts
 echo "Готово: $out"

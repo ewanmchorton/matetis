@@ -1,7 +1,7 @@
 "use client";
 
 import { type CSSProperties, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, preload } from "react-dom";
 
 import { typograph } from "@/shared/lib/typograph";
 import { useIsClient } from "@/shared/lib/use-is-client";
@@ -182,9 +182,7 @@ function topFade(height: number, from = 1) {
   return `linear-gradient(to bottom, ${stops.join(", ")})`;
 }
 /** Адрес фоновой картинки: для CSS и для предзагрузки следующих экранов. */
-export const backgroundSrc = (background: ScreenBackground) => `${basePath}/backgrounds/${background}.jpg`;
-const imageUrl = (background: ScreenBackground) => `url(${backgroundSrc(background)})`;
-
+export const backgroundSrc = (background: ScreenBackground) => `${basePath}/backgrounds/${background}.webp`;
 function withBase(src: string) {
   if (src.startsWith("http://") || src.startsWith("https://") || src.startsWith("data:")) return src;
   if (basePath && src.startsWith(basePath)) return src;
@@ -254,7 +252,10 @@ export function ScreenLayout({
   );
 
   const textLine = background ? (heroTextLine[background] ?? 0.9) : 0.9;
-  const layer = background ? (imageSrc ? `url(${withBase(imageSrc)})` : imageUrl(background)) : "";
+  const imageHref = background ? (imageSrc ? withBase(imageSrc) : backgroundSrc(background)) : null;
+  // Фон задан в стилях, и без подсказки браузер начинает качать его последним – после кода страницы.
+  if (imageHref) preload(imageHref, { as: "image", fetchPriority: "high" });
+  const layer = imageHref ? `url(${imageHref})` : "";
   // Сколько картинки остаётся ниже верха заголовка.
   const belowTitle = `calc(${screenWidth} * ${BACKGROUND_RATIO - textLine})`;
 

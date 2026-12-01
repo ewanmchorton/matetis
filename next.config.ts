@@ -26,7 +26,20 @@ const nextConfig: NextConfig = {
         images: { unoptimized: true },
       }
     : {}),
-  ...(isStandalone ? { output: "standalone" } : {}),
+  ...(isStandalone
+    ? {
+        output: "standalone",
+        // Картинки оформления браузер хранит сутки без вопросов к серверу, ещё неделю показывает
+        // сохранённую и тихо обновляет. Имена файлов постоянные, поэтому дольше нельзя:
+        // новый фон под тем же именем дошёл бы до людей слишком поздно.
+        async headers() {
+          return ["backgrounds", "character", "nav", "onboarding"].map((folder) => ({
+            source: `/${folder}/:file*`,
+            headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+          }));
+        },
+      }
+    : {}),
 };
 
 export default nextConfig;

@@ -20,7 +20,8 @@
     "db:seed-program": "node scripts/seed-program.mts",
     "db:seed-together": "node scripts/seed-together.mts",
     "db:seed-journal": "node scripts/seed-journal.mts",
-    "telegram:dev": "node scripts/telegram-dev.mts"
+    "telegram:dev": "node scripts/telegram-dev.mts",
+    "images:webp": "node scripts/build-webp.mts"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
@@ -51,6 +52,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "16.3.8",
+    "sharp": "0.35.5",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^5.0.4"
