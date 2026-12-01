@@ -8,7 +8,9 @@ import { ElementBadge, getElements } from "@/entities/element";
 import { progressActions } from "@/entities/progress";
 import {
   detectDevice,
+  InlineIcon,
   InstallSheet,
+  SafariMenuIcon,
   markShown,
   openedFromHomeScreen,
   openInBrowserUrl,
@@ -92,7 +94,7 @@ function IconCard({
   image?: string;
   imageSize?: string;
   title: string;
-  text: string;
+  text: ReactNode;
   /** Плотнее: внизу картинки должно остаться место для графики. */
   compact?: boolean;
 }) {
@@ -112,7 +114,7 @@ function IconCard({
       )}
       <div className="space-y-1">
         <p className="type-block">{title}</p>
-        <p className="type-secondary text-muted-foreground">{typograph(text)}</p>
+        <p className="type-secondary text-muted-foreground">{typeof text === "string" ? typograph(text) : text}</p>
       </div>
     </GlassCard>
   );
@@ -181,7 +183,13 @@ const installCards = {
   iphone: {
     icon: Share,
     title: "iPhone",
-    text: "В Safari нажмите «Поделиться», затем «На экран „Домой“» и «Добавить».",
+    text: (
+      <>
+        {typograph("В Safari нажмите")} <InlineIcon icon={SafariMenuIcon} label="Меню" /> внизу, затем «Поделиться»{" "}
+        <InlineIcon icon={Share} label="Поделиться" />
+        {typograph(", затем «На экран „Домой“» и «Добавить».")}
+      </>
+    ),
   },
   android: {
     icon: SquarePlus,
