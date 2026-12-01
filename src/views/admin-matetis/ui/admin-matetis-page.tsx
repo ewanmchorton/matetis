@@ -17,14 +17,13 @@ import { AccessStats } from "./access-stats";
 import { AccessSettingsForm } from "./access-settings-form";
 import { StatusBadge } from "./status-badge";
 
-type Filter = "all" | "request" | "expiring" | "expired" | "team";
+type Filter = "all" | "request" | "expiring" | "expired";
 
 const filters: { id: Filter; label: string; match: (item: AccessListItemDto) => boolean }[] = [
   { id: "all", label: "Все", match: () => true },
   { id: "request", label: "Заявки", match: (item) => item.status.kind === "request" },
   { id: "expiring", label: "Скоро", match: (item) => item.status.kind === "active" && item.status.expiring },
   { id: "expired", label: "Закончился", match: (item) => item.status.kind === "expired" },
-  { id: "team", label: "Команда", match: (item) => item.status.kind === "staff" },
 ];
 
 type TeamMember = { email: string; name: string };
