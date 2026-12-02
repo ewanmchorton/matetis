@@ -33,8 +33,8 @@ export function practiceReminderHours(fromHour: number, toHour: number): { morni
 }
 
 const texts = {
-  morning: "Практика дня ждёт вас.",
-  evening: "Время размышления или медитации.",
+  morning: "Начните день с внутренней настройки.",
+  evening: "Время для размышления.",
 } as const;
 
 type Part = keyof typeof texts;

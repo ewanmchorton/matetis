@@ -40,14 +40,14 @@ describe("Напоминания о практиках", () => {
   it("по умолчанию утро приходит в 9:00, а не в 8:00: восьмой час вне промежутка с 9 до 21", async () => {
     expect(await sendPracticeReminders(at8)).toBe(0);
     expect(await sendPracticeReminders(at9)).toBe(1);
-    expect(sent.messages).toEqual([{ endpoint: "https://push.example/anna", body: "Практика дня ждёт вас." }]);
+    expect(sent.messages).toEqual([{ endpoint: "https://push.example/anna", body: "Начните день с внутренней настройки." }]);
     expect(await sendPracticeReminders(new Date("2026-12-25T06:20:00Z"))).toBe(0);
     expect(sent.messages).toHaveLength(1);
   });
 
   it("если 9:00 уже прошли, утро всё равно приходит днём и не повторяется вечером", async () => {
     expect(await sendPracticeReminders(noon)).toBe(1);
-    expect(sent.messages).toEqual([{ endpoint: "https://push.example/anna", body: "Практика дня ждёт вас." }]);
+    expect(sent.messages).toEqual([{ endpoint: "https://push.example/anna", body: "Начните день с внутренней настройки." }]);
     expect(await sendPracticeReminders(at20)).toBe(0);
   });
 
@@ -56,8 +56,8 @@ describe("Напоминания о практиках", () => {
     expect(await sendPracticeReminders(at8)).toBe(1);
     expect(await sendPracticeReminders(at20)).toBe(1);
     expect(sent.messages.map((message) => message.body)).toEqual([
-      "Практика дня ждёт вас.",
-      "Время размышления или медитации.",
+      "Начните день с внутренней настройки.",
+      "Время для размышления.",
     ]);
   });
 
@@ -69,8 +69,8 @@ describe("Напоминания о практиках", () => {
     expect(await sendPracticeReminders(new Date("2026-12-25T07:00:00Z"))).toBe(1);
     expect(await sendPracticeReminders(new Date("2026-12-25T12:00:00Z"))).toBe(1);
     expect(sent.messages.map((message) => message.body)).toEqual([
-      "Практика дня ждёт вас.",
-      "Время размышления или медитации.",
+      "Начните день с внутренней настройки.",
+      "Время для размышления.",
     ]);
   });
 
@@ -78,7 +78,7 @@ describe("Напоминания о практиках", () => {
     expect(await sendPracticeReminders(at20)).toBe(0);
     await updateMySettings(anna, { eveningReminder: true });
     expect(await sendPracticeReminders(at20)).toBe(1);
-    expect(sent.messages[0].body).toBe("Время размышления или медитации.");
+    expect(sent.messages[0].body).toBe("Время для размышления.");
   });
 
   it("выключенное утро не приходит, подписка админки не получает напоминание", async () => {
