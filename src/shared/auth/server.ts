@@ -54,9 +54,23 @@ const localNetworkOrigins =
     ? ["http://127.0.0.1:4317", "http://*.local:4317", "http://192.168.*.*:4317", "http://10.*.*.*:4317", "http://172.*.*.*:4317"]
     : [];
 
+/** Админка открывается с admin.<домен>, иначе Android считает её тем же приложением. */
+function adminOrigin(): string | null {
+  const raw = process.env.BETTER_AUTH_URL;
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.hostname === "localhost" || url.hostname.endsWith(".local")) return null;
+    const port = url.port ? `:${url.port}` : "";
+    return `${url.protocol}//admin.${url.hostname}${port}`;
+  } catch {
+    return null;
+  }
+}
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg", schema }),
-  trustedOrigins: localNetworkOrigins,
+  trustedOrigins: [...localNetworkOrigins, adminOrigin()].filter((origin): origin is string => Boolean(origin)),
   // Люди входят без пароля: код из письма или бот в Telegram. Первый вход создаёт учётную запись.
   // По почте и паролю входят только сотрудники в админку; пароль задаёт администратор
   // (src/entities/staff), самому зарегистрироваться с паролем нельзя.

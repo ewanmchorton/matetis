@@ -78,14 +78,26 @@ export function AdminShell({ children, role }: { children: ReactNode; role: Pers
             <LockKeyhole />
             Сменить пароль
           </Link>
-          <Link
+          <a
             href={routes.program}
             target="_blank"
+            rel="noopener"
+            onClick={(event) => {
+              const host = window.location.hostname;
+              if (!host.startsWith("admin.")) return;
+              event.preventDefault();
+              const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+              window.open(
+                `${window.location.protocol}//${host.slice("admin.".length)}${base}${routes.program}`,
+                "_blank",
+                "noopener",
+              );
+            }}
             className={buttonVariants({ variant: "outline", className: "w-full justify-start" })}
           >
             <ExternalLink />
             Открыть приложение
-          </Link>
+          </a>
         </div>
       </aside>
 
