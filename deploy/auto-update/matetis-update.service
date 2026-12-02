@@ -1,0 +1,8 @@
+[Unit]
+Description=МАТЭТИС: поставить новую версию приложения, если GitHub её собрал
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/matetis/deploy/auto-update/matetis-update.sh

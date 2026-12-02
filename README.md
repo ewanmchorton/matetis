@@ -71,7 +71,8 @@ cp .env.example .env   # вписать пароли и ключи; для пр�
 docker compose up -d --build
 ```
 
-- Образ приложения собирает GitHub при каждой отправке в `main` (`.github/workflows/docker.yml`) и кладёт в `ghcr.io/ewanmchorton/matetis`. Сервер сам не обновляется. Обновить его из папки `deploy`: `docker compose pull app && docker compose up -d app`.
+- Образ приложения собирает GitHub при каждой отправке в `main` (`.github/workflows/docker.yml`) и кладёт в `ghcr.io/ewanmchorton/matetis`. Сервер обновляется сам: таймер `matetis-update.timer` раз в 5 минут подтягивает файлы из GitHub и скачивает образ, а если образ новый – перезапускает приложение (`deploy/auto-update/`). Правка оказывается на сайте примерно через 10 минут после отправки: сборка и ожидание таймера. Что ставилось: `journalctl -u matetis-update --since today`. Обновить сразу: `systemctl start matetis-update`.
+- Установить таймер на новом сервере: `cp /opt/matetis/deploy/auto-update/matetis-update.{service,timer} /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now matetis-update.timer`.
 - Приложение открывается по адресу `https://домен/app`. Адрес без `/app` пока сразу туда перенаправляет. Позже на корневой адрес встанет страница о МАТЭТИС, приложение останется на `/app`. На компьютере (`pnpm dev`) префикса нет.
 - При запуске приложение само применяет новые миграции из `drizzle/`. Не получилось – приложение останавливается, причина в `docker compose logs app`.
 - Загруженные в админке файлы лежат в вольюме `files` (внутри контейнера – `/app/private`), база – в вольюме `db-data`.
