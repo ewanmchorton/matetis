@@ -105,12 +105,18 @@ export function PhraseSettings({
               {typograph("Уведомления для МАТЭТИС выключены в настройках телефона.")}
             </p>
           )}
-          {device === "off" && !demo && (
-            <Button variant="outline" size="cta" className="w-full" onClick={() => void allowOnDevice()}>
-              Разрешить уведомления на этом телефоне
-            </Button>
-          )}
         </div>
+      )}
+
+      {value.phraseNotifications && device === "off" && !demo && (
+        <Button
+          variant="outline"
+          size="cta"
+          className="h-auto! whitespace-normal px-4 py-3 text-center leading-snug!"
+          onClick={() => void allowOnDevice()}
+        >
+          Разрешить уведомления на этом телефоне
+        </Button>
       )}
 
       {error && (
