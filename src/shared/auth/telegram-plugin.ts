@@ -2,12 +2,15 @@
 // Как устроен вход – в telegram-login.ts.
 import { randomBytes } from "node:crypto";
 
+import { rememberTelegramReach } from "@/entities/access/api/telegram-reach";
+
 import type { BetterAuthPlugin, StandardSchemaV1 } from "better-auth";
 import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 
 import { db, user } from "@/shared/db";
 
+import { contactOf } from "./contact";
 import { createLoginRequest, findTelegramPerson, takeLoginRequest } from "./telegram-login";
 
 /** Строковое поле тела запроса длиной от min до 64 символов. */
@@ -77,6 +80,10 @@ export function telegramLogin() {
             telegramId: state.telegramId,
             telegramUsername: state.telegramUsername,
           });
+          await rememberTelegramReach(
+            contactOf({ telegramId: state.telegramId, telegramUsername: state.telegramUsername }),
+            state.telegramUsername,
+          );
         }
         const signedIn = await ctx.context.internalAdapter.findUserById(userId);
         if (!signedIn) throw new APIError("INTERNAL_SERVER_ERROR", { message: "Не удалось войти" });

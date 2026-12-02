@@ -261,6 +261,25 @@ describe("Как писать человеку", () => {
     expect((await getAccessCardForAdmin(admin, anna.email)).reach.preferred).toBe("viber");
   });
 
+  it("ник из входа через Telegram сам появляется в контактах", async () => {
+    await createTelegramPerson("Олег", "111", "oleg_tg");
+    expect((await getAccessCardForAdmin(admin, "@oleg_tg")).reach).toEqual({
+      telegram: "oleg_tg",
+      phone: null,
+      preferred: "telegram",
+    });
+  });
+
+  it("записанный админом ник вход через Telegram не затирает", async () => {
+    await createTelegramPerson("Олег", "111", "oleg_tg");
+    await savePersonReach(admin, "@oleg_tg", { telegram: "other_nick", phone: "", preferred: "viber" });
+    expect((await getAccessCardForAdmin(admin, "@oleg_tg")).reach).toEqual({
+      telegram: "other_nick",
+      phone: null,
+      preferred: "viber",
+    });
+  });
+
   it("пустые поля стирают записанное", async () => {
     await savePersonReach(admin, anna.email, { telegram: "anna_k", phone: "+375291112233", preferred: "telegram" });
     const card = await savePersonReach(admin, anna.email, { telegram: "", phone: "", preferred: "telegram" });

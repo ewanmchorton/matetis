@@ -12,6 +12,7 @@ import { AppError } from "@/shared/lib/app-error";
 
 import { minskMonthKey, recentMinskMonths } from "../model/months";
 import { notifyAccessOpened } from "./access-opened.server";
+import { rememberTelegramReach } from "./telegram-reach";
 
 /** За сколько дней до окончания доступ считается «скоро закончится». */
 export const EXPIRING_DAYS = 3;
@@ -304,8 +305,16 @@ async function cardOf(contact: string, now: Date): Promise<AccessCard> {
     status,
     periods,
     suggestedAmounts: suggestAmounts(settings, periods.length === 0),
-    reach,
+    reach: await withLoginTelegram(contact, reach),
   };
+}
+
+/** Ник из входа через Telegram виден в контактах, даже если админ его ещё не сохранял. */
+async function withLoginTelegram(contact: string, reach: PersonReach): Promise<PersonReach> {
+  if (reach.telegram || !contact.startsWith("@")) return reach;
+  const telegram = contact.slice(1);
+  await rememberTelegramReach(contact, telegram);
+  return { ...reach, telegram };
 }
 
 /** Карточка человека: статус, история оплат и суммы для кнопок продления. */

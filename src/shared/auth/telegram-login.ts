@@ -11,7 +11,8 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { and, eq, gt } from "drizzle-orm";
 
-import { accessExpiryReminder, accessPeriod, db, user, verification } from "@/shared/db";
+import { rememberTelegramReach } from "@/entities/access/api/telegram-reach";
+import { accessExpiryReminder, accessPeriod, db, personReach, user, verification } from "@/shared/db";
 
 import { contactOf, normalizeTelegramUsername } from "./contact";
 
@@ -117,17 +118,36 @@ export async function findTelegramPerson(person: TelegramPerson): Promise<string
     .where(eq(user.telegramId, person.telegramId))
     .limit(1);
   if (!found) return null;
-  if (found.telegramUsername === person.telegramUsername) return found.id;
-
   const oldContact = contactOf({ ...found, telegramId: person.telegramId });
   const newContact = contactOf({ ...person, email: found.email });
+  if (found.telegramUsername === person.telegramUsername) {
+    await rememberTelegramReach(newContact, person.telegramUsername);
+    return found.id;
+  }
+
   await db.transaction(async (tx) => {
     await tx.update(user).set({ telegramUsername: person.telegramUsername }).where(eq(user.id, found.id));
     if (oldContact && newContact && oldContact !== newContact) {
       await tx.update(accessPeriod).set({ contact: newContact }).where(eq(accessPeriod.contact, oldContact));
       await tx.update(accessExpiryReminder).set({ contact: newContact }).where(eq(accessExpiryReminder.contact, oldContact));
+      const [taken] = await tx
+        .select({ contact: personReach.contact })
+        .from(personReach)
+        .where(eq(personReach.contact, newContact))
+        .limit(1);
+      if (!taken) {
+        await tx
+          .update(personReach)
+          .set({
+            contact: newContact,
+            ...(person.telegramUsername ? { telegramUsername: person.telegramUsername } : {}),
+            updatedAt: new Date(),
+          })
+          .where(eq(personReach.contact, oldContact));
+      }
     }
   });
+  await rememberTelegramReach(newContact, person.telegramUsername);
   return found.id;
 }
 
