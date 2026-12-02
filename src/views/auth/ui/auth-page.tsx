@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
+import { claimRememberedInvite } from "@/features/friend-invite";
 import { request } from "@/shared/api/request";
 import { authClient } from "@/shared/auth/client";
 import { isStaticPrototype } from "@/shared/config/env";
@@ -144,6 +145,7 @@ export function AuthPage() {
   }
 
   async function goAfterSignIn(name: string) {
+    await claimRememberedInvite();
     // Имя спрашивает тест, поэтому пустое имя – первый вход: сначала знакомство с приложением.
     if (!name) return router.push(routes.onboarding);
     // Не удалось узнать, пройден ли тест, – открываем программу.

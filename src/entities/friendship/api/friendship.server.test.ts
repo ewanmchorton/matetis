@@ -6,8 +6,10 @@ import { db, friendRequest, user } from "@/shared/db";
 import { clearDatabase, createPerson } from "../../../../tests/people";
 import {
   acceptFriendRequest,
+  acceptInvite,
   cancelFriendRequest,
   declineFriendRequest,
+  getMyInviteCode,
   getPublicProfile,
   listFriends,
   listIncomingRequests,
@@ -227,5 +229,46 @@ describe("Удаление из друзей", () => {
     await acceptFriendRequest(vera, anna);
     await removeFriend(anna, boris);
     expect((await listFriends(anna)).map((p) => p.name)).toEqual(["Вера"]);
+  });
+});
+
+describe("Ссылка-приглашение", () => {
+  it("у человека одна постоянная ссылка", async () => {
+    const code = await getMyInviteCode(anna);
+    expect(code).toMatch(/^[a-z2-9]{10}$/);
+    expect(await getMyInviteCode(anna)).toBe(code);
+    expect(await getMyInviteCode(boris)).not.toBe(code);
+  });
+
+  it("вошёл по ссылке – сразу друзья, без запроса", async () => {
+    const { friend } = await acceptInvite(boris, await getMyInviteCode(anna));
+    expect(friend?.name).toBe("Анна");
+    expect((await listFriends(anna)).map((p) => p.name)).toEqual(["Борис"]);
+    expect((await listFriends(boris)).map((p) => p.name)).toEqual(["Анна"]);
+    expect(await listIncomingRequests(anna)).toEqual([]);
+  });
+
+  it("висящий или отклонённый запрос становится дружбой", async () => {
+    await sendFriendRequest(boris, anna);
+    await acceptInvite(boris, await getMyInviteCode(anna));
+    expect(await listFriends(anna)).toHaveLength(1);
+
+    await sendFriendRequest(vera, anna);
+    await declineFriendRequest(anna, vera);
+    await acceptInvite(vera, await getMyInviteCode(anna));
+    expect((await listFriends(anna)).map((p) => p.name)).toEqual(["Борис", "Вера"]);
+  });
+
+  it("своя ссылка и повторный вход ничего не меняют", async () => {
+    const code = await getMyInviteCode(anna);
+    expect(await acceptInvite(anna, code)).toEqual({ friend: null });
+    await acceptInvite(boris, code);
+    await acceptInvite(boris, code);
+    expect(await listFriends(anna)).toHaveLength(1);
+  });
+
+  it("чужой код – приглашение не найдено", async () => {
+    await expect(acceptInvite(boris, "nosuchcode")).rejects.toMatchObject({ code: "invite_not_found" });
+    await expect(acceptInvite(boris, 42)).rejects.toMatchObject({ code: "invite_not_found" });
   });
 });

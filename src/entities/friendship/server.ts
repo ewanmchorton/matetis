@@ -2,8 +2,10 @@
 export type { FriendshipStatus, PublicPerson, PublicProfile } from "./api/friendship.server";
 export {
   acceptFriendRequest,
+  acceptInvite,
   cancelFriendRequest,
   declineFriendRequest,
+  getMyInviteCode,
   getPublicProfile,
   listFriends,
   listIncomingRequests,

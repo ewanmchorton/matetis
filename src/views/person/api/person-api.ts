@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import type { CompanionStage } from "@/entities/companion";
 import { people } from "@/entities/social";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
@@ -14,7 +13,8 @@ export type FriendAction = "send" | "cancel" | "accept" | "decline" | "remove";
 export type PersonProfile = {
   person: { id: string; name: string };
   friendship: Friendship;
-  companionStage: CompanionStage;
+  /** Для меркабы. Спутника и стадию другим не показываем, чтобы не было сравнения. */
+  typeId: string | null;
 };
 
 export type PersonState =
@@ -25,7 +25,7 @@ export type PersonState =
 
 // Демо-данные: на GitHub Pages (там нет сервера) и при локальной разработке без входа.
 const demoFriendship: Record<string, Friendship> = { olga: "incoming", pavel: "none" };
-const demoStages: Record<string, CompanionStage> = { marina: 1, igor: 3, svetlana: 4, denis: 6, olga: 2, pavel: 5 };
+const demoTypes: Record<string, string> = { marina: "t1", igor: "t3" };
 
 function demoProfile(id: string): PersonProfile | null {
   const person = people.find((item) => item.id === id);
@@ -33,7 +33,7 @@ function demoProfile(id: string): PersonProfile | null {
   return {
     person: { id: person.id, name: person.name },
     friendship: demoFriendship[id] ?? "friend",
-    companionStage: demoStages[id] ?? 1,
+    typeId: demoTypes[id] ?? null,
   };
 }
 

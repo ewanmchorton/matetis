@@ -6,6 +6,7 @@ import { useEffect, type ReactNode } from "react";
 import { CompanionImage } from "@/entities/companion";
 import { ElementBadge, getCurrentElement } from "@/entities/element";
 import { getPersonType } from "@/entities/person-type";
+import { InviteFriendButton } from "@/features/friend-invite";
 import { PhraseSettings } from "@/features/phrase-notifications";
 import { enableOnDevice } from "@/features/phrase-notifications/model/device";
 import { authClient } from "@/shared/auth/client";
@@ -20,6 +21,7 @@ import { ScreenLayout } from "@/widgets/screen-layout";
 
 import { useJournal } from "../api/journal-api";
 import { useProfile } from "../api/profile-api";
+import { PeopleSearch } from "./people-search";
 import { ProfileFriends } from "./profile-friends";
 import { ProfileJournal } from "./profile-journal";
 
@@ -63,6 +65,8 @@ export function ProfilePage() {
             incoming={state.data.incoming}
             onAnswer={(personId, action) => void answerRequest(personId, action)}
           />
+          <PeopleSearch demo={state.demo} />
+          <InviteFriendButton />
           {actionError && (
             <p role="alert" className="type-caption text-destructive">
               {typograph(actionError)}

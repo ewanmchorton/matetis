@@ -1,9 +1,11 @@
 // Поиск людей, публичный профиль и дружба. Только серверный код.
 // Каждая функция получает id того, кто делает запрос (viewerId).
 // Проверку входа делает вызывающий код: серверное действие или обработчик запроса.
+import { randomBytes } from "node:crypto";
+
 import { and, asc, eq, ilike, ne, or } from "drizzle-orm";
 
-import { db, friendRequest, user } from "@/shared/db";
+import { db, friendInvite, friendRequest, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
 /** Всё, что о человеке может узнать другой человек. Больше полей сюда не добавлять. */
@@ -54,14 +56,14 @@ function escapeLike(text: string) {
   return text.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
-/** Найти людей по части имени. Себя в результатах нет. */
+/** Найти людей по части имени. Себя, администраторов и контент-менеджеров в результатах нет. */
 export async function searchPeople(viewerId: string, query: string): Promise<PublicPerson[]> {
   const text = query.trim();
   if (text === "") return [];
   return db
     .select(publicPersonColumns)
     .from(user)
-    .where(and(ilike(user.name, `%${escapeLike(text)}%`), ne(user.id, viewerId)))
+    .where(and(ilike(user.name, `%${escapeLike(text)}%`), ne(user.id, viewerId), eq(user.role, "user")))
     .orderBy(asc(user.name))
     .limit(SEARCH_LIMIT);
 }
@@ -209,6 +211,53 @@ export async function listFriends(viewerId: string): Promise<PublicPerson[]> {
     )
     .where(eq(friendRequest.status, "accepted"))
     .orderBy(asc(user.name));
+}
+
+// Без похожих символов (0/O, 1/l/I): код иногда переписывают руками.
+const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+const CODE_LENGTH = 10;
+
+function newInviteCode() {
+  const bytes = randomBytes(CODE_LENGTH);
+  return Array.from(bytes, (byte) => CODE_ALPHABET[byte % CODE_ALPHABET.length]).join("");
+}
+
+/** Код моей личной ссылки-приглашения. Создаётся при первом запросе и дальше не меняется. */
+export async function getMyInviteCode(viewerId: string): Promise<string> {
+  const [existing] = await db.select({ code: friendInvite.code }).from(friendInvite).where(eq(friendInvite.userId, viewerId));
+  if (existing) return existing.code;
+  await db.insert(friendInvite).values({ userId: viewerId, code: newInviteCode() }).onConflictDoNothing();
+  const [row] = await db.select({ code: friendInvite.code }).from(friendInvite).where(eq(friendInvite.userId, viewerId));
+  return row.code;
+}
+
+/**
+ * Вошёл по ссылке-приглашению – сразу друг пригласившего, без запроса и ответа.
+ * Своя ссылка или уже друзья – ничего не меняется. Висящий или отклонённый запрос между ними становится дружбой.
+ */
+export async function acceptInvite(viewerId: string, code: unknown): Promise<{ friend: PublicPerson | null }> {
+  if (typeof code !== "string" || code.trim() === "") {
+    throw new AppError("invite_not_found", "Приглашение не найдено");
+  }
+  const [invite] = await db
+    .select({ userId: friendInvite.userId })
+    .from(friendInvite)
+    .where(eq(friendInvite.code, code.trim().toLowerCase()));
+  if (!invite) throw new AppError("invite_not_found", "Приглашение не найдено");
+  if (invite.userId === viewerId) return { friend: null };
+
+  const existing = await findPairRequest(viewerId, invite.userId);
+  const now = new Date();
+  if (!existing) {
+    await db
+      .insert(friendRequest)
+      .values({ fromUserId: invite.userId, toUserId: viewerId, status: "accepted", respondedAt: now })
+      .onConflictDoNothing();
+  } else if (existing.status !== "accepted") {
+    await db.update(friendRequest).set({ status: "accepted", respondedAt: now }).where(eq(friendRequest.id, existing.id));
+  }
+  const [friend] = await db.select(publicPersonColumns).from(user).where(eq(user.id, invite.userId));
+  return { friend: friend ?? null };
 }
 
 /** Запросы, которые прислали мне и на которые я ещё не ответил. */

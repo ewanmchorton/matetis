@@ -10,22 +10,16 @@ export type Together = {
   canInvite: boolean;
   hasFriends: boolean;
   feed: FeedItem[];
-  /** Только когда друзей нет. */
+  /** «Люди в МАТЭТИС» – всегда: без друзей вместо ленты, с друзьями под ней. */
   people: SuggestedPerson[];
 };
 
 export async function getTogether(userId: string, now = new Date()): Promise<Together> {
   const card = await getMyJointCard(userId, now);
-  const [friends, feed] = await Promise.all([listFriends(userId), listFeed(userId, now)]);
+  const [friends, feed, people] = await Promise.all([listFriends(userId), listFeed(userId), suggestPeople(userId, now)]);
   const hasFriends = friends.length > 0;
   const open = card !== null && card.kind !== "completed";
-  return {
-    card,
-    canInvite: hasFriends && !open,
-    hasFriends,
-    feed,
-    people: hasFriends ? [] : await suggestPeople(userId, now),
-  };
+  return { card, canInvite: hasFriends && !open, hasFriends, feed, people };
 }
 
 /** Вызывать после того, как человек отметил практику: события ленты и завершение совместной. */

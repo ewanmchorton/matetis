@@ -83,7 +83,7 @@ beforeEach(async () => {
 describe("Предложить практику", () => {
   it("предлагаются друзья и только общие практики, которые админ не запретил; осознание – нет", async () => {
     const options = await getInviteOptions(anna, boris, nov2);
-    expect(options.friends).toEqual([{ id: boris, name: "Борис", companionStage: 1, typeId: null, busy: false }]);
+    expect(options.friends).toEqual([{ id: boris, name: "Борис", typeId: null, busy: false }]);
     expect(options.practices).toEqual([{ id: smile, title: "Улыбка" }]);
   });
 
@@ -257,11 +257,25 @@ describe("Лента событий друзей", () => {
     expect((await getTogether(anna, nov2)).feed.filter((item) => item.kind === "joint_completed")).toEqual([]);
   });
 
-  it("нет друзей – вкладка предлагает людей из приложения", async () => {
-    const together = await getTogether(olga, nov2);
+  it("«Люди в МАТЭТИС» – только кто занимался последние 7 дней", async () => {
+    await mark(anna, smile, day("2026-11-02"));
+    await mark(boris, smile, day("2026-11-02"));
+    const together = await getTogether(olga, day("2026-11-08"));
     expect(together.hasFriends).toBe(false);
     expect(together.people.map((item) => item.name).sort()).toEqual(["Анна", "Борис"]);
-    expect(together.people[0]).toMatchObject({ friendship: "none", companionStage: 1 });
+    expect(together.people[0]).toEqual({ id: expect.any(String), name: expect.any(String), typeId: null, friendship: "none" });
+    expect((await getTogether(olga, day("2026-11-09"))).people).toEqual([]);
+  });
+
+  it("в «Людях» нет друзей и тех, с кем висит запрос; блок есть и при друзьях", async () => {
+    await mark(anna, smile, nov2);
+    await mark(boris, smile, nov2);
+    await mark(olga, smile, nov2);
+    const forAnna = await getTogether(anna, nov2);
+    expect(forAnna.hasFriends).toBe(true);
+    expect(forAnna.people.map((item) => item.name)).toEqual(["Ольга"]);
+    await sendFriendRequest(olga, anna);
+    expect((await getTogether(anna, nov2)).people).toEqual([]);
   });
 });
 

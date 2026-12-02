@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { CompanionImage } from "@/entities/companion";
+import { CompanionAvatar } from "@/entities/companion";
 import { routes } from "@/shared/config/routes";
 import { typograph } from "@/shared/lib/typograph";
 import { Button, buttonVariants } from "@/shared/ui/button";
@@ -11,14 +11,14 @@ import { ScreenLayout } from "@/widgets/screen-layout";
 
 import { usePerson, type FriendAction, type PersonProfile } from "../api/person-api";
 
-/** Профиль другого человека: его спутник, имя и дружба. */
+/** Профиль другого человека: меркаба, имя и дружба. Спутника не показываем, чтобы не было сравнения. */
 export function PersonPage({ personId }: { personId: string }) {
   const { state, actionError, act } = usePerson(personId);
   const title = state.status === "ready" ? state.profile.person.name : "Профиль";
 
   return (
     <ScreenLayout variant="page" background="09_friend" title={title}>
-      {state.status === "loading" && <GlassCard aria-hidden className="h-[480px] animate-pulse" />}
+      {state.status === "loading" && <GlassCard aria-hidden className="h-80 animate-pulse" />}
       {state.status === "not-found" && (
         <GlassCard>
           <p className="type-secondary text-muted-foreground">Такого профиля нет.</p>
@@ -33,9 +33,8 @@ export function PersonPage({ personId }: { personId: string }) {
       )}
       {state.status === "ready" && (
         <GlassCard className="space-y-4">
-          <div className="flex flex-col items-center pt-2" aria-hidden>
-            <CompanionImage stage={state.profile.companionStage} className="size-60" />
-            <div className="-mt-1 h-4 w-28 rounded-full bg-foreground/15 blur-md" />
+          <div className="flex justify-center pt-2" aria-hidden>
+            <CompanionAvatar name={state.profile.person.name} typeId={state.profile.typeId} className="size-40" />
           </div>
           <FriendshipActions profile={state.profile} onAction={(action) => void act(action)} />
           {actionError && (

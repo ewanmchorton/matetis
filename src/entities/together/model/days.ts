@@ -10,6 +10,8 @@ export const ANSWER_DAYS = 3;
 export const MONTHLY_MATCH_FROM_DAY = 4;
 /** Возвращение – отметка после перерыва, в котором больше стольких дней без практики. */
 export const COMEBACK_GAP_DAYS = 7;
+/** В «Людях в МАТЭТИС» – только те, кто отмечал практики за столько последних дней, включая сегодня. */
+export const ACTIVE_DAYS = 7;
 
 function dayNumber(day: string): number {
   const [year, month, date] = day.split("-").map(Number);

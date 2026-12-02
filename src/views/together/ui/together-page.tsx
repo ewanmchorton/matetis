@@ -97,17 +97,9 @@ function TogetherContent({ friendId }: { friendId?: string }) {
         />
       )}
 
-      {ready &&
-        (ready.hasFriends ? (
-          <TogetherFeed feed={ready.feed} pending={together.pending} onSupport={(id, on) => void together.support(id, on)} />
-        ) : (
-          <TogetherPeople
-            people={ready.people}
-            asked={together.asked}
-            pending={together.pending}
-            onAdd={(id) => void together.addFriend(id)}
-          />
-        ))}
+      {ready?.hasFriends && (
+        <TogetherFeed feed={ready.feed} pending={together.pending} onSupport={(id, on) => void together.support(id, on)} />
+      )}
 
       {ready?.hasFriends && (
         <div className="space-y-2">
@@ -116,6 +108,15 @@ function TogetherContent({ friendId }: { friendId?: string }) {
             Предложить практику
           </Button>
         </div>
+      )}
+
+      {ready && (!ready.hasFriends || ready.people.length > 0) && (
+        <TogetherPeople
+          people={ready.people}
+          asked={together.asked}
+          pending={together.pending}
+          onAdd={(id) => void together.addFriend(id)}
+        />
       )}
 
       <InviteSheet

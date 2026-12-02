@@ -1,13 +1,14 @@
-// Лента событий друзей, «Поддержать» и подборка людей, когда друзей ещё нет. Только серверный код.
-import { and, desc, eq, gt, inArray, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
+// Лента событий друзей, «Поддержать» и подборка людей из приложения. Только серверный код.
+// Стадию чужого спутника не отдаём: спутника видит только сам человек.
+import { and, desc, eq, gt, gte, inArray, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 
 import { getPublicProfile, listFriends, type FriendshipStatus } from "@/entities/friendship/server";
-import { getCompanionStages, todayFor } from "@/entities/program/server";
+import { todayFor } from "@/entities/program/server";
 import { getCurrentTypeIds } from "@/entities/type-test-attempt/server";
-import { db, feedEvent, feedReaction, jointPracticeMember, practiceMark, user } from "@/shared/db";
+import { db, feedEvent, feedReaction, friendRequest, jointPracticeMember, practiceMark, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
-import { isComeback } from "../model/days";
+import { ACTIVE_DAYS, addDays, isComeback } from "../model/days";
 
 export type FeedKind = (typeof feedEvent.$inferSelect)["kind"];
 
@@ -15,7 +16,7 @@ export type FeedItem = {
   id: string;
   kind: FeedKind;
   createdAt: string;
-  author: { id: string; name: string; companionStage: number; typeId: string | null };
+  author: { id: string; name: string; typeId: string | null };
   /** С кем прошли совместную практику. */
   partner: { id: string; name: string } | null;
   /** Я уже поддержал. */
@@ -57,7 +58,7 @@ export async function recordPracticeEvents(userId: string, now = new Date()) {
  * События друзей – новые сверху.
  * Совместную практику двух моих друзей показываем один раз, свою совместную – не показываем.
  */
-export async function listFeed(viewerId: string, now = new Date()): Promise<FeedItem[]> {
+export async function listFeed(viewerId: string): Promise<FeedItem[]> {
   const friends = await listFriends(viewerId);
   if (friends.length === 0) return [];
   const names = new Map(friends.map((friend) => [friend.id, friend.name]));
@@ -79,7 +80,7 @@ export async function listFeed(viewerId: string, now = new Date()): Promise<Feed
   if (events.length === 0) return [];
 
   const jointIds = [...new Set(events.flatMap((event) => (event.jointId ? [event.jointId] : [])))];
-  const [members, reactions, stages, typeIds] = await Promise.all([
+  const [members, reactions, typeIds] = await Promise.all([
     jointIds.length === 0
       ? []
       : db
@@ -91,7 +92,6 @@ export async function listFeed(viewerId: string, now = new Date()): Promise<Feed
       .select({ eventId: feedReaction.eventId })
       .from(feedReaction)
       .where(and(eq(feedReaction.userId, viewerId), inArray(feedReaction.eventId, events.map((event) => event.id)))),
-    getCompanionStages([...names.keys()], now),
     getCurrentTypeIds([...names.keys()]),
   ]);
   const supported = new Set(reactions.map((row) => row.eventId));
@@ -113,7 +113,6 @@ export async function listFeed(viewerId: string, now = new Date()): Promise<Feed
         author: {
           id: event.userId,
           name: names.get(event.userId) ?? "",
-          companionStage: stages.get(event.userId) ?? 1,
           typeId: typeIds.get(event.userId) ?? null,
         },
         partner: partner && { id: partner.id, name: partner.name },
@@ -144,29 +143,43 @@ export async function supportEvent(viewerId: string, eventId: unknown, on: boole
 export type SuggestedPerson = {
   id: string;
   name: string;
-  companionStage: number;
   typeId: string | null;
   friendship: FriendshipStatus;
 };
 
-/** Когда друзей нет: несколько случайных людей из приложения, чтобы добавить в друзья. */
+/**
+ * «Люди в МАТЭТИС»: несколько случайных людей, которые отмечали практики за последние 7 дней.
+ * Друзей и тех, с кем уже висит запрос в любую сторону, здесь нет.
+ */
 export async function suggestPeople(viewerId: string, now = new Date()): Promise<SuggestedPerson[]> {
+  const since = addDays(await todayFor(viewerId, now), 1 - ACTIVE_DAYS);
+  const related = db
+    .select({ id: sql<string>`case when ${friendRequest.fromUserId} = ${viewerId} then ${friendRequest.toUserId} else ${friendRequest.fromUserId} end` })
+    .from(friendRequest)
+    .where(
+      and(
+        or(eq(friendRequest.fromUserId, viewerId), eq(friendRequest.toUserId, viewerId)),
+        inArray(friendRequest.status, ["pending", "accepted"]),
+      ),
+    );
+  const active = db
+    .select({ userId: practiceMark.userId })
+    .from(practiceMark)
+    .where(gte(practiceMark.day, since));
   const people = await db
     .select({ id: user.id, name: user.name })
     .from(user)
-    .where(and(ne(user.id, viewerId), eq(user.role, "user"), ne(user.name, "")))
+    .where(
+      and(
+        ne(user.id, viewerId),
+        eq(user.role, "user"),
+        ne(user.name, ""),
+        inArray(user.id, active),
+        notInArray(user.id, related),
+      ),
+    )
     .orderBy(sql`random()`)
     .limit(PEOPLE_LIMIT);
-  const ids = people.map((person) => person.id);
-  const [stages, typeIds, profiles] = await Promise.all([
-    getCompanionStages(ids, now),
-    getCurrentTypeIds(ids),
-    Promise.all(people.map((person) => getPublicProfile(viewerId, person.id))),
-  ]);
-  return people.map((person, index) => ({
-    ...person,
-    companionStage: stages.get(person.id) ?? 1,
-    typeId: typeIds.get(person.id) ?? null,
-    friendship: profiles[index]?.friendship ?? "none",
-  }));
+  const typeIds = await getCurrentTypeIds(people.map((person) => person.id));
+  return people.map((person) => ({ ...person, typeId: typeIds.get(person.id) ?? null, friendship: "none" }));
 }

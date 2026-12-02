@@ -13,6 +13,7 @@ export const routes = {
   profile: "/profile",
   journal: "/profile/journal",
   person: "/people",
+  invite: "/invite",
   admin: "/admin",
   adminElements: "/admin/elements",
   adminLogin: "/admin/login",

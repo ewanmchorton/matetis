@@ -48,6 +48,16 @@ export const friendRequest = pgTable(
   ],
 );
 
+// Личная ссылка-приглашение: одна на человека, постоянная. Кто вошёл по ней – сразу друг пригласившего.
+// Строка создаётся, когда человек первый раз открывает «Пригласить друга».
+export const friendInvite = pgTable("friend_invite", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  code: text("code").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // Личные настройки. Видит и меняет только сам человек.
 // Строка создаётся при первом изменении, до этого действуют значения по умолчанию.
 export const personSettings = pgTable(

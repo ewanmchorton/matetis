@@ -5,7 +5,7 @@ import { and, desc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm
 import { hasAccess } from "@/entities/access/server";
 import { getPublicProfile, listFriends } from "@/entities/friendship/server";
 import { getMySettings } from "@/entities/person-settings/server";
-import { getCompanionStages, practicesVisibleTo, setPracticeDone, todayFor, type Practice } from "@/entities/program/server";
+import { practicesVisibleTo, setPracticeDone, todayFor, type Practice } from "@/entities/program/server";
 import { getCurrentTypeIds } from "@/entities/type-test-attempt/server";
 import { db, feedEvent, jointPractice, jointPracticeMember, monthlyMatch, practice, practiceMark, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
@@ -18,7 +18,6 @@ type Joint = typeof jointPractice.$inferSelect;
 export type JointPartner = {
   id: string;
   name: string;
-  companionStage: number;
   /** Тип нужен, чтобы показать меркабу. Названия типа здесь нет. */
   typeId: string | null;
   /** Пара из предложения месяца может быть не из друзей – тогда на карточке «Добавить в друзья». */
@@ -244,27 +243,25 @@ export async function markJoint(userId: string, jointId: unknown, done: boolean,
   return { ok: true };
 }
 
-async function partnerOf(userId: string, partnerId: string, now: Date): Promise<JointPartner> {
-  const [[row], profile, stages, typeIds] = await Promise.all([
+async function partnerOf(userId: string, partnerId: string): Promise<JointPartner> {
+  const [[row], profile, typeIds] = await Promise.all([
     db.select({ name: user.name }).from(user).where(eq(user.id, partnerId)),
     getPublicProfile(userId, partnerId),
-    getCompanionStages([partnerId], now),
     getCurrentTypeIds([partnerId]),
   ]);
   return {
     id: partnerId,
     name: row?.name ?? "",
-    companionStage: stages.get(partnerId) ?? 1,
     typeId: typeIds.get(partnerId) ?? null,
     isFriend: profile?.friendship === "friend",
   };
 }
 
-async function cardFor(userId: string, joint: Joint, now: Date): Promise<JointCard> {
+async function cardFor(userId: string, joint: Joint): Promise<JointCard> {
   const { me, partner: partnerMember } = await jointForMember(userId, joint.id);
   const [[item], partner] = await Promise.all([
     db.select({ id: practice.id, title: practice.title }).from(practice).where(eq(practice.id, joint.practiceId)),
-    partnerOf(userId, partnerMember.userId, now),
+    partnerOf(userId, partnerMember.userId),
   ]);
   const base = { id: joint.id, practice: item, partner };
   const answerBy = answerDeadline(joint.createdAt).toISOString();
@@ -301,16 +298,16 @@ async function unseenCompletedOf(userId: string) {
 export async function getMyJointCard(userId: string, now = new Date()): Promise<JointCard | null> {
   await closeStale([userId], now);
   const open = await openJointOf(userId);
-  if (open) return cardFor(userId, open, now);
+  if (open) return cardFor(userId, open);
   const completed = await unseenCompletedOf(userId);
-  if (completed) return cardFor(userId, completed, now);
+  if (completed) return cardFor(userId, completed);
   await offerMonthlyMatch(userId, now);
   const offer = await openJointOf(userId);
-  return offer ? cardFor(userId, offer, now) : null;
+  return offer ? cardFor(userId, offer) : null;
 }
 
 export type InviteOptions = {
-  friends: { id: string; name: string; companionStage: number; typeId: string | null; busy: boolean }[];
+  friends: { id: string; name: string; typeId: string | null; busy: boolean }[];
   /** Практики, общие с выбранным другом. Друг не выбран – пусто. */
   practices: { id: string; title: string }[];
 };
@@ -320,14 +317,13 @@ export async function getInviteOptions(userId: string, friendId: unknown, now = 
   const friends = await listFriends(userId);
   const ids = friends.map((friend) => friend.id);
   await closeStale(ids, now);
-  const [busyRows, stages, typeIds] = await Promise.all([
+  const [busyRows, typeIds] = await Promise.all([
     ids.length === 0
       ? []
       : db
           .select({ userId: jointPracticeMember.userId })
           .from(jointPracticeMember)
           .where(and(inArray(jointPracticeMember.userId, ids), eq(jointPracticeMember.open, true))),
-    getCompanionStages(ids, now),
     getCurrentTypeIds(ids),
   ]);
   const busy = new Set(busyRows.map((row) => row.userId));
@@ -339,7 +335,6 @@ export async function getInviteOptions(userId: string, friendId: unknown, now = 
     friends: friends.map((friend) => ({
       id: friend.id,
       name: friend.name,
-      companionStage: stages.get(friend.id) ?? 1,
       typeId: typeIds.get(friend.id) ?? null,
       busy: busy.has(friend.id),
     })),

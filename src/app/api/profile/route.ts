@@ -2,7 +2,7 @@
 import { getMyBirthReading } from "@/entities/birth-reading/server";
 import { listFriends, listIncomingRequests } from "@/entities/friendship/server";
 import { getMySettings } from "@/entities/person-settings/server";
-import { getCompanionStages } from "@/entities/program/server";
+import { getCompanionStage } from "@/entities/program/server";
 import { getCurrentTypeIds, getMyCurrentType } from "@/entities/type-test-attempt/server";
 import { withPaidUser } from "@/shared/api/route-helpers";
 import { contactOf } from "@/shared/auth/contact";
@@ -16,26 +16,20 @@ export function GET() {
       getMyCurrentType(user.id),
       getMyBirthReading(user.id),
     ]);
-    const friendIds = friends.map((friend) => friend.id);
-    const [stages, typeIds] = await Promise.all([
-      getCompanionStages([user.id, ...friendIds]),
-      getCurrentTypeIds(friendIds),
+    const [companionStage, typeIds] = await Promise.all([
+      getCompanionStage(user.id),
+      getCurrentTypeIds(friends.map((friend) => friend.id)),
     ]);
     return {
       me: {
         name: user.name,
         contact: contactOf(user),
-        companionStage: stages.get(user.id) ?? 1,
+        companionStage,
         typeId: type?.id ?? null,
         birthDate: reading?.birthDate ?? null,
       },
       settings,
-      friends: friends.map(({ id, name }) => ({
-        id,
-        name,
-        companionStage: stages.get(id) ?? 1,
-        typeId: typeIds.get(id) ?? null,
-      })),
+      friends: friends.map(({ id, name }) => ({ id, name, typeId: typeIds.get(id) ?? null })),
       incoming: incoming.map(({ id, name }) => ({ id, name })),
     };
   });
