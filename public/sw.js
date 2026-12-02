@@ -49,14 +49,42 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Уведомления главного приложения и админки. Какое приложение их покажет, решает подписка устройства.
+// iPhone с новым форматом показывает уведомление сам. Здесь – запасной путь для остальных браузеров
+// и для телефона, который всё же отдал сообщение сценарию.
+function readPush(event) {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+  const note = data.notification && typeof data.notification === "object" ? data.notification : {};
+  const title = note.title || data.title || "МАТЭТИС";
+  const body = note.body || data.body || "";
+  const url = note.navigate || data.url || "/";
+  const icon = note.icon || data.icon || new URL("icon-192.png", self.registration.scope).href;
+  return { title, body, url, icon };
+}
+
 self.addEventListener("push", (event) => {
-  const message = event.data ? event.data.json() : {};
+  const message = readPush(event);
+  const icon = new URL(message.icon, self.registration.scope).href;
+  const target = notificationUrl(message.url);
   event.waitUntil(
-    self.registration.showNotification(message.title || "МАТЭТИС", {
-      body: message.body || "",
-      icon: message.icon || "icon-192.png",
-      data: { url: message.url || "/" },
-    }),
+    self.registration
+      .showNotification(message.title, {
+        body: message.body,
+        icon,
+        lang: "ru",
+        data: { url: target },
+      })
+      .catch(() =>
+        self.registration.showNotification(message.title || "МАТЭТИС", {
+          body: message.body,
+          lang: "ru",
+          data: { url: target },
+        }),
+      ),
   );
 });
 

@@ -38,12 +38,17 @@ beforeEach(async () => {
 
 describe("Напоминания о практиках", () => {
   it("по умолчанию утро приходит в 9:00, а не в 8:00: восьмой час вне промежутка с 9 до 21", async () => {
-    expect(await sendPracticeReminders(noon)).toBe(0);
     expect(await sendPracticeReminders(at8)).toBe(0);
     expect(await sendPracticeReminders(at9)).toBe(1);
     expect(sent.messages).toEqual([{ endpoint: "https://push.example/anna", body: "Практика дня ждёт вас." }]);
     expect(await sendPracticeReminders(new Date("2026-12-25T06:20:00Z"))).toBe(0);
     expect(sent.messages).toHaveLength(1);
+  });
+
+  it("если 9:00 уже прошли, утро всё равно приходит днём и не повторяется вечером", async () => {
+    expect(await sendPracticeReminders(noon)).toBe(1);
+    expect(sent.messages).toEqual([{ endpoint: "https://push.example/anna", body: "Практика дня ждёт вас." }]);
+    expect(await sendPracticeReminders(at20)).toBe(0);
   });
 
   it("если 8:00 и 20:00 входят в промежуток, напоминания остаются на этих часах", async () => {

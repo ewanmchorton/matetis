@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 
 import { hasAccess } from "@/entities/access/server";
 import { DEFAULT_TIME_ZONE, localDay, localHour } from "@/entities/daily-phrase/model/zoned-time";
+import { reminderStillDue } from "@/entities/person-settings/model/reminder-time";
 import type { ContactPerson } from "@/shared/auth/contact";
 import { APP_NAME } from "@/shared/config/brand";
 import { routes } from "@/shared/config/routes";
@@ -40,8 +41,10 @@ type Part = keyof typeof texts;
 
 /**
  * Отправить утренние и вечерние напоминания тем, кто включил их и разрешил уведомления
- * в главном приложении. Проверка идёт раз в несколько минут: уходит один раз за этот час.
- * Возвращает, сколько напоминаний ушло.
+ * в главном приложении. Проверка идёт раз в несколько минут.
+ * Если нужный час уже прошёл, а напоминание за сегодня ещё не ушло, оно досылается:
+ * утро – до вечернего часа, вечер – до конца промежутка. Так утро не пропадает, если его
+ * включили после 9:00 или сервер в этот час перезапускался. Возвращает, сколько напоминаний ушло.
  */
 export async function sendPracticeReminders(now = new Date()): Promise<number> {
   const people = await db
@@ -70,9 +73,12 @@ export async function sendPracticeReminders(now = new Date()): Promise<number> {
     const hour = localHour(now, timeZone);
     const slots = practiceReminderHours(person.fromHour ?? DEFAULT_FROM_HOUR, person.toHour ?? DEFAULT_TO_HOUR);
     const due: Part[] = [];
+    const toHour = person.toHour ?? DEFAULT_TO_HOUR;
+    // Утро досылаем до часа вечера, чтобы в 20:00 не пришли сразу два напоминания.
+    const morningUntil = slots.evening > slots.morning ? slots.evening : toHour;
     // Нет строки настроек – утро включено, вечер выключен.
-    if (hour === slots.morning && person.morningReminder !== false) due.push("morning");
-    if (hour === slots.evening && person.eveningReminder === true) due.push("evening");
+    if (reminderStillDue(hour, slots.morning, morningUntil) && person.morningReminder !== false) due.push("morning");
+    if (reminderStillDue(hour, slots.evening, toHour) && person.eveningReminder === true) due.push("evening");
     for (const part of due) {
       try {
         if (await sendReminder(person, part, localDay(now, timeZone), now)) sentCount++;
@@ -100,7 +106,11 @@ async function sendReminder(person: Recipient, part: Part, day: string, now: Dat
     .limit(1);
   if (already || !(await hasAccess(person, now))) return false;
 
-  const delivered = await sendPushToUser(person.id, { title: APP_NAME, body: texts[part], url: routes.program }, "person");
+  const delivered = await sendPushToUser(
+    person.id,
+    { title: APP_NAME, body: texts[part], url: routes.program, topic: part },
+    "person",
+  );
   if (delivered === 0) return false;
   await db
     .insert(practiceReminderDelivery)

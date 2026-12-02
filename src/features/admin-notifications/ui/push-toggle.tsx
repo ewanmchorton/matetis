@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { detectDevice } from "@/features/install-app/model/device";
+import { openedFromHomeScreen } from "@/features/install-app/model/install-prompt";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { currentSubscription, pushSupported, subscribeDevice } from "@/shared/push/browser";
@@ -42,7 +44,9 @@ export function PushToggle() {
     if (isStaticPrototype) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setAsked(wasAsked());
-    if (!pushSupported()) return setState("unsupported");
+    const iphoneInSafari =
+      detectDevice(navigator.userAgent, navigator.maxTouchPoints) === "iphone" && !openedFromHomeScreen();
+    if (!pushSupported() || iphoneInSafari) return setState("unsupported");
     if (Notification.permission === "denied") return setState("denied");
     currentSubscription()
       .then((subscription) => setState(subscription ? "on" : "off"))

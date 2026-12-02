@@ -161,7 +161,12 @@ async function sendPhraseTo(person: Recipient, now: Date, random: () => number):
   const phrase = await pickPhrase(person.id, type?.id ?? null, random);
   if (!phrase) return false;
 
-  const delivered = await sendPushToUser(person.id, { title: APP_NAME, body: phrase.text, url: routes.program });
+  const delivered = await sendPushToUser(person.id, {
+    title: APP_NAME,
+    body: phrase.text,
+    url: routes.program,
+    topic: "phrase",
+  });
   if (delivered === 0) return false;
   await db
     .update(dailyPhraseDelivery)

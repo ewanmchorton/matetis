@@ -2,10 +2,20 @@
 // Ключи – VAPID_* в .env.local (см. .env.example).
 import webpush from "web-push";
 
+import { pushPayload } from "./payload";
+
 export type PushTarget = { endpoint: string; p256dh: string; auth: string };
 
-/** Что покажет телефон. url – что открыть по нажатию. */
-export type PushMessage = { title: string; body: string; url: string; icon?: string };
+/** Что покажет телефон. url – что открыть по нажатию. topic – чтобы повтор того же напоминания заменил предыдущее. */
+export type PushMessage = { title: string; body: string; url: string; icon?: string; topic?: string };
+
+/** Адрес приложения, как его открывает человек. На сервере это https://matetis.ru/app. */
+export function appPublicBase(): string {
+  const origin = (process.env.BETTER_AUTH_URL || "https://matetis.ru").replace(/\/$/, "");
+  const configured = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  const base = configured || (origin === "https://matetis.ru" ? "/app" : "");
+  return `${origin}${base}`;
+}
 
 let configured = false;
 
@@ -28,9 +38,11 @@ export async function sendPush(target: PushTarget, message: PushMessage): Promis
     configured = true;
   }
   try {
+    // high – iPhone показывает сразу. Обычная срочность он может отложить надолго и человек решит, что ничего не пришло.
     await webpush.sendNotification(
       { endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } },
-      JSON.stringify(message),
+      JSON.stringify(pushPayload(message, appPublicBase())),
+      { urgency: "high", TTL: 12 * 60 * 60, ...(message.topic ? { topic: message.topic } : {}) },
     );
     return "sent";
   } catch (error) {

@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+
+import { pushPayload } from "./payload";
+
+const base = "https://matetis.ru/app";
+
+describe("Текст уведомления для телефона", () => {
+  it("iPhone показывает уведомление из самого сообщения, без служебного сценария", () => {
+    const payload = pushPayload(
+      { title: "МАТЭТИС", body: "Практика дня ждёт вас.", url: "/program" },
+      base,
+    );
+
+    expect(payload.web_push).toBe(8030);
+    expect(payload.mutable).toBe(false);
+    expect(payload.notification).toMatchObject({
+      title: "МАТЭТИС",
+      body: "Практика дня ждёт вас.",
+      navigate: "https://matetis.ru/app/program",
+      icon: "https://matetis.ru/app/icon-192.png",
+      silent: false,
+      mutable: false,
+    });
+    // Старый служебный сценарий на телефоне читает эти поля, пока человек не откроет приложение заново.
+    expect(payload).toMatchObject({
+      title: "МАТЭТИС",
+      body: "Практика дня ждёт вас.",
+      url: "https://matetis.ru/app/program",
+      icon: "https://matetis.ru/app/icon-192.png",
+    });
+  });
+
+  it("адрес внутри приложения остаётся внутри /app, значок админки тоже", () => {
+    const payload = pushPayload(
+      {
+        title: "МАТЭТИС",
+        body: "Новая заявка: Ольга",
+        url: "/admin/matetis?filter=request",
+        icon: "admin-icon-192.png",
+      },
+      base,
+    );
+
+    expect(payload.notification).toMatchObject({
+      navigate: "https://matetis.ru/app/admin/matetis?filter=request",
+      icon: "https://matetis.ru/app/admin-icon-192.png",
+    });
+  });
+
+  it("уже полный адрес не дублирует префикс", () => {
+    const payload = pushPayload(
+      { title: "МАТЭТИС", body: "Текст", url: "https://matetis.ru/app/program" },
+      base,
+    );
+    expect(payload.notification).toMatchObject({ navigate: "https://matetis.ru/app/program" });
+  });
+});
