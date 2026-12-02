@@ -6,6 +6,7 @@ import { hasAccess } from "@/entities/access/server";
 import { getPublicProfile, listFriends } from "@/entities/friendship/server";
 import { getMySettings } from "@/entities/person-settings/server";
 import { getCompanionStages, practicesVisibleTo, setPracticeDone, todayFor, type Practice } from "@/entities/program/server";
+import { getCurrentTypeIds } from "@/entities/type-test-attempt/server";
 import { db, feedEvent, jointPractice, jointPracticeMember, monthlyMatch, practice, practiceMark, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
@@ -18,6 +19,8 @@ export type JointPartner = {
   id: string;
   name: string;
   companionStage: number;
+  /** Тип нужен, чтобы показать меркабу. Названия типа здесь нет. */
+  typeId: string | null;
   /** Пара из предложения месяца может быть не из друзей – тогда на карточке «Добавить в друзья». */
   isFriend: boolean;
 };
@@ -242,15 +245,17 @@ export async function markJoint(userId: string, jointId: unknown, done: boolean,
 }
 
 async function partnerOf(userId: string, partnerId: string, now: Date): Promise<JointPartner> {
-  const [[row], profile, stages] = await Promise.all([
+  const [[row], profile, stages, typeIds] = await Promise.all([
     db.select({ name: user.name }).from(user).where(eq(user.id, partnerId)),
     getPublicProfile(userId, partnerId),
     getCompanionStages([partnerId], now),
+    getCurrentTypeIds([partnerId]),
   ]);
   return {
     id: partnerId,
     name: row?.name ?? "",
     companionStage: stages.get(partnerId) ?? 1,
+    typeId: typeIds.get(partnerId) ?? null,
     isFriend: profile?.friendship === "friend",
   };
 }
@@ -305,7 +310,7 @@ export async function getMyJointCard(userId: string, now = new Date()): Promise<
 }
 
 export type InviteOptions = {
-  friends: { id: string; name: string; companionStage: number; busy: boolean }[];
+  friends: { id: string; name: string; companionStage: number; typeId: string | null; busy: boolean }[];
   /** Практики, общие с выбранным другом. Друг не выбран – пусто. */
   practices: { id: string; title: string }[];
 };
@@ -315,7 +320,7 @@ export async function getInviteOptions(userId: string, friendId: unknown, now = 
   const friends = await listFriends(userId);
   const ids = friends.map((friend) => friend.id);
   await closeStale(ids, now);
-  const [busyRows, stages] = await Promise.all([
+  const [busyRows, stages, typeIds] = await Promise.all([
     ids.length === 0
       ? []
       : db
@@ -323,6 +328,7 @@ export async function getInviteOptions(userId: string, friendId: unknown, now = 
           .from(jointPracticeMember)
           .where(and(inArray(jointPracticeMember.userId, ids), eq(jointPracticeMember.open, true))),
     getCompanionStages(ids, now),
+    getCurrentTypeIds(ids),
   ]);
   const busy = new Set(busyRows.map((row) => row.userId));
   const practices =
@@ -334,6 +340,7 @@ export async function getInviteOptions(userId: string, friendId: unknown, now = 
       id: friend.id,
       name: friend.name,
       companionStage: stages.get(friend.id) ?? 1,
+      typeId: typeIds.get(friend.id) ?? null,
       busy: busy.has(friend.id),
     })),
     practices,

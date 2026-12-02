@@ -19,10 +19,10 @@ const demoProfile: ProfileData = {
     eveningReminder: false,
   },
   friends: [
-    { id: "marina", name: "Марина", companionStage: 1 },
-    { id: "igor", name: "Игорь", companionStage: 3 },
-    { id: "svetlana", name: "Светлана", companionStage: 4 },
-    { id: "denis", name: "Денис", companionStage: 6 },
+    { id: "marina", name: "Марина", companionStage: 1, typeId: "t1" },
+    { id: "igor", name: "Игорь", companionStage: 3, typeId: "t3" },
+    { id: "svetlana", name: "Светлана", companionStage: 4, typeId: null },
+    { id: "denis", name: "Денис", companionStage: 6, typeId: null },
   ],
   incoming: [{ id: "olga", name: "Ольга" }],
 };
@@ -106,7 +106,7 @@ export function useProfile() {
         return {
           ...data,
           incoming: data.incoming.filter((p) => p.id !== personId),
-          friends: action === "accept" && person ? [...data.friends, { ...person, companionStage: 2 }] : data.friends,
+          friends: action === "accept" && person ? [...data.friends, { ...person, companionStage: 2, typeId: null }] : data.friends,
         };
       });
     }

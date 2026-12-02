@@ -145,7 +145,7 @@ export function useTogether() {
           kind: "outgoing",
           answerBy: "2099-01-01T00:00:00.000Z",
           practice,
-          partner: { id: friend.id, name: friend.name, companionStage: friend.companionStage, isFriend: true },
+          partner: { id: friend.id, name: friend.name, companionStage: friend.companionStage, typeId: friend.typeId, isFriend: true },
         },
       };
     });

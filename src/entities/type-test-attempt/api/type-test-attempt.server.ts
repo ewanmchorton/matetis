@@ -1,6 +1,6 @@
 // Сохранение прохождений теста и тип человека. Только серверный код.
 // Тип видят только сам человек и администратор. Проверку входа делает вызывающий код.
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 
 import { getPersonTypeByCode, type PersonType } from "@/entities/person-type";
 import { assertAdmin } from "@/shared/auth/assert-admin";
@@ -59,6 +59,29 @@ async function attemptsOf(personId: string, limit?: number): Promise<TypeTestAtt
 export async function getMyCurrentType(viewerId: string): Promise<PersonType | null> {
   const [latest] = await attemptsOf(viewerId, 1);
   return latest?.type ?? null;
+}
+
+/**
+ * Id текущего типа у нескольких людей сразу: нужен только чтобы выбрать картинку меркабы.
+ * Названия типа здесь нет.
+ */
+export async function getCurrentTypeIds(userIds: string[]): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  if (userIds.length === 0) return map;
+  const rows = await db
+    .select({
+      userId: typeTestAttempt.userId,
+      group1Code: typeTestAttempt.group1Code,
+      group2Code: typeTestAttempt.group2Code,
+    })
+    .from(typeTestAttempt)
+    .where(inArray(typeTestAttempt.userId, userIds))
+    .orderBy(desc(typeTestAttempt.takenAt), desc(typeTestAttempt.id));
+  for (const row of rows) {
+    if (map.has(row.userId)) continue;
+    map.set(row.userId, typeFor(row.group1Code, row.group2Code).id);
+  }
+  return map;
 }
 
 /** Все прохождения человека, новые сверху. Только для администратора. */

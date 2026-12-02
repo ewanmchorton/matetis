@@ -19,15 +19,15 @@ export function isDemoKind(value: string | null): value is DemoKind {
 }
 
 const practice = { id: "loyalty", title: "Медитация на качество «Верность»" };
-const marina = { id: "marina", name: "Марина", companionStage: 2, isFriend: true };
-const pavel = { id: "pavel", name: "Павел", companionStage: 5, isFriend: false };
+const marina = { id: "marina", name: "Марина", companionStage: 2, typeId: "t1", isFriend: true };
+const pavel = { id: "pavel", name: "Павел", companionStage: 5, typeId: null, isFriend: false };
 
 const feed: FeedItem[] = [
   {
     id: "demo-first",
     kind: "first_practice",
     createdAt: "2026-11-17T12:00:00.000Z",
-    author: { id: "svetlana", name: "Светлана", companionStage: 4 },
+    author: { id: "svetlana", name: "Светлана", companionStage: 4, typeId: null },
     partner: null,
     supported: false,
   },
@@ -35,7 +35,7 @@ const feed: FeedItem[] = [
     id: "demo-joint",
     kind: "joint_completed",
     createdAt: "2026-11-16T12:00:00.000Z",
-    author: { id: "marina", name: "Марина", companionStage: 2 },
+    author: { id: "marina", name: "Марина", companionStage: 2, typeId: "t1" },
     partner: { id: "igor", name: "Игорь" },
     supported: false,
   },
@@ -43,17 +43,17 @@ const feed: FeedItem[] = [
     id: "demo-back",
     kind: "comeback",
     createdAt: "2026-11-15T12:00:00.000Z",
-    author: { id: "denis", name: "Денис", companionStage: 6 },
+    author: { id: "denis", name: "Денис", companionStage: 6, typeId: null },
     partner: null,
     supported: false,
   },
 ];
 
 const people: SuggestedPerson[] = [
-  { id: "marina", name: "Марина", companionStage: 2, friendship: "none" },
-  { id: "igor", name: "Игорь", companionStage: 3, friendship: "none" },
-  { id: "svetlana", name: "Светлана", companionStage: 4, friendship: "none" },
-  { id: "denis", name: "Денис", companionStage: 6, friendship: "none" },
+  { id: "marina", name: "Марина", companionStage: 2, typeId: "t1", friendship: "none" },
+  { id: "igor", name: "Игорь", companionStage: 3, typeId: "t3", friendship: "none" },
+  { id: "svetlana", name: "Светлана", companionStage: 4, typeId: null, friendship: "none" },
+  { id: "denis", name: "Денис", companionStage: 6, typeId: null, friendship: "none" },
 ];
 
 /** Какое состояние показать. Без параметра – приглашение, как на первом макете. */
@@ -113,10 +113,10 @@ export function demoTogether(kind: DemoKind = "invite"): Together {
 }
 
 const demoFriends = [
-  { id: "marina", name: "Марина", companionStage: 2, busy: false },
-  { id: "igor", name: "Игорь", companionStage: 3, busy: true },
-  { id: "svetlana", name: "Светлана", companionStage: 4, busy: false },
-  { id: "denis", name: "Денис", companionStage: 6, busy: false },
+  { id: "marina", name: "Марина", companionStage: 2, typeId: "t1", busy: false },
+  { id: "igor", name: "Игорь", companionStage: 3, typeId: "t3", busy: true },
+  { id: "svetlana", name: "Светлана", companionStage: 4, typeId: null, busy: false },
+  { id: "denis", name: "Денис", companionStage: 6, typeId: null, busy: false },
 ];
 
 const demoPractices = [practice, { id: "smile", title: "Внутренняя улыбка" }];

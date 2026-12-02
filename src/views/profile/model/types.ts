@@ -1,8 +1,8 @@
 import type { CompanionStage } from "@/entities/companion";
 import type { PersonSettings } from "@/entities/person-settings/server";
 
-/** Друг в профиле: имя и его спутник вместо аватарки. */
-export type ProfileFriend = { id: string; name: string; companionStage: CompanionStage };
+/** Друг в профиле. В кружке – меркаба его типа и первая буква имени. */
+export type ProfileFriend = { id: string; name: string; companionStage: CompanionStage; typeId: string | null };
 
 /** То, что экран профиля получает с сервера (GET /api/profile). */
 export type ProfileData = {

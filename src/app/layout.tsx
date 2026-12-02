@@ -13,11 +13,11 @@ const manrope = Manrope({
   subsets: ["latin", "cyrillic"],
 });
 
-// Заголовки и логотип. По гайду нужен только Medium (500).
+// Заголовки и логотип – Medium (500), как в гайде. Bold (700) – буква внутри меркабы.
 const cormorant = Cormorant_Garamond({
   variable: "--font-cormorant",
   subsets: ["latin", "cyrillic"],
-  weight: ["500"],
+  weight: ["500", "700"],
 });
 
 export const metadata: Metadata = {

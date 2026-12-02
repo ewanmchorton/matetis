@@ -1,12 +1,12 @@
 import { cn } from "@/shared/lib/utils";
 
+import { avatarLetter, merkabaLook } from "../model/merkaba";
 import type { CompanionStage } from "../model/stage";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 /** Картинки из design/character, собранные scripts/build-character.sh. */
 export const companionImageSrc = (stage: CompanionStage) => `${basePath}/character/stage-${stage}.webp`;
-const avatarSrc = (stage: CompanionStage) => `${basePath}/character/avatar-${stage}.webp`;
 
 /** Спутник в полный рост, квадратная картинка с прозрачным фоном. */
 export function CompanionImage({ stage, className }: { stage: CompanionStage; className?: string }) {
@@ -22,16 +22,44 @@ export function CompanionImage({ stage, className }: { stage: CompanionStage; cl
   );
 }
 
-/** Спутник в кружке вместо аватарки. */
-export function CompanionAvatar({ stage, className }: { stage: CompanionStage; className?: string }) {
+/** Кружок: меркаба типа и первая буква имени. Правила сборки – docs/avatar.md. */
+export function CompanionAvatar({
+  name,
+  typeId,
+  className,
+}: {
+  name: string;
+  typeId?: string | null;
+  className?: string;
+}) {
+  const look = merkabaLook(typeId);
+  const letter = avatarLetter(name);
+  const layer = (part: "back" | "front") => `${basePath}/merkaba/${look.file}-${part}.webp`;
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- картинка из public, размер задаёт место на экране
-    <img
-      src={avatarSrc(stage)}
-      alt=""
-      width={256}
-      height={256}
-      className={cn("size-14 rounded-full bg-secondary/80 object-cover", className)}
-    />
+    <span
+      className={cn(
+        "relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-background [container-type:size]",
+        className,
+      )}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- картинка из public, размер задаёт кружок */}
+      <img src={layer("back")} alt="" width={512} height={512} className="absolute inset-0 size-full object-contain" />
+      {letter && (
+        <span
+          aria-hidden
+          className="relative font-[family-name:var(--font-display)] leading-none font-bold"
+          style={{
+            color: look.ink,
+            opacity: 0.9,
+            fontSize: letter.wide ? "26cqw" : "33cqw",
+            textShadow: `0 0 8px ${look.glow}, 0 0 16px ${look.glow}`,
+          }}
+        >
+          {letter.letter}
+        </span>
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element -- передние рёбра поверх буквы */}
+      <img src={layer("front")} alt="" width={512} height={512} className="pointer-events-none absolute inset-0 size-full object-contain" />
+    </span>
   );
 }

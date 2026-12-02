@@ -19,7 +19,7 @@ function FriendAvatar({ person }: { person: ProfileFriend }) {
   return (
     <li className="w-16 shrink-0">
       <Link href={`${routes.person}/${person.id}`} className="flex flex-col items-center gap-1.5">
-        <CompanionAvatar stage={person.companionStage} />
+        <CompanionAvatar name={person.name} typeId={person.typeId} />
         <span className="w-full truncate text-center type-caption text-foreground" title={person.name}>
           {firstName(person.name)}
         </span>

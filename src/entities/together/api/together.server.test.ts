@@ -83,7 +83,7 @@ beforeEach(async () => {
 describe("Предложить практику", () => {
   it("предлагаются друзья и только общие практики, которые админ не запретил; осознание – нет", async () => {
     const options = await getInviteOptions(anna, boris, nov2);
-    expect(options.friends).toEqual([{ id: boris, name: "Борис", companionStage: 1, busy: false }]);
+    expect(options.friends).toEqual([{ id: boris, name: "Борис", companionStage: 1, typeId: null, busy: false }]);
     expect(options.practices).toEqual([{ id: smile, title: "Улыбка" }]);
   });
 

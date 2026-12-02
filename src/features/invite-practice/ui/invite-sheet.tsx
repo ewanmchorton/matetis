@@ -3,16 +3,12 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { CompanionAvatar, isCompanionStage, type CompanionStage } from "@/entities/companion";
+import { CompanionAvatar } from "@/entities/companion";
 import type { InviteOptions } from "@/entities/together/server";
 import { typograph } from "@/shared/lib/typograph";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/shared/ui/sheet";
-
-function stageOf(value: number): CompanionStage {
-  return isCompanionStage(value) ? value : 1;
-}
 
 type Step = "friend" | "practice";
 
@@ -158,7 +154,7 @@ export function InviteSheet({
             </p>
             {chosen && (
               <div className="flex items-center gap-3">
-                <CompanionAvatar stage={stageOf(chosen.companionStage)} className="size-11" />
+                <CompanionAvatar name={chosen.name} typeId={chosen.typeId} className="size-11" />
                 <p className="type-block">{chosen.name}</p>
               </div>
             )}
@@ -193,7 +189,7 @@ export function InviteSheet({
                     item.busy && "opacity-50",
                   )}
                 >
-                  <CompanionAvatar stage={stageOf(item.companionStage)} className="size-11" />
+                  <CompanionAvatar name={item.name} typeId={item.typeId} className="size-11" />
                   <span className="min-w-0 flex-1">
                     <span className="block type-block">{item.name}</span>
                     {item.busy && <span className="block type-caption text-muted-foreground">Уже практикует вместе</span>}

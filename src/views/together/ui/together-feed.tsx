@@ -11,8 +11,6 @@ import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
 
-import { companionStage } from "./joint-card";
-
 function eventCopy(item: FeedItem) {
   if (item.kind === "first_practice") return { tag: "Первая практика", who: item.author.name, text: "впервые занимается." };
   if (item.kind === "comeback") {
@@ -58,7 +56,7 @@ export function TogetherFeed({
                 <GlassCard className="space-y-3">
                   <div className="flex items-start gap-3">
                     <Link href={`${routes.person}/${item.author.id}`} aria-label={item.author.name} className="shrink-0">
-                      <CompanionAvatar stage={companionStage(item.author.companionStage)} className="size-11" />
+                      <CompanionAvatar name={item.author.name} typeId={item.author.typeId} className="size-11" />
                     </Link>
                     <div className="min-w-0 space-y-2">
                       <p className="type-body">
@@ -121,7 +119,7 @@ export function TogetherPeople({
                 <GlassCard>
                   <div className="flex items-center gap-3">
                     <Link href={`${routes.person}/${person.id}`} aria-label={person.name} className="shrink-0">
-                      <CompanionAvatar stage={companionStage(person.companionStage)} className="size-11" />
+                      <CompanionAvatar name={person.name} typeId={person.typeId} className="size-11" />
                     </Link>
                     <div className="min-w-0 flex-1 space-y-2">
                       <p className="type-block">{person.name}</p>

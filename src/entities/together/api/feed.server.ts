@@ -3,6 +3,7 @@ import { and, desc, eq, gt, inArray, isNull, lt, ne, notInArray, or, sql } from 
 
 import { getPublicProfile, listFriends, type FriendshipStatus } from "@/entities/friendship/server";
 import { getCompanionStages, todayFor } from "@/entities/program/server";
+import { getCurrentTypeIds } from "@/entities/type-test-attempt/server";
 import { db, feedEvent, feedReaction, jointPracticeMember, practiceMark, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
@@ -14,7 +15,7 @@ export type FeedItem = {
   id: string;
   kind: FeedKind;
   createdAt: string;
-  author: { id: string; name: string; companionStage: number };
+  author: { id: string; name: string; companionStage: number; typeId: string | null };
   /** С кем прошли совместную практику. */
   partner: { id: string; name: string } | null;
   /** Я уже поддержал. */
@@ -78,7 +79,7 @@ export async function listFeed(viewerId: string, now = new Date()): Promise<Feed
   if (events.length === 0) return [];
 
   const jointIds = [...new Set(events.flatMap((event) => (event.jointId ? [event.jointId] : [])))];
-  const [members, reactions, stages] = await Promise.all([
+  const [members, reactions, stages, typeIds] = await Promise.all([
     jointIds.length === 0
       ? []
       : db
@@ -91,6 +92,7 @@ export async function listFeed(viewerId: string, now = new Date()): Promise<Feed
       .from(feedReaction)
       .where(and(eq(feedReaction.userId, viewerId), inArray(feedReaction.eventId, events.map((event) => event.id)))),
     getCompanionStages([...names.keys()], now),
+    getCurrentTypeIds([...names.keys()]),
   ]);
   const supported = new Set(reactions.map((row) => row.eventId));
 
@@ -108,7 +110,12 @@ export async function listFeed(viewerId: string, now = new Date()): Promise<Feed
         id: event.id,
         kind: event.kind,
         createdAt: event.createdAt.toISOString(),
-        author: { id: event.userId, name: names.get(event.userId) ?? "", companionStage: stages.get(event.userId) ?? 1 },
+        author: {
+          id: event.userId,
+          name: names.get(event.userId) ?? "",
+          companionStage: stages.get(event.userId) ?? 1,
+          typeId: typeIds.get(event.userId) ?? null,
+        },
         partner: partner && { id: partner.id, name: partner.name },
         supported: supported.has(event.id),
       },
@@ -134,7 +141,13 @@ export async function supportEvent(viewerId: string, eventId: unknown, on: boole
   return { supported: on };
 }
 
-export type SuggestedPerson = { id: string; name: string; companionStage: number; friendship: FriendshipStatus };
+export type SuggestedPerson = {
+  id: string;
+  name: string;
+  companionStage: number;
+  typeId: string | null;
+  friendship: FriendshipStatus;
+};
 
 /** Когда друзей нет: несколько случайных людей из приложения, чтобы добавить в друзья. */
 export async function suggestPeople(viewerId: string, now = new Date()): Promise<SuggestedPerson[]> {
@@ -144,13 +157,16 @@ export async function suggestPeople(viewerId: string, now = new Date()): Promise
     .where(and(ne(user.id, viewerId), eq(user.role, "user"), ne(user.name, "")))
     .orderBy(sql`random()`)
     .limit(PEOPLE_LIMIT);
-  const [stages, profiles] = await Promise.all([
-    getCompanionStages(people.map((person) => person.id), now),
+  const ids = people.map((person) => person.id);
+  const [stages, typeIds, profiles] = await Promise.all([
+    getCompanionStages(ids, now),
+    getCurrentTypeIds(ids),
     Promise.all(people.map((person) => getPublicProfile(viewerId, person.id))),
   ]);
   return people.map((person, index) => ({
     ...person,
     companionStage: stages.get(person.id) ?? 1,
+    typeId: typeIds.get(person.id) ?? null,
     friendship: profiles[index]?.friendship ?? "none",
   }));
 }
