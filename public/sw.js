@@ -54,7 +54,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(message.title || "МАТЭТИС", {
       body: message.body || "",
-      icon: "icon-192.png",
+      icon: message.icon || "icon-192.png",
       data: { url: message.url || "/" },
     }),
   );

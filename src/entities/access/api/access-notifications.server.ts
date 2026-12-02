@@ -40,7 +40,7 @@ async function notifyAdmins(message: PushMessage) {
   await Promise.all(
     targets.map(async (target) => {
       try {
-        if ((await sendPush(target, message)) === "gone") gone.push(target.endpoint);
+        if ((await sendPush(target, { ...message, icon: "admin-icon-192.png" })) === "gone") gone.push(target.endpoint);
       } catch (error) {
         console.error("Уведомление не отправлено", error);
       }

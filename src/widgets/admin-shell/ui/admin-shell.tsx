@@ -36,9 +36,11 @@ export function AdminShell({ children, role }: { children: ReactNode; role: Pers
     <div className="flex min-h-dvh bg-muted/40">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-background p-4 md:flex">
         <Link href={home} className="mb-8 flex items-center gap-2 px-2 font-semibold">
-          <span className="grid size-7 place-items-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-            {APP_NAME.charAt(0)}
-          </span>
+          <img
+            src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/admin-icon-192.png`}
+            alt=""
+            className="size-8 rounded-lg"
+          />
           <span className="tracking-[0.18em]">{APP_NAME}</span>
         </Link>
         <p className="mb-2 px-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">

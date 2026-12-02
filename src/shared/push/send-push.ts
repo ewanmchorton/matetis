@@ -5,7 +5,7 @@ import webpush from "web-push";
 export type PushTarget = { endpoint: string; p256dh: string; auth: string };
 
 /** Что покажет телефон. url – что открыть по нажатию. */
-export type PushMessage = { title: string; body: string; url: string };
+export type PushMessage = { title: string; body: string; url: string; icon?: string };
 
 let configured = false;
 
