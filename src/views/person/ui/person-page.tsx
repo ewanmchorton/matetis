@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { CompanionAvatar } from "@/entities/companion";
 import { routes } from "@/shared/config/routes";
 import { typograph } from "@/shared/lib/typograph";
+import { BackButton } from "@/shared/ui/back-button";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { ScreenLayout } from "@/widgets/screen-layout";
@@ -13,11 +15,22 @@ import { usePerson, type FriendAction, type PersonProfile } from "../api/person-
 
 /** Профиль другого человека: меркаба, имя и дружба. Спутника не показываем, чтобы не было сравнения. */
 export function PersonPage({ personId }: { personId: string }) {
+  const router = useRouter();
   const { state, actionError, act } = usePerson(personId);
   const title = state.status === "ready" ? state.profile.person.name : "Профиль";
 
   return (
-    <ScreenLayout variant="page" background="09_friend" title={title}>
+    <ScreenLayout
+      variant="page"
+      background="09_friend"
+      title={title}
+      clearNav
+      actions={
+        <BackButton
+          onClick={() => (window.history.length > 1 ? router.back() : router.push(routes.profile))}
+        />
+      }
+    >
       {state.status === "loading" && <GlassCard aria-hidden className="h-80 animate-pulse" />}
       {state.status === "not-found" && (
         <GlassCard>
