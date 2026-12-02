@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { claimRememberedInvite } from "@/features/friend-invite";
-import { request } from "@/shared/api/request";
 import { authClient } from "@/shared/auth/client";
 import { isStaticPrototype } from "@/shared/config/env";
 import { routes } from "@/shared/config/routes";
@@ -13,6 +12,8 @@ import { BackButton } from "@/shared/ui/back-button";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { TextField } from "@/shared/ui/text-field";
 import { ScreenLayout } from "@/widgets/screen-layout";
+
+import { routeAfterSignIn } from "../model/route-after-sign-in";
 
 const CODE_LENGTH = 6;
 /** Совпадает с SIGN_IN_CODE_MINUTES в shared/auth/server.ts. */
@@ -146,11 +147,7 @@ export function AuthPage() {
 
   async function goAfterSignIn(name: string) {
     await claimRememberedInvite();
-    // Имя спрашивает тест, поэтому пустое имя – первый вход: сначала знакомство с приложением.
-    if (!name) return router.push(routes.onboarding);
-    // Не удалось узнать, пройден ли тест, – открываем программу.
-    const current = await request<{ type: unknown }>("/api/type-test").catch(() => null);
-    router.push(current && !current.type ? routes.typeTest : routes.program);
+    router.push(await routeAfterSignIn(name));
   }
 
   // Готовим ссылку на бота и обновляем её, пока человек не нажал кнопку.
