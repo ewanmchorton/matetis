@@ -9,6 +9,6 @@
 	encode zstd gzip
 	# Корень домена пока сразу открывает приложение. Позже здесь будет страница о МАТЭТИС.
 	@root path /
-	redir @root /app 308
+	redir @root /app/ 308
 	reverse_proxy app:3000
 }

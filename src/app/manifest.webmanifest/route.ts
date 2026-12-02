@@ -3,21 +3,21 @@ import { APP_NAME } from "@/shared/config/brand";
 export const dynamic = "force-static";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+/** Со слэшем на конце: этот адрес сервер отдаёт как есть и он внутри приложения. */
+const root = `${basePath}/`;
 
-/**
- * Адреса без слэша на конце: сервер перенаправляет /app/ на /app, и при scope "/app/"
- * Android открывал приложение как внешнюю страницу – с полосой адреса и всегда с начала.
- * id прежний (/app/), чтобы уже установленный значок обновился, а не считался другим приложением.
- */
 export function GET() {
   return Response.json(
     {
-      id: `${basePath}/`,
+      // id прежний, чтобы уже установленный значок обновился, а не стал вторым приложением.
+      id: root,
       name: APP_NAME,
       short_name: APP_NAME,
       description: "Практики по типу и текущей стихии.",
-      start_url: basePath || "/",
-      scope: basePath || "/",
+      start_url: root,
+      scope: root,
+      // Значок возвращает уже открытый экран, а не начинает путь заново.
+      launch_handler: { client_mode: "focus-existing" },
       display: "standalone",
       background_color: "#f7f4ee",
       theme_color: "#f7f4ee",
