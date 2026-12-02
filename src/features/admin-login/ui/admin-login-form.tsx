@@ -28,6 +28,12 @@ export function AdminLoginForm({ signedInEmail }: { signedInEmail: string | null
     setPending(false);
     if (signInError) return setError("Неверная почта или пароль");
     // Роль проверяет сервер: не сотрудника вернёт на эту страницу.
+    if (window.location.hostname.startsWith("admin.")) {
+      // router.replace дописывает /app, и адрес снова становится длинным.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- остаёмся на https://admin.домен/
+      window.location.assign(`${window.location.origin}/`);
+      return;
+    }
     router.replace(routes.admin);
     router.refresh();
   }

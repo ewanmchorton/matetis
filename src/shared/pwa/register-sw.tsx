@@ -7,7 +7,14 @@ export function RegisterServiceWorker() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-    void navigator.serviceWorker.register(`${base}/sw.js`);
+    // На admin.домен сценарий лежит в корне: иначе значок открывает длинный адрес /app/admin.
+    const onAdminHost = window.location.hostname.startsWith("admin.");
+    const script = onAdminHost ? "/sw.js" : `${base}/sw.js`;
+    void navigator.serviceWorker.register(script).then(async (registration) => {
+      if (!onAdminHost) return;
+      const all = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(all.filter((item) => item.scope !== registration.scope).map((item) => item.unregister()));
+    });
   }, []);
 
   return null;

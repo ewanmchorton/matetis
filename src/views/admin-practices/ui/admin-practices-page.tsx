@@ -1,10 +1,10 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { PhrasesEditor } from "@/features/manage-phrases";
 import { PracticeSections, PracticesEditor } from "@/features/manage-practices";
-import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/utils";
 
 const tabs = [
@@ -18,9 +18,8 @@ type Tab = (typeof tabs)[number]["id"];
 
 /** Раздел «Практики»: ежедневные, на стихию, осознания и фразы дня. Вкладка запоминается в адресе. */
 export function AdminPracticesPage() {
-  const router = useRouter();
   const fromUrl = useSearchParams().get("tab");
-  const tab: Tab = tabs.some((item) => item.id === fromUrl) ? (fromUrl as Tab) : "weekly";
+  const [tab, setTab] = useState<Tab>(tabs.some((item) => item.id === fromUrl) ? (fromUrl as Tab) : "weekly");
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -32,7 +31,12 @@ export function AdminPracticesPage() {
             type="button"
             role="tab"
             aria-selected={tab === item.id}
-            onClick={() => router.replace(`${routes.adminPractices}?tab=${item.id}`)}
+            onClick={() => {
+              setTab(item.id);
+              const params = new URLSearchParams(window.location.search);
+              params.set("tab", item.id);
+              window.history.replaceState(null, "", `${window.location.pathname}?${params}`);
+            }}
             className={cn(
               "min-h-11 rounded-full border px-4 text-sm",
               tab === item.id ? "border-primary bg-primary/10 text-primary" : "bg-background text-muted-foreground",

@@ -10,15 +10,45 @@
 	# Корень домена пока сразу открывает приложение. Позже здесь будет страница о МАТЭТИС.
 	@root path /
 	redir @root /app/ 308
-	# Админка живёт на своём адресе: иначе Android не даёт поставить второй значок.
-	@admin path /app/admin /app/admin/*
-	redir @admin https://admin.{$DOMAIN}{uri} 308
+	# Старый адрес админки ведёт на https://admin.домен/ – без /app/admin в строке.
+	@admin path /app/admin /app/admin/
+	redir @admin https://admin.{$DOMAIN}/ 308
+	@adminRest path /app/admin/*
+	handle @adminRest {
+		uri strip_prefix /app/admin
+		redir https://admin.{$DOMAIN}{uri} 308
+	}
 	reverse_proxy app:3000
 }
 
 admin.{$DOMAIN} {
 	encode zstd gzip
-	@root path / /app /app/
-	redir @root /app/admin 308
-	reverse_proxy app:3000
+	# Длинный путь больше не показываем: /app/admin/matetis становится /matetis.
+	@long path /app/admin /app/admin/
+	redir @long / 308
+	@longRest path /app/admin/*
+	handle @longRest {
+		uri strip_prefix /app/admin
+		redir {uri} 308
+	}
+	# Служебный сценарий с корня, чтобы значок на экране «Домой» открывал этот адрес.
+	handle /sw.js {
+		rewrite * /app/sw.js
+		reverse_proxy app:3000
+	}
+	# Значок «На экран Домой» открывает https://admin.домен/, а не /app/admin.
+	handle /app/admin-manifest.webmanifest {
+		rewrite * /app/admin-host-manifest.webmanifest
+		reverse_proxy app:3000
+	}
+	handle /app/* {
+		reverse_proxy app:3000
+	}
+	handle {
+		rewrite * /app/admin{uri}
+		reverse_proxy app:3000 {
+			header_down Location /app/admin/ /
+			header_down Location /app/admin /
+		}
+	}
 }
