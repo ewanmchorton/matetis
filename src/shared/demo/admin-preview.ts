@@ -227,6 +227,7 @@ export function previewAccessCard(contact: string) {
     status: person.status,
     userId: person.contact,
     role: "user" as const,
+    loginEmail: null,
     periods: [],
     suggestedAmounts: amounts,
     reach: { telegram: null, phone: null, preferred: "telegram" as const },

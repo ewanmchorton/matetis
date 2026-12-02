@@ -49,6 +49,8 @@ export type AccessMonthStatDto = {
 export type AccessCardDto = AccessListItemDto & {
   userId: string | null;
   role: "user" | "content_manager" | "admin" | null;
+  /** Почта для входа в админку. null – учётки нет или человек входил только через Telegram. */
+  loginEmail: string | null;
   periods: AccessPeriodDto[];
   suggestedAmounts: Record<"1" | "3" | "12", number | null>;
   reach: PersonReachDto;

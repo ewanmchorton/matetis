@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { account, db, user } from "@/shared/db";
 
-import { clearDatabase, createPerson } from "../../../../tests/people";
+import { clearDatabase, createPerson, createTelegramPerson } from "../../../../tests/people";
 import { getAccessCardForAdmin } from "@/entities/access/api/access.server";
 
 import { canSignInWithPassword, listStaffForAdmin, resetStaffPassword, setStaffRole } from "./staff.server";
@@ -61,10 +61,24 @@ describe("Назначение сотрудников", () => {
     ).rejects.toThrow("не короче 8 знаков");
   });
 
-  it("незарегистрированную почту назначить нельзя", async () => {
-    await expect(
-      setStaffRole(admin, { email: "nobody@example.ru", role: "content_manager", password: "секретный1" }),
-    ).rejects.toThrow("не зарегистрирован");
+  it("ещё не вошедшего человека можно добавить в команду: учётка создаётся сразу", async () => {
+    await setStaffRole(admin, { email: "nobody@example.ru", role: "content_manager", password: "секретный1" });
+    expect(await canSignInWithPassword("nobody@example.ru")).toBe(true);
+  });
+
+  it("вошедшего через Telegram добавляют по нику и задают почту для админки", async () => {
+    await createTelegramPerson("Татьяна", "100", "vernojit");
+    await setStaffRole(admin, {
+      email: "@vernojit",
+      role: "content_manager",
+      password: "секретный1",
+      loginEmail: "tanya@example.ru",
+    });
+    const card = await getAccessCardForAdmin(admin, "@vernojit");
+    expect(card.role).toBe("content_manager");
+    expect(card.loginEmail).toBe("tanya@example.ru");
+    expect(card.status.kind).not.toBe("staff");
+    expect(await canSignInWithPassword("tanya@example.ru")).toBe(true);
   });
 
   it("вернуть в ученики – пароль удаляется", async () => {
@@ -85,7 +99,7 @@ describe("Назначение сотрудников", () => {
       });
       const card = await getAccessCardForAdmin(admin, "@editor");
       expect(card.role).toBe("content_manager");
-      expect(card.status.kind).toBe("staff");
+      expect(card.status.kind).toBe("none");
     } finally {
       process.env.STAFF_ROLES = saved;
     }

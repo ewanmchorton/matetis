@@ -248,6 +248,8 @@ export type AccessCard = AccessListItem & {
   /** Зарегистрированный человек с этим контактом: id и роль. null – ещё не зарегистрировался. */
   userId: string | null;
   role: string | null;
+  /** Почта для входа в админку. У вошедшего только через Telegram её нет. */
+  loginEmail: string | null;
   /** Новые сверху. */
   periods: AccessPeriod[];
   suggestedAmounts: SuggestedAmounts;
@@ -286,7 +288,7 @@ async function cardOf(contact: string, now: Date): Promise<AccessCard> {
   const [periods, [person], settings, reach] = await Promise.all([
     periodsOf(contact),
     db
-      .select({ id: user.id, name: user.name, role: user.role })
+      .select({ id: user.id, name: user.name, role: user.role, email: user.email })
       .from(user)
       .where(personByContact(contact))
       .limit(1),
@@ -294,14 +296,16 @@ async function cardOf(contact: string, now: Date): Promise<AccessCard> {
     reachOf(contact),
   ]);
   // Роль из списка команды видна сразу, ещё до первого входа. Уже выданная роль сотрудника важнее.
+  // Статус доступа при этом тот же, что у ученика: карточка не меняет вид из-за роли.
   const role = isStaff(person?.role) ? person.role : (roleAssignedTo(contact) ?? person?.role ?? null);
-  let status = isStaff(role) ? ({ kind: "staff" } as const) : statusFromPeriods(periods, now);
+  let status = statusFromPeriods(periods, now);
   if (person && status.kind === "none" && (await hasTakenTest(person.id))) status = { kind: "request" };
   return {
     contact,
     name: person?.name ?? null,
     userId: person?.id ?? null,
     role,
+    loginEmail: person?.email ?? null,
     status,
     periods,
     suggestedAmounts: suggestAmounts(settings, periods.length === 0),

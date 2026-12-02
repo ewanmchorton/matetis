@@ -7,7 +7,7 @@ import { hashPassword } from "better-auth/crypto";
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { assertAdmin } from "@/shared/auth/assert-admin";
-import { contactOf } from "@/shared/auth/contact";
+import { contactOf, normalizeContact } from "@/shared/auth/contact";
 import { isStaff, type PersonRole } from "@/shared/auth/roles";
 import { parseStaffRoles } from "@/shared/auth/staff-roles";
 import { account, db, user } from "@/shared/db";
@@ -21,6 +21,33 @@ export type StaffMember = { id: string; name: string; email: string; role: Perso
 
 function normalizedEmail(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+/** Человек по контакту карточки: почта, @ник или номер в Telegram. */
+async function findByContact(raw: unknown) {
+  const contact = normalizeContact(raw);
+  const where = contact.startsWith("tg:")
+    ? eq(user.telegramId, contact.slice(3))
+    : contact.startsWith("@")
+      ? eq(user.telegramUsername, contact.slice(1))
+      : eq(user.email, contact);
+  const [person] = await db
+    .select({ id: user.id, email: user.email, role: user.role })
+    .from(user)
+    .where(where)
+    .limit(1);
+  return { contact, person: person ?? null };
+}
+
+/** Почта, которой человек войдёт в админку. У входа через Telegram её надо указать. */
+function loginEmailFor(contact: string, existing: string | null, raw: unknown): string {
+  if (existing) return existing;
+  if (!contact.startsWith("@") && !contact.startsWith("tg:")) return contact;
+  const email = normalizedEmail(raw);
+  if (!email || email.startsWith("@") || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new AppError("email_required", "Укажите почту для входа в админку");
+  }
+  return email;
 }
 
 function checkPassword(value: unknown): string {
@@ -89,47 +116,72 @@ export async function listStaffForAdmin(adminId: string): Promise<StaffMember[]>
 }
 
 /**
- * Назначить зарегистрированному человеку роль: администратор, контент-менеджер или обычный пользователь.
- * Новому сотруднику нужен пароль. Вернуть в пользователи – пароль удаляется, в админку он больше не войдёт.
+ * Назначить человеку роль: администратор, контент-менеджер или ученик.
+ * Ищем по контакту карточки: почта, @ник или номер в Telegram.
+ * Новому сотруднику нужен пароль. Если почты нет, её задают здесь: по ней входят в админку.
+ * Вернуть в ученики – пароль удаляется, в админку он больше не войдёт.
  */
-export async function setStaffRole(adminId: string, input: { email?: unknown; role?: unknown; password?: unknown }) {
+export async function setStaffRole(
+  adminId: string,
+  input: { email?: unknown; role?: unknown; password?: unknown; loginEmail?: unknown },
+) {
   await assertAdmin(adminId);
   const role = input.role;
   if (role !== "admin" && role !== "content_manager" && role !== "user") {
     throw new AppError("invalid_role", "Выберите роль");
   }
-  const email = normalizedEmail(input.email);
-  const [person] = await db.select({ id: user.id, role: user.role }).from(user).where(eq(user.email, email));
-  if (!person) throw new AppError("not_found", "Человек с такой почтой не зарегистрирован");
-  if (person.id === adminId && role !== "admin") {
-    throw new AppError("own_role", "Свою роль администратора снять нельзя");
-  }
-
+  const { contact, person } = await findByContact(input.email);
   if (role === "user") {
+    if (!person) throw new AppError("not_found", "Человек ещё не зарегистрирован");
+    if (person.id === adminId) throw new AppError("own_role", "Свою роль администратора снять нельзя");
     await db.update(user).set({ role, updatedAt: new Date() }).where(eq(user.id, person.id));
     await db.delete(account).where(and(eq(account.userId, person.id), eq(account.providerId, PASSWORD_PROVIDER)));
     return { ok: true };
   }
 
+  const loginEmail = loginEmailFor(contact, person?.email ?? null, input.loginEmail);
+  const [emailOwner] = await db.select({ id: user.id }).from(user).where(eq(user.email, loginEmail)).limit(1);
+  if (emailOwner && emailOwner.id !== person?.id) throw new AppError("email_taken", "Эта почта уже занята");
+  if (!person && input.password === undefined) {
+    throw new AppError("password_required", "Задайте пароль для входа в админку");
+  }
+  if (input.password !== undefined) checkPassword(input.password);
+
+  let userId = person?.id ?? null;
+  if (!userId) {
+    userId = randomUUID();
+    await db.insert(user).values({
+      id: userId,
+      name: "",
+      email: loginEmail,
+      role,
+      consentedAt: new Date(),
+      telegramUsername: contact.startsWith("@") ? contact.slice(1) : null,
+      telegramId: contact.startsWith("tg:") ? contact.slice(3) : null,
+    });
+  } else if (person?.id === adminId && role !== "admin") {
+    throw new AppError("own_role", "Свою роль администратора снять нельзя");
+  }
+
   const [hasPassword] = await db
     .select({ id: account.id })
     .from(account)
-    .where(and(eq(account.userId, person.id), eq(account.providerId, PASSWORD_PROVIDER)));
+    .where(and(eq(account.userId, userId), eq(account.providerId, PASSWORD_PROVIDER)));
   if (!hasPassword && input.password === undefined) {
     throw new AppError("password_required", "Задайте пароль для входа в админку");
   }
-  if (input.password !== undefined) await storePassword(person.id, checkPassword(input.password));
-  await db.update(user).set({ role, updatedAt: new Date() }).where(eq(user.id, person.id));
+  if (input.password !== undefined) await storePassword(userId, checkPassword(input.password));
+  await db
+    .update(user)
+    .set({ role, email: loginEmail, updatedAt: new Date() })
+    .where(eq(user.id, userId));
   return { ok: true };
 }
 
 /** Новый пароль сотруднику, например если он забыл свой. */
 export async function resetStaffPassword(adminId: string, input: { email?: unknown; password?: unknown }) {
   await assertAdmin(adminId);
-  const [person] = await db
-    .select({ id: user.id, role: user.role })
-    .from(user)
-    .where(eq(user.email, normalizedEmail(input.email)));
+  const { person } = await findByContact(input.email);
   if (!person || !isStaff(person.role)) throw new AppError("not_found", "Такого сотрудника нет");
   await storePassword(person.id, checkPassword(input.password));
   return { ok: true };

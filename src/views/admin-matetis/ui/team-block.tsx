@@ -11,22 +11,37 @@ import { NativeSelect } from "@/shared/ui/native-select";
 type Role = "user" | "content_manager" | "admin";
 
 /**
- * Роль в команде в карточке Матэтиса. Ученика можно сделать контент-менеджером или админом –
- * с паролем для входа в админку. Члену команды – сменить роль или задать новый пароль.
+ * Роль в команде внизу карточки. Вид карточки от роли не меняется.
+ * Ученика можно сделать контент-менеджером или админом – с паролем для входа в админку.
+ * Если человек входил только через Telegram, здесь же задаётся почта для этого входа.
  */
-export function TeamBlock({ email, role, onChanged }: { email: string; role: Role; onChanged: () => void }) {
+export function TeamBlock({
+  contact,
+  userId,
+  loginEmail,
+  role,
+  onChanged,
+}: {
+  contact: string;
+  userId: string | null;
+  loginEmail: string | null;
+  role: Role;
+  onChanged: () => void;
+}) {
   const [nextRole, setNextRole] = useState<Role>(role);
+  const [email, setEmail] = useState(loginEmail ?? "");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const inTeam = role !== "user";
-  const needsPassword = !inTeam && nextRole !== "user";
+  const inTeam = role !== "user" && Boolean(userId) && Boolean(loginEmail);
+  const needsEmail = (contact.startsWith("@") || contact.startsWith("tg:")) && !loginEmail && nextRole !== "user";
+  const needsPassword = nextRole !== "user" && (!inTeam || nextRole !== role);
 
   async function run(path: string, body: Record<string, unknown>, done: string) {
     setPending(true);
     setMessage(null);
     try {
-      await request(path, { method: "POST", body: JSON.stringify({ email, ...body }) });
+      await request(path, { method: "POST", body: JSON.stringify({ email: contact, ...body }) });
       setPassword("");
       setMessage({ ok: true, text: done });
       onChanged();
@@ -38,8 +53,12 @@ export function TeamBlock({ email, role, onChanged }: { email: string; role: Rol
   }
 
   function saveRole() {
-    if (nextRole === "user" && !window.confirm(`${email} больше не сможет войти в админку. Продолжить?`)) return;
-    void run("/api/admin/staff", { role: nextRole, ...(needsPassword ? { password } : {}) }, "Роль сохранена");
+    if (nextRole === "user" && !window.confirm(`${contact} больше не сможет войти в админку. Продолжить?`)) return;
+    void run(
+      "/api/admin/staff",
+      { role: nextRole, ...(needsEmail ? { loginEmail: email } : {}), ...(needsPassword ? { password } : {}) },
+      "Роль сохранена",
+    );
   }
 
   return (
@@ -58,6 +77,19 @@ export function TeamBlock({ email, role, onChanged }: { email: string; role: Rol
           <option value="admin">Администратор</option>
         </NativeSelect>
       </div>
+      {needsEmail && (
+        <div className="space-y-1.5">
+          <Label htmlFor="team-email">Почта для входа в админку</Label>
+          <Input
+            id="team-email"
+            type="email"
+            autoComplete="off"
+            className="h-11"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+      )}
       {needsPassword && (
         <div className="space-y-1.5">
           <Label htmlFor="team-password">Пароль для входа в админку (не короче 8 знаков)</Label>
@@ -70,7 +102,7 @@ export function TeamBlock({ email, role, onChanged }: { email: string; role: Rol
           />
         </div>
       )}
-      {nextRole !== role && (
+      {(nextRole !== role || needsEmail || needsPassword) && (
         <Button className="h-11 w-full" disabled={pending} onClick={saveRole}>
           Сохранить роль
         </Button>
@@ -81,7 +113,7 @@ export function TeamBlock({ email, role, onChanged }: { email: string; role: Rol
           className="h-11 w-full"
           disabled={pending}
           onClick={() => {
-            const next = window.prompt(`Новый пароль для ${email} (не короче 8 знаков)`);
+            const next = window.prompt(`Новый пароль для ${loginEmail ?? contact} (не короче 8 знаков)`);
             if (next) void run("/api/admin/staff/password", { password: next }, "Пароль изменён");
           }}
         >

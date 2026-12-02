@@ -250,7 +250,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
             )}
           </div>
 
-          {status.kind !== "staff" && !editingReach && (
+          {!editingReach && (
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
@@ -271,7 +271,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
             <p className="text-sm text-muted-foreground">Текст сообщения скопирован – вставьте его в чат</p>
           )}
 
-          {status.kind !== "staff" && editingReach && (
+          {editingReach && (
             <div className="space-y-3">
               <div className="flex gap-2">
                 {(
@@ -319,8 +319,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
             </div>
           )}
 
-          {status.kind !== "staff" && (
-            <div className="space-y-3">
+          <div className="space-y-3">
               {term === "until" ? (
                 <>
                   <div className="space-y-1.5">
@@ -367,7 +366,6 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
                 ))}
               </p>
             </div>
-          )}
 
           {error && (
             <p role="alert" className="text-sm text-destructive">
@@ -400,16 +398,16 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
           )}
 
           {card.userId && <PersonInfo userId={card.userId} />}
-          {card.userId && card.contact.includes("@") && !card.contact.startsWith("@") && (
-            <TeamBlock
-              email={card.contact}
-              role={card.role ?? "user"}
-              onChanged={() => {
-                load();
-                onChanged();
-              }}
-            />
-          )}
+          <TeamBlock
+            contact={card.contact}
+            userId={card.userId}
+            loginEmail={card.loginEmail}
+            role={card.role ?? "user"}
+            onChanged={() => {
+              load();
+              onChanged();
+            }}
+          />
         </>
       )}
       {!card && error && (
