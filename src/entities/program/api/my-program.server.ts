@@ -51,9 +51,20 @@ export async function todayFor(userId: string, now: Date): Promise<string> {
 
 /** Первый день человека в программе. В первый раз – сегодня. */
 async function startedOn(userId: string, today: string): Promise<string> {
-  await db.insert(programStart).values({ userId, startedOn: today }).onConflictDoNothing();
-  const [row] = await db.select().from(programStart).where(eq(programStart.userId, userId));
-  return row.startedOn;
+  const readStart = () => db.select().from(programStart).where(eq(programStart.userId, userId));
+  const [existing] = await readStart();
+  if (existing) return existing.startedOn;
+
+  const [created] = await db
+    .insert(programStart)
+    .values({ userId, startedOn: today })
+    .onConflictDoNothing()
+    .returning({ startedOn: programStart.startedOn });
+  if (created) return created.startedOn;
+
+  // Другой запрос мог записать дату старта между чтением и вставкой.
+  const [concurrent] = await readStart();
+  return concurrent.startedOn;
 }
 
 export type NavigatorToday = NavigatorDay & {

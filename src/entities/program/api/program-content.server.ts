@@ -1,6 +1,7 @@
 // Наполнение программы: практики и послания навигатора. Только серверный код.
 // Меняют админ и контент-менеджер.
 import { and, asc, eq, sql } from "drizzle-orm";
+import { cache } from "react";
 
 import { getPersonTypes } from "@/entities/person-type";
 import { assertStaff } from "@/shared/auth/assert-admin";
@@ -133,8 +134,8 @@ export async function listPracticesForStaff(viewerId: string): Promise<Practice[
   return listPractices();
 }
 
-/** Практики с вариантами по порядку. */
-export async function listPractices(): Promise<Practice[]> {
+/** Практики с вариантами. При отрисовке страницы программа и спутник используют один результат. */
+export const listPractices = cache(async (): Promise<Practice[]> => {
   const [practices, variants, types] = await Promise.all([
     db.select().from(practice).orderBy(asc(practice.frequency), asc(practice.daypart), asc(practice.position)),
     db.select().from(practiceVariant).orderBy(asc(practiceVariant.position)),
@@ -157,7 +158,7 @@ export async function listPractices(): Promise<Practice[]> {
         typeIds: types.filter((type) => type.variantId === variant.id).map((type) => type.typeId),
       })),
   }));
-}
+});
 
 /** Добавить практику (без id) или изменить существующую вместе с вариантами. */
 export async function savePractice(viewerId: string, input: PracticeInput & { id?: unknown }) {
