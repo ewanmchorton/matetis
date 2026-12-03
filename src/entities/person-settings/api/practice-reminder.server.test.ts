@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { extendAccess } from "@/entities/access/server";
-import { updateMySettings } from "@/entities/person-settings/server";
+import { rememberAppOpen, updateMySettings } from "@/entities/person-settings/server";
+import { db, practice, practiceMark } from "@/shared/db";
 import { savePushSubscription } from "@/shared/push/subscriptions.server";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
@@ -45,10 +46,34 @@ describe("Напоминания о практиках", () => {
     expect(sent.messages).toHaveLength(1);
   });
 
-  it("если 9:00 уже прошли, утро всё равно приходит днём и не повторяется вечером", async () => {
-    expect(await sendPracticeReminders(noon)).toBe(1);
-    expect(sent.messages).toEqual([{ endpoint: "https://push.example/anna", body: "Начните день с внутренней настройки." }]);
+  it("если 9:00 уже прошли, утро днём и вечером не приходит", async () => {
+    expect(await sendPracticeReminders(noon)).toBe(0);
     expect(await sendPracticeReminders(at20)).toBe(0);
+    expect(sent.messages).toEqual([]);
+  });
+
+  it("утро не приходит, если человек в этот день уже сам открыл приложение", async () => {
+    await rememberAppOpen(anna, new Date("2026-12-25T05:30:00Z"));
+    expect(await sendPracticeReminders(at9)).toBe(0);
+    expect(sent.messages).toEqual([]);
+  });
+
+  it("утро не приходит, если сегодня уже отмечена практика", async () => {
+    const [row] = await db
+      .insert(practice)
+      .values({ title: "Улыбка", frequency: "daily", daypart: "morning", position: 1 })
+      .returning({ id: practice.id });
+    await db.insert(practiceMark).values({ userId: anna, practiceId: row.id, day: "2026-12-25" });
+    expect(await sendPracticeReminders(at9)).toBe(0);
+    expect(sent.messages).toEqual([]);
+  });
+
+  it("пока человек в приложении, вечернее напоминание не приходит и уходит, когда он вышел", async () => {
+    await updateMySettings(anna, { eveningReminder: true });
+    await rememberAppOpen(anna, new Date("2026-12-25T16:58:00Z"));
+    expect(await sendPracticeReminders(at20)).toBe(0);
+    expect(await sendPracticeReminders(new Date("2026-12-25T17:10:00Z"))).toBe(1);
+    expect(sent.messages.map((message) => message.body)).toEqual(["Время для размышления."]);
   });
 
   it("если 8:00 и 20:00 входят в промежуток, напоминания остаются на этих часах", async () => {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { extendAccess } from "@/entities/access/server";
-import { updateMySettings } from "@/entities/person-settings/server";
+import { rememberAppOpen, updateMySettings } from "@/entities/person-settings/server";
 import { saveMyTypeTest } from "@/entities/type-test-attempt/server";
 import { savePushSubscription } from "@/shared/push/subscriptions.server";
 
@@ -111,6 +111,13 @@ describe("Отправка фразы дня", () => {
     await createHealer("Борис");
     expect(await sendDailyPhrases(new Date("2026-12-25T00:00:00Z"), first)).toBe(1);
     expect(sent.messages.map((message) => message.endpoint)).toEqual([`https://push.example/${anna}`]);
+  });
+
+  it("пока человек в приложении, фраза не приходит и уходит, когда он вышел", async () => {
+    await rememberAppOpen(anna, middle);
+    expect(await sendDailyPhrases(middle, first)).toBe(0);
+    expect(sent.messages).toEqual([]);
+    expect(await sendDailyPhrases(new Date(middle.getTime() + 10 * 60 * 1000), first)).toBe(1);
   });
 
   it("без согласия в настройках не приходит", async () => {

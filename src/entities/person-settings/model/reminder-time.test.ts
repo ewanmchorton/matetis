@@ -1,30 +1,30 @@
 import { describe, expect, it } from "vitest";
 
-import { reminderStillDue } from "./reminder-time";
+import { IN_APP_MS, isInTheApp, openedTheAppToday, reminderDueNow } from "./reminder-time";
 
-describe("Когда ещё можно прислать напоминание о практике", () => {
-  it("утро по умолчанию не раньше 9:00 и догоняется до конца промежутка", () => {
-    expect(reminderStillDue(8, 9, 21)).toBe(false);
-    expect(reminderStillDue(9, 9, 21)).toBe(true);
-    expect(reminderStillDue(12, 9, 21)).toBe(true);
-    expect(reminderStillDue(20, 9, 21)).toBe(true);
-    expect(reminderStillDue(21, 9, 21)).toBe(false);
+describe("Когда приходит напоминание о практике", () => {
+  it("только в назначенный час, прошедший час не досылается", () => {
+    expect(reminderDueNow(8, 9)).toBe(false);
+    expect(reminderDueNow(9, 9)).toBe(true);
+    expect(reminderDueNow(12, 9)).toBe(false);
+    expect(reminderDueNow(20, 20)).toBe(true);
+    expect(reminderDueNow(21, 20)).toBe(false);
+    expect(reminderDueNow(0, 0)).toBe(true);
+    expect(reminderDueNow(8, 0)).toBe(false);
   });
 
-  it("вечер в 20:00 можно дослать до конца промежутка, но не после", () => {
-    expect(reminderStillDue(19, 20, 21)).toBe(false);
-    expect(reminderStillDue(20, 20, 21)).toBe(true);
-    expect(reminderStillDue(21, 20, 21)).toBe(false);
+  it("в приложении – если заход был только что", () => {
+    const now = new Date("2026-12-25T06:00:00Z");
+    expect(isInTheApp(null, now)).toBe(false);
+    expect(isInTheApp(new Date(now.getTime() - 60_000), now)).toBe(true);
+    expect(isInTheApp(new Date(now.getTime() - IN_APP_MS), now)).toBe(false);
   });
 
-  it("если вечер стоит на часе «до», приходит только в этот час", () => {
-    expect(reminderStillDue(14, 15, 15)).toBe(false);
-    expect(reminderStillDue(15, 15, 15)).toBe(true);
-    expect(reminderStillDue(16, 15, 15)).toBe(false);
-  });
-
-  it("полночь – только нулевой час, иначе вечер ушёл бы утром", () => {
-    expect(reminderStillDue(0, 0, 24)).toBe(true);
-    expect(reminderStillDue(8, 0, 24)).toBe(false);
+  it("утренний заход относится к этому дню, вчерашний – нет", () => {
+    const morning = new Date("2026-12-25T05:30:00Z");
+    const yesterday = new Date("2026-12-24T06:00:00Z");
+    expect(openedTheAppToday(morning, new Date("2026-12-25T06:00:00Z"), "Europe/Minsk")).toBe(true);
+    expect(openedTheAppToday(yesterday, new Date("2026-12-25T06:00:00Z"), "Europe/Minsk")).toBe(false);
+    expect(openedTheAppToday(null, new Date("2026-12-25T06:00:00Z"), "Europe/Minsk")).toBe(false);
   });
 });

@@ -225,6 +225,13 @@
       "when": 1796205063985,
       "tag": "0031_friend_invite",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796305481673,
+      "tag": "0032_app_opened_at",
+      "breakpoints": true
     }
   ]
 }

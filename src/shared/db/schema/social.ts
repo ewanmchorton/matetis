@@ -80,6 +80,8 @@ export const personSettings = pgTable(
     eveningReminder: boolean("evening_reminder").notNull().default(false),
     /** Часовой пояс телефона, например «Europe/Minsk». Пусто – считаем по Минску. */
     timeZone: text("time_zone"),
+    /** Когда человек последний раз открыл приложение. Пусто – с этой отметки ещё не заходил. */
+    appOpenedAt: timestamp("app_opened_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()

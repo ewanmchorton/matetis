@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
-import { isServerBuild } from "@/shared/config/env";
+import { isServerBuild, isStaticPrototype } from "@/shared/config/env";
 import { PrototypeScreensNav } from "@/widgets/prototype-screens-nav";
+
+import { AppPresence } from "./app-presence";
 
 /** Мобильная рамка: на широком экране показываем «телефон» шириной 390 px по центру. */
 export function MobileFrame({ children }: { children: ReactNode }) {
@@ -13,6 +15,7 @@ export function MobileFrame({ children }: { children: ReactNode }) {
           <PrototypeScreensNav />
         </div>
       )}
+      {!isStaticPrototype && <AppPresence />}
       {children}
     </div>
   );

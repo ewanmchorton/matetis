@@ -1,0 +1,1 @@
+ALTER TABLE "person_settings" ADD COLUMN "app_opened_at" timestamp with time zone;

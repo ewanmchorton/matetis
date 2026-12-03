@@ -6,11 +6,11 @@ import { and, eq } from "drizzle-orm";
 
 import { hasAccess } from "@/entities/access/server";
 import { DEFAULT_TIME_ZONE, localDay, localHour } from "@/entities/daily-phrase/model/zoned-time";
-import { reminderStillDue } from "@/entities/person-settings/model/reminder-time";
+import { isInTheApp, openedTheAppToday, reminderDueNow } from "@/entities/person-settings/model/reminder-time";
 import type { ContactPerson } from "@/shared/auth/contact";
 import { APP_NAME } from "@/shared/config/brand";
 import { routes } from "@/shared/config/routes";
-import { db, personSettings, practiceReminderDelivery, pushSubscription, user } from "@/shared/db";
+import { db, personSettings, practiceMark, practiceReminderDelivery, pushSubscription, user } from "@/shared/db";
 import { sendPushToUser } from "@/shared/push/subscriptions.server";
 
 const MORNING_HOUR = 8;
@@ -41,10 +41,10 @@ type Part = keyof typeof texts;
 
 /**
  * Отправить утренние и вечерние напоминания тем, кто включил их и разрешил уведомления
- * в главном приложении. Проверка идёт раз в несколько минут.
- * Если нужный час уже прошёл, а напоминание за сегодня ещё не ушло, оно досылается:
- * утро – до вечернего часа, вечер – до конца промежутка. Так утро не пропадает, если его
- * включили после 9:00 или сервер в этот час перезапускался. Возвращает, сколько напоминаний ушло.
+ * в главном приложении. Проверка идёт раз в несколько минут, но только в свой час:
+ * прошедшее утро днём не досылается.
+ * Утро не уходит, если человек в этот день уже сам открыл приложение или отметил практику.
+ * Пока он в приложении, не уходит ни утро, ни вечер. Возвращает, сколько напоминаний ушло.
  */
 export async function sendPracticeReminders(now = new Date()): Promise<number> {
   const people = await db
@@ -59,6 +59,7 @@ export async function sendPracticeReminders(now = new Date()): Promise<number> {
       fromHour: personSettings.phraseFromHour,
       toHour: personSettings.phraseToHour,
       timeZone: personSettings.timeZone,
+      appOpenedAt: personSettings.appOpenedAt,
     })
     .from(user)
     .innerJoin(
@@ -73,15 +74,16 @@ export async function sendPracticeReminders(now = new Date()): Promise<number> {
     const hour = localHour(now, timeZone);
     const slots = practiceReminderHours(person.fromHour ?? DEFAULT_FROM_HOUR, person.toHour ?? DEFAULT_TO_HOUR);
     const due: Part[] = [];
-    const toHour = person.toHour ?? DEFAULT_TO_HOUR;
-    // Утро досылаем до часа вечера, чтобы в 20:00 не пришли сразу два напоминания.
-    const morningUntil = slots.evening > slots.morning ? slots.evening : toHour;
+    const day = localDay(now, timeZone);
     // Нет строки настроек – утро включено, вечер выключен.
-    if (reminderStillDue(hour, slots.morning, morningUntil) && person.morningReminder !== false) due.push("morning");
-    if (reminderStillDue(hour, slots.evening, toHour) && person.eveningReminder === true) due.push("evening");
+    if (reminderDueNow(hour, slots.morning) && person.morningReminder !== false) due.push("morning");
+    if (reminderDueNow(hour, slots.evening) && person.eveningReminder === true) due.push("evening");
     for (const part of due) {
       try {
-        if (await sendReminder(person, part, localDay(now, timeZone), now)) sentCount++;
+        if (isInTheApp(person.appOpenedAt, now)) continue;
+        if (part === "morning" && openedTheAppToday(person.appOpenedAt, now, timeZone)) continue;
+        if (part === "morning" && (await practicedOn(person.id, day))) continue;
+        if (await sendReminder(person, part, day, now)) sentCount++;
       } catch (error) {
         console.error("Напоминание о практике не отправлено", error);
       }
@@ -91,6 +93,16 @@ export async function sendPracticeReminders(now = new Date()): Promise<number> {
 }
 
 type Recipient = ContactPerson & { id: string; role: string | null };
+
+/** Сегодня по часам телефона уже есть хотя бы одна отметка практики. */
+async function practicedOn(userId: string, day: string): Promise<boolean> {
+  const [row] = await db
+    .select({ day: practiceMark.day })
+    .from(practiceMark)
+    .where(and(eq(practiceMark.userId, userId), eq(practiceMark.day, day)))
+    .limit(1);
+  return Boolean(row);
+}
 
 async function sendReminder(person: Recipient, part: Part, day: string, now: Date): Promise<boolean> {
   const [already] = await db

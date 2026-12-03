@@ -88,3 +88,11 @@ export async function updateMySettings(viewerId: string, changes: PersonSettings
     .returning(columns);
   return row;
 }
+
+/** Запомнить, что человек открыл приложение. Чужое время записать нельзя: только свой userId. */
+export async function rememberAppOpen(userId: string, now = new Date()) {
+  await db
+    .insert(personSettings)
+    .values({ userId, appOpenedAt: now })
+    .onConflictDoUpdate({ target: personSettings.userId, set: { appOpenedAt: now } });
+}
