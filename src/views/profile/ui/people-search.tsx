@@ -12,8 +12,6 @@ import { TextField } from "@/shared/ui/text-field";
 
 type Found = { id: string; name: string; typeId: string | null };
 
-const demoTypes: Record<string, string> = { marina: "t1", igor: "t3" };
-
 /** Ждём паузу в наборе, чтобы не спрашивать сервер на каждую букву. */
 const DEBOUNCE_MS = 300;
 
@@ -32,7 +30,7 @@ export function PeopleSearch({ demo }: { demo: boolean }) {
         setFound(
           demoPeople
             .filter((person) => person.name.toLocaleLowerCase("ru").includes(lower))
-            .map((person) => ({ id: person.id, name: person.name, typeId: demoTypes[person.id] ?? null })),
+            .map(({ id, name, typeId }) => ({ id, name, typeId })),
         );
         return;
       }

@@ -15,8 +15,7 @@ const looks: Record<string, MerkabaLook> = {
   t5: { file: "thinker", ink: "#0D2D63", glow: "#F7F1F1" },
   t6: { file: "achiever", ink: "#0D2554", glow: "#FBE3D2" },
   t7: { file: "radikal", ink: "#0C2655", glow: "#F7E4D0" },
-  // В папке файл назван perfictionist.
-  t8: { file: "perfictionist", ink: "#0C2657", glow: "#EBE6F8" },
+  t8: { file: "perfectionist", ink: "#0C2657", glow: "#EBE6F8" },
   t9: { file: "helper", ink: "#0D2757", glow: "#F2F3F1" },
   t10: { file: "skeptik", ink: "#0D2555", glow: "#FBDEDE" },
   t11: { file: "samurai", ink: "#0D2756", glow: "#EDECEA" },

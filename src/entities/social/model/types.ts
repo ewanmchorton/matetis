@@ -2,4 +2,6 @@
 export type DemoPerson = {
   id: string;
   name: string;
+  /** Тип для меркабы в демо, где нет сервера. */
+  typeId: string;
 };

@@ -9,7 +9,6 @@ import sharp from "sharp";
 const src = "design/ava merkaba";
 const out = "public/merkaba";
 
-// У Самурая задний слой в файле назван с опечаткой: samuarai.
 const layers: [slug: string, back: string, front: string][] = [
   ["healer", "merkaba-healer-back.png", "merkaba-healer-front.png"],
   ["idealist", "merkaba-idealist-back.png", "merkaba-idealist-front.png"],
@@ -18,10 +17,10 @@ const layers: [slug: string, back: string, front: string][] = [
   ["thinker", "merkaba-thinker-back.png", "merkaba-thinker-front.png"],
   ["achiever", "merkaba-achiever-back.png", "merkaba-achiever-front.png"],
   ["radikal", "merkaba-radikal-back.png", "merkaba-radikal-front.png"],
-  ["perfictionist", "merkaba-perfictionist-back.png", "merkaba-perfictionist-front.png"],
+  ["perfectionist", "merkaba-perfectionist-back.png", "merkaba-perfectionist-front.png"],
   ["helper", "merkaba-helper-back.png", "merkaba-helper-front.png"],
   ["skeptik", "merkaba-skeptik-back.png", "merkaba-skeptik-front.png"],
-  ["samurai", "merkaba-samuarai-back.png", "merkaba-samurai-front.png"],
+  ["samurai", "merkaba-samurai-back.png", "merkaba-samurai-front.png"],
   ["osnova", "merkaba-osnova-back.png", "merkaba-osnova-front.png"],
 ];
 

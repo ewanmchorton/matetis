@@ -20,14 +20,14 @@ export function isDemoKind(value: string | null): value is DemoKind {
 
 const practice = { id: "loyalty", title: "Медитация на качество «Верность»" };
 const marina = { id: "marina", name: "Марина", typeId: "t1", isFriend: true };
-const pavel = { id: "pavel", name: "Павел", typeId: null, isFriend: false };
+const pavel = { id: "pavel", name: "Павел", typeId: "t6", isFriend: false };
 
 const feed: FeedItem[] = [
   {
     id: "demo-first",
     kind: "first_practice",
     createdAt: "2026-11-17T12:00:00.000Z",
-    author: { id: "svetlana", name: "Светлана", typeId: null },
+    author: { id: "svetlana", name: "Светлана", typeId: "t3" },
     partner: null,
     supported: false,
   },
@@ -43,7 +43,7 @@ const feed: FeedItem[] = [
     id: "demo-back",
     kind: "comeback",
     createdAt: "2026-11-15T12:00:00.000Z",
-    author: { id: "denis", name: "Денис", typeId: null },
+    author: { id: "denis", name: "Денис", typeId: "t4" },
     partner: null,
     supported: false,
   },
@@ -51,13 +51,13 @@ const feed: FeedItem[] = [
 
 const people: SuggestedPerson[] = [
   { id: "marina", name: "Марина", typeId: "t1", friendship: "none" },
-  { id: "igor", name: "Игорь", typeId: "t3", friendship: "none" },
-  { id: "svetlana", name: "Светлана", typeId: null, friendship: "none" },
-  { id: "denis", name: "Денис", typeId: null, friendship: "none" },
+  { id: "igor", name: "Игорь", typeId: "t2", friendship: "none" },
+  { id: "svetlana", name: "Светлана", typeId: "t3", friendship: "none" },
+  { id: "denis", name: "Денис", typeId: "t4", friendship: "none" },
 ];
 
 /** Когда друзья есть: под лентой – те, кто ещё не в друзьях. */
-const strangers: SuggestedPerson[] = [{ id: "pavel", name: "Павел", typeId: null, friendship: "none" }];
+const strangers: SuggestedPerson[] = [{ id: "pavel", name: "Павел", typeId: "t6", friendship: "none" }];
 
 /** Какое состояние показать. Без параметра – приглашение, как на первом макете. */
 export function demoTogether(kind: DemoKind = "invite"): Together {
@@ -117,9 +117,9 @@ export function demoTogether(kind: DemoKind = "invite"): Together {
 
 const demoFriends = [
   { id: "marina", name: "Марина", typeId: "t1", busy: false },
-  { id: "igor", name: "Игорь", typeId: "t3", busy: true },
-  { id: "svetlana", name: "Светлана", typeId: null, busy: false },
-  { id: "denis", name: "Денис", typeId: null, busy: false },
+  { id: "igor", name: "Игорь", typeId: "t2", busy: true },
+  { id: "svetlana", name: "Светлана", typeId: "t3", busy: false },
+  { id: "denis", name: "Денис", typeId: "t4", busy: false },
 ];
 
 const demoPractices = [practice, { id: "smile", title: "Внутренняя улыбка" }];

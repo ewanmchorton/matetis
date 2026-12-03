@@ -47,7 +47,7 @@
 
 ## Файлы
 
-Оригиналы лежат в `design/ava merkaba/`. У всех 12 типов есть back, front и preview. В именах файлов часть типов по-русски: `radikal`, `skeptik`, `osnova`. Перфекционист назван `perfictionist`, задний слой Самурая – `samuarai`.
+Оригиналы лежат в `design/ava merkaba/`. У всех 12 типов есть back, front и preview. В именах файлов часть типов по-русски: `radikal`, `skeptik`, `osnova`.
 
 В кружке всегда меркаба. Спутник туда не возвращается.
 

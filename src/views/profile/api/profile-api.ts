@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { people } from "@/entities/social";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 
@@ -18,12 +19,7 @@ const demoProfile: ProfileData = {
     morningReminder: true,
     eveningReminder: false,
   },
-  friends: [
-    { id: "marina", name: "Марина", typeId: "t1" },
-    { id: "igor", name: "Игорь", typeId: "t3" },
-    { id: "svetlana", name: "Светлана", typeId: null },
-    { id: "denis", name: "Денис", typeId: null },
-  ],
+  friends: people.slice(0, 12).map(({ id, name, typeId }) => ({ id, name, typeId })),
   incoming: [{ id: "olga", name: "Ольга" }],
 };
 

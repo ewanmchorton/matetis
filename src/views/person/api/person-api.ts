@@ -25,7 +25,6 @@ export type PersonState =
 
 // Демо-данные: на GitHub Pages (там нет сервера) и при локальной разработке без входа.
 const demoFriendship: Record<string, Friendship> = { olga: "incoming", pavel: "none" };
-const demoTypes: Record<string, string> = { marina: "t1", igor: "t3" };
 
 function demoProfile(id: string): PersonProfile | null {
   const person = people.find((item) => item.id === id);
@@ -33,7 +32,7 @@ function demoProfile(id: string): PersonProfile | null {
   return {
     person: { id: person.id, name: person.name },
     friendship: demoFriendship[id] ?? "friend",
-    typeId: demoTypes[id] ?? null,
+    typeId: person.typeId,
   };
 }
 
