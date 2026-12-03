@@ -70,7 +70,16 @@ function TogetherContent({ friendId }: { friendId?: string }) {
   const hint = ready && !ready.canInvite ? inviteHint(ready.card) : null;
 
   return (
-    <ScreenLayout variant="page" background="08_together" title="Вместе">
+    <ScreenLayout
+      variant="page"
+      background="08_together"
+      title="Вместе"
+      actions={ready && (
+        <GlassCard className="w-full">
+          <PeopleSearch demo={demo} />
+        </GlassCard>
+      )}
+    >
       {together.state.status === "loading" && <GlassCard aria-hidden className="h-48 animate-pulse" />}
       {together.state.status === "error" && (
         <GlassCard>
@@ -83,12 +92,6 @@ function TogetherContent({ friendId }: { friendId?: string }) {
         <p role="alert" className="type-secondary text-destructive">
           {typograph(together.actionError)}
         </p>
-      )}
-
-      {ready && (
-        <GlassCard>
-          <PeopleSearch demo={demo} />
-        </GlassCard>
       )}
 
       {ready?.card && (
@@ -118,7 +121,7 @@ function TogetherContent({ friendId }: { friendId?: string }) {
         </div>
       )}
 
-      {ready && (!ready.hasFriends || ready.people.length > 0) && (
+      {ready && ready.people.length > 0 && (
         <TogetherPeople
           people={ready.people}
           asked={together.asked}

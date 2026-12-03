@@ -106,34 +106,28 @@ export function TogetherPeople({
           Люди в МАТЭТИС
         </h2>
       </TextGlow>
-      {people.length === 0 ? (
-        <TextGlow kind="text">
-          <p className="type-secondary text-muted-foreground">Пока здесь никого нет.</p>
-        </TextGlow>
-      ) : (
-        <ul className="space-y-3">
-          {people.map((person) => {
-            const sent = person.friendship === "outgoing" || asked.includes(person.id);
-            return (
-              <li key={person.id}>
-                <GlassCard>
-                  <div className="flex items-center gap-3">
-                    <Link href={`${routes.person}/${person.id}`} aria-label={person.name} className="shrink-0">
-                      <CompanionAvatar name={person.name} typeId={person.typeId} className="size-11" />
-                    </Link>
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <p className="type-block">{person.name}</p>
-                      <Button size="cta-sm" variant="outline" disabled={pending || sent} onClick={() => onAdd(person.id)}>
-                        {sent ? "Запрос отправлен" : "Добавить в друзья"}
-                      </Button>
-                    </div>
+      <ul className="space-y-3">
+        {people.map((person) => {
+          const sent = person.friendship === "outgoing" || asked.includes(person.id);
+          return (
+            <li key={person.id}>
+              <GlassCard>
+                <div className="flex items-center gap-3">
+                  <Link href={`${routes.person}/${person.id}`} aria-label={person.name} className="shrink-0">
+                    <CompanionAvatar name={person.name} typeId={person.typeId} className="size-11" />
+                  </Link>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p className="type-block">{person.name}</p>
+                    <Button size="cta-sm" variant="outline" disabled={pending || sent} onClick={() => onAdd(person.id)}>
+                      {sent ? "Запрос отправлен" : "Добавить в друзья"}
+                    </Button>
                   </div>
-                </GlassCard>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                </div>
+              </GlassCard>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

@@ -15,7 +15,7 @@ type Found = { id: string; name: string; typeId: string | null };
 /** Ждём паузу в наборе, чтобы не спрашивать сервер на каждую букву. */
 const DEBOUNCE_MS = 300;
 
-/** «Найти по имени»: кружок и имя, нажатие открывает профиль человека. */
+/** «Найти друзей по имени»: кружок и имя, нажатие открывает профиль человека. */
 export function PeopleSearch({ demo }: { demo: boolean }) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Found[] | null>(null);
@@ -50,7 +50,7 @@ export function PeopleSearch({ demo }: { demo: boolean }) {
     <div className="space-y-3">
       <TextField
         id="people-search"
-        label="Найти по имени"
+        label="Найти друзей по имени"
         type="search"
         autoComplete="off"
         enterKeyHint="search"
