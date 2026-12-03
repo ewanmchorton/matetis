@@ -2,10 +2,13 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
+import { isStaticPrototype } from "@/shared/config/env";
+
 import * as schema from "./schema";
 
 const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) {
+// На GitHub Pages базы нет: страницы подключают серверный код, но до запросов не доходят.
+if (!databaseUrl && !isStaticPrototype) {
   throw new Error("DATABASE_URL не задан. Скопируйте .env.example в .env.local.");
 }
 
