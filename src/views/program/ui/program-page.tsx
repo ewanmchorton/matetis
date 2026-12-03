@@ -10,7 +10,6 @@ import type { MyProgram, ProgramPractice } from "@/entities/program/server";
 import { PhrasePrompt } from "@/features/phrase-notifications";
 import { routes } from "@/shared/config/routes";
 import { typograph } from "@/shared/lib/typograph";
-import { useIsClient } from "@/shared/lib/use-is-client";
 import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
@@ -132,7 +131,6 @@ function NavigatorCard({ navigator }: { navigator: NonNullable<MyProgram["naviga
 
 /** Главный экран программы: навигатор, утро, вечер, неделя, практики на стихию, осознания. */
 export function ProgramPage() {
-  const isClient = useIsClient();
   const { state, actionError, companionScreen, markCompanionSeen, setDone, markWelcomeVideoSeen } = useMyProgram();
   const program = state.status === "ready" ? state.program : null;
   const element = program && getElement(program.season.elementId);
@@ -255,7 +253,7 @@ export function ProgramPage() {
       background="04_earth_01_program"
       imageSrc={program?.backgrounds.main}
       titleGlow
-      title={program && isClient ? greeting(program.person.name) : "Программа"}
+      title={program ? greeting(program.person.name) : "Программа"}
       subtitle={
         program && element ? (
           <span className="flex flex-col gap-2">
