@@ -12,7 +12,7 @@ import {
 } from "react";
 
 import type { CompanionScreen } from "@/entities/companion";
-import { loadMyProgram, rememberedProgram, seedProgram } from "@/entities/program";
+import { loadMyProgram, programDeviceTimeZone, rememberedProgram, seedProgram } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
@@ -88,9 +88,10 @@ export function useMyProgram() {
 
   useEffect(() => {
     if (initial) {
-      // Программа уже на экране. Запрос в фоне сохраняет часовой пояс телефона:
-      // если человек переехал, «сегодня» пересчитается без ошибки на экране.
-      loadMyProgram()
+      // Сервер уже прислал программу. Пересчитываем её, только если изменился часовой пояс.
+      const zone = programDeviceTimeZone();
+      if (!zone || zone === initial.program.timeZone) return;
+      loadMyProgram(zone)
         .then((program) => setState({ status: "ready", program }))
         .catch(() => undefined);
       return;

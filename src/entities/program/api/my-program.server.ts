@@ -36,13 +36,17 @@ import {
 } from "../model/program-day";
 import { listPractices, type Practice, type PracticeVariant } from "./program-content.server";
 
-/** Сегодняшний день по часам человека: «2026-12-25». */
-export async function todayFor(userId: string, now: Date): Promise<string> {
+async function timeZoneFor(userId: string): Promise<string> {
   const [row] = await db
     .select({ timeZone: personSettings.timeZone })
     .from(personSettings)
     .where(eq(personSettings.userId, userId));
-  return localDay(now, row?.timeZone ?? DEFAULT_TIME_ZONE);
+  return row?.timeZone ?? DEFAULT_TIME_ZONE;
+}
+
+/** Сегодняшний день по часам человека: «2026-12-25». */
+export async function todayFor(userId: string, now: Date): Promise<string> {
+  return localDay(now, await timeZoneFor(userId));
 }
 
 /** Первый день человека в программе. В первый раз – сегодня. */
@@ -321,6 +325,7 @@ export type ProgramPractice = {
 
 export type MyProgram = {
   today: string;
+  timeZone: string;
   programDay: number;
   season: Season;
   navigator: NavigatorToday | null;
@@ -345,7 +350,8 @@ type LibraryVideo = { videoUrl: string; body: string };
 
 /** Программа человека на сегодня. В первый раз запоминает его первый день. */
 export async function getMyProgram(userId: string, now = new Date()): Promise<MyProgram> {
-  const today = await todayFor(userId, now);
+  const timeZone = await timeZoneFor(userId);
+  const today = localDay(now, timeZone);
   const days = weekDays(today);
   const programDay = programDayNumber(await startedOn(userId, today), today);
   const [season, navigator, practices, marks, reads, [welcome], videos, pictures] = await Promise.all([
@@ -401,6 +407,7 @@ export async function getMyProgram(userId: string, now = new Date()): Promise<My
   const doneDays = new Set([...marks.map((mark) => mark.day), ...reads.map((read) => read.day)]);
   return {
     today,
+    timeZone,
     programDay,
     season,
     navigator,

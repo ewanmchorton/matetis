@@ -43,6 +43,7 @@ export function demoProgram(now = new Date()): MyProgram {
 
   return {
     today,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     programDay: 1,
     season: { elementId: "earth", background: { kind: "transition", from: "earth", to: "metal" } },
     navigator: {

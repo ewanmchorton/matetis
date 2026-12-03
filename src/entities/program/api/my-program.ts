@@ -28,7 +28,7 @@ export function rememberedPractice(id: string): ProgramPractice | null {
 }
 
 /** Часовой пояс телефона: по нему сервер считает «сегодня». */
-function timeZone() {
+export function programDeviceTimeZone() {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone;
   } catch {
@@ -36,12 +36,11 @@ function timeZone() {
   }
 }
 
-export function loadMyProgram() {
+export function loadMyProgram(zone = programDeviceTimeZone()) {
   const remember = (program: MyProgram) => {
     remembered = program;
     return program;
   };
   if (isStaticPrototype) return Promise.resolve(remember(demoProgram()));
-  const zone = timeZone();
   return request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`).then(remember);
 }
