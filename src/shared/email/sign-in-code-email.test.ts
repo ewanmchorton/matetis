@@ -18,9 +18,7 @@ describe("Письмо с кодом входа", () => {
     expect(html).toContain('alt="Стеклянная скульптура"');
     expect(html).toContain("#FAF7F2");
     expect(html).toContain("#E8E1D6");
-    expect(html).toContain('align="left"');
-    expect(html).toContain("max-width:480px");
-    expect(html).not.toContain("width:100%");
+    expect(html).toContain('width="100%"');
     expect(signInCodeText("654321", 15)).toContain("654321");
   });
 

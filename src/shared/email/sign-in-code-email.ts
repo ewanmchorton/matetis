@@ -34,9 +34,11 @@ export function signInCodeHtml(code: string, minutes: number) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Код для входа в МАТЭТИС</title>
 </head>
-<body style="margin:0; padding:0;">
-  <div style="max-width:480px; margin:0;">
-  <table role="presentation" align="left" width="480" cellpadding="0" cellspacing="0" style="width:480px; max-width:480px; background:${IVORY};">
+<body style="margin:0; padding:0; background:${IVORY};">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${IVORY};">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="width:100%; max-width:480px; background:${IVORY};">
           <tr>
             <td style="padding:32px 0 0 24px;" align="left" valign="top">
               <img src="${logo}" width="160" height="40" alt="МАТЭТИС" style="display:block; border:0; width:160px; height:40px;">
@@ -52,7 +54,7 @@ export function signInCodeHtml(code: string, minutes: number) {
           </tr>
           <tr>
             <td colspan="2" align="center" style="padding:0 24px;">
-              <table role="presentation" width="320" cellpadding="0" cellspacing="0" style="width:320px; background:${SAND}; border-radius:16px;">
+              <table role="presentation" width="320" cellpadding="0" cellspacing="0" style="width:320px; max-width:100%; background:${SAND}; border-radius:16px;">
                 <tr>
                   <td align="center" height="88" style="height:88px; font-family:Manrope, Arial, sans-serif; font-size:40px; line-height:58px; font-weight:500; letter-spacing:8px; color:${GRAPHITE};">
                     ${safeCode}
@@ -67,7 +69,9 @@ export function signInCodeHtml(code: string, minutes: number) {
             </td>
           </tr>
         </table>
-  </div>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`;
 }
