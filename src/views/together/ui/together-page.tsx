@@ -12,6 +12,7 @@ import { ScreenLayout } from "@/widgets/screen-layout";
 
 import { useTogether } from "../api/together-api";
 import { JointCardView } from "./joint-card";
+import { PeopleSearch } from "./people-search";
 import { TogetherFeed, TogetherPeople } from "./together-feed";
 
 /** Почему сейчас нельзя предложить новую практику. */
@@ -65,6 +66,7 @@ function TogetherContent({ friendId }: { friendId?: string }) {
   }
 
   const ready = together.state.status === "ready" ? together.state.data : null;
+  const demo = together.state.status === "ready" && together.state.demo;
   const hint = ready && !ready.canInvite ? inviteHint(ready.card) : null;
 
   return (
@@ -81,6 +83,12 @@ function TogetherContent({ friendId }: { friendId?: string }) {
         <p role="alert" className="type-secondary text-destructive">
           {typograph(together.actionError)}
         </p>
+      )}
+
+      {ready && (
+        <GlassCard>
+          <PeopleSearch demo={demo} />
+        </GlassCard>
       )}
 
       {ready?.card && (
