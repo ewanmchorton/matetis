@@ -121,7 +121,7 @@ function TogetherContent({ friendId }: { friendId?: string }) {
         </div>
       )}
 
-      {ready && ready.people.length > 0 && (
+      {ready && (!ready.hasFriends || ready.people.length > 0) && (
         <TogetherPeople
           people={ready.people}
           asked={together.asked}
