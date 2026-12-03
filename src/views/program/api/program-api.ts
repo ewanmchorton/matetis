@@ -54,12 +54,13 @@ export function ProgramSeed({ value, children }: { value: InitialProgram | null;
 /** Программа на сегодня и действия с ней: отметки практик, просмотр видео, экран спутника. */
 export function useMyProgram() {
   const initial = useContext(InitialProgramContext);
-  const [state, setState] = useState<ProgramState>({ status: "loading" });
+  const [state, setState] = useState<ProgramState>(() =>
+    initial ? { status: "ready", program: initial.program } : { status: "loading" },
+  );
   const [actionError, setActionError] = useState<string | null>(null);
   const [companionScreen, setCompanionScreen] = useState<CompanionScreen | null>(null);
 
-  // Данные сервера показываем после загрузки кода, а не в самой странице:
-  // приветствие зависит от часов телефона, а сервер их не знает.
+  // Сохраняем программу для переходов на другие экраны, когда браузер её подключит.
   useLayoutEffect(() => {
     if (initial) seedProgram(initial.program);
     const program = rememberedProgram();
