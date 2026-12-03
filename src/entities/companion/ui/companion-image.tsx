@@ -22,14 +22,19 @@ export function CompanionImage({ stage, className }: { stage: CompanionStage; cl
   );
 }
 
-/** Кружок: меркаба типа и первая буква имени. Правила сборки – docs/avatar.md. */
+/**
+ * Кружок: меркаба типа и первая буква имени. Правила сборки – docs/avatar.md.
+ * bare – без кружка, только кристалл: на карточке типа в своём профиле.
+ */
 export function CompanionAvatar({
   name,
   typeId,
+  bare = false,
   className,
 }: {
   name: string;
   typeId?: string | null;
+  bare?: boolean;
   className?: string;
 }) {
   const look = merkabaLook(typeId);
@@ -38,7 +43,8 @@ export function CompanionAvatar({
   return (
     <span
       className={cn(
-        "relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-background [container-type:size]",
+        "relative grid size-14 shrink-0 place-items-center [container-type:size]",
+        !bare && "overflow-hidden rounded-full bg-background",
         className,
       )}
     >

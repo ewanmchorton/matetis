@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
-import { CompanionImage } from "@/entities/companion";
+import { CompanionAvatar, CompanionImage } from "@/entities/companion";
 import { ElementBadge, getCurrentElement } from "@/entities/element";
 import { getPersonType } from "@/entities/person-type";
 import { InviteFriendButton } from "@/features/friend-invite";
@@ -77,7 +77,7 @@ export function ProfilePage() {
         state.status === "loading" && <GlassCard aria-hidden className="h-96 animate-pulse" />
       )}
 
-      {state.status === "ready" && <PersonTypeCard typeId={state.data.me.typeId} />}
+      {state.status === "ready" && <PersonTypeCard typeId={state.data.me.typeId} name={state.data.me.name} />}
 
       <ProfileJournal state={journal} />
 
@@ -134,7 +134,7 @@ function SettingRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function PersonTypeCard({ typeId }: { typeId: string | null }) {
+function PersonTypeCard({ typeId, name }: { typeId: string | null; name: string }) {
   const type = typeId ? getPersonType(typeId) : undefined;
   const element = getCurrentElement();
 
@@ -142,10 +142,13 @@ function PersonTypeCard({ typeId }: { typeId: string | null }) {
 
   return (
     <GlassCard aria-label="Ваш психотип" className="space-y-3">
-      <p className="type-secondary text-primary">Ваш психотип</p>
-      <h2 className="type-section">
-        {type.name}
-      </h2>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-3">
+          <p className="type-secondary text-primary">Ваш психотип</p>
+          <h2 className="type-section">{type.name}</h2>
+        </div>
+        <CompanionAvatar name={name} typeId={type.id} bare className="-mt-1 -mr-1 size-24" />
+      </div>
       <ul className="flex flex-wrap gap-2">
         {type.traits.map((trait) => (
           <li key={trait} className="rounded-full bg-secondary/70 px-3 py-1.5 type-secondary text-foreground">
