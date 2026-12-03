@@ -3,7 +3,6 @@
 import { and, asc, desc, eq, isNull, notExists, or, sql } from "drizzle-orm";
 
 import { hasAccess } from "@/entities/access/server";
-import { isInTheApp } from "@/entities/person-settings/model/reminder-time";
 import { getPersonTypes } from "@/entities/person-type";
 import { getMyCurrentType } from "@/entities/type-test-attempt/server";
 import { assertStaff } from "@/shared/auth/assert-admin";
@@ -102,7 +101,6 @@ export async function sendDailyPhrases(now = new Date(), random: () => number = 
       fromHour: personSettings.phraseFromHour,
       toHour: personSettings.phraseToHour,
       timeZone: personSettings.timeZone,
-      appOpenedAt: personSettings.appOpenedAt,
     })
     .from(user)
     .innerJoin(
@@ -130,7 +128,6 @@ type Recipient = ContactPerson & {
   fromHour: number | null;
   toHour: number | null;
   timeZone: string | null;
-  appOpenedAt: Date | null;
 };
 
 async function sendPhraseTo(person: Recipient, now: Date, random: () => number): Promise<boolean> {
@@ -158,8 +155,6 @@ async function sendPhraseTo(person: Recipient, now: Date, random: () => number):
       .onConflictDoUpdate({ target: [dailyPhraseDelivery.userId, dailyPhraseDelivery.day], set: { sendAt } });
   }
   if (sendAt > now) return false;
-  // Человек сейчас в приложении: фразу не помечаем отправленной, следующая проверка пришлёт её, когда он выйдет.
-  if (isInTheApp(person.appOpenedAt, now)) return false;
 
   if (!(await hasAccess(person, now))) return false;
   const type = await getMyCurrentType(person.id);

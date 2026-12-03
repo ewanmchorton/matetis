@@ -113,11 +113,10 @@ describe("Отправка фразы дня", () => {
     expect(sent.messages.map((message) => message.endpoint)).toEqual([`https://push.example/${anna}`]);
   });
 
-  it("пока человек в приложении, фраза не приходит и уходит, когда он вышел", async () => {
+  it("фраза приходит, даже если человек сейчас в приложении", async () => {
     await rememberAppOpen(anna, middle);
-    expect(await sendDailyPhrases(middle, first)).toBe(0);
-    expect(sent.messages).toEqual([]);
-    expect(await sendDailyPhrases(new Date(middle.getTime() + 10 * 60 * 1000), first)).toBe(1);
+    expect(await sendDailyPhrases(middle, first)).toBe(1);
+    expect(sent.messages).toEqual([{ endpoint: `https://push.example/${anna}`, body: PLATO_1, url: "/program" }]);
   });
 
   it("без согласия в настройках не приходит", async () => {
