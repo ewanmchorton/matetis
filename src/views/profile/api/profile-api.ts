@@ -5,7 +5,8 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { people } from "@/entities/social";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
-import { backgroundSrc, preloadScreenImage } from "@/widgets/screen-layout";
+
+import { useInitialProfile } from "./profile-seed";
 
 import type { ProfileData } from "../model/types";
 
@@ -32,33 +33,19 @@ export type ProfileState =
 
 /** Последний ответ сервера: повторный заход в профиль показывает его сразу, свежий докачивается. */
 let remembered: ProfileData | null = null;
-let pending: Promise<ProfileData> | null = null;
-
-function fetchProfile() {
-  pending ??= request<ProfileData>("/api/profile")
-    .then((data) => (remembered = data))
-    .finally(() => {
-      pending = null;
-    });
-  return pending;
-}
-
-/** Открыли вкладку: данные и фон профиля начинают качаться, пока проверяется доступ. */
-export function prefetchProfile() {
-  preloadScreenImage(backgroundSrc("09_profile"));
-  if (!isStaticPrototype) fetchProfile().catch(() => undefined);
-}
 
 /** Данные профиля и действия с ними. */
 export function useProfile() {
+  const initial = useInitialProfile()?.profile ?? null;
   const [state, setState] = useState<ProfileState>({ status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
 
   useLayoutEffect(() => {
-    if (!remembered) return;
+    const data = initial ?? remembered;
+    if (!data) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState({ status: "ready", data: remembered, demo: false });
-  }, []);
+    setState({ status: "ready", data, demo: false });
+  }, [initial]);
 
   useEffect(() => {
     if (state.status === "ready" && !state.demo) remembered = state.data;
@@ -67,7 +54,7 @@ export function useProfile() {
   const load = useCallback(async () => {
     if (isStaticPrototype) return setState({ status: "ready", data: demoProfile, demo: true });
     try {
-      setState({ status: "ready", data: await fetchProfile(), demo: false });
+      setState({ status: "ready", data: await request<ProfileData>("/api/profile"), demo: false });
     } catch (error) {
       const { status, message } = error as RequestError;
       if (status === 401) {
@@ -80,10 +67,12 @@ export function useProfile() {
   }, []);
 
   useEffect(() => {
+    // Сервер уже прислал профиль вместе со страницей.
+    if (initial) return;
     // Загрузка с сервера при открытии экрана.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
-  }, [load]);
+  }, [initial, load]);
 
   const demo = state.status === "ready" && state.demo;
 

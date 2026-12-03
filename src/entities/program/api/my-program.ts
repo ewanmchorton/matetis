@@ -13,6 +13,11 @@ export function rememberedProgram() {
   return remembered;
 }
 
+/** Программа, которую сервер прислал вместе со страницей. */
+export function seedProgram(program: MyProgram) {
+  remembered = program;
+}
+
 export function rememberedPractice(id: string): ProgramPractice | null {
   const program = remembered;
   if (!program) return null;
@@ -31,23 +36,12 @@ function timeZone() {
   }
 }
 
-/** Запрос, который уже идёт: экран и предзагрузка при открытии вкладки ждут один ответ. */
-let pending: Promise<MyProgram> | null = null;
-
-/** fresh – после отметки практики: ответ, начатый до неё, уже устарел. */
-export function loadMyProgram({ fresh = false } = {}) {
+export function loadMyProgram() {
   const remember = (program: MyProgram) => {
     remembered = program;
     return program;
   };
   if (isStaticPrototype) return Promise.resolve(remember(demoProgram()));
-  if (pending && !fresh) return pending;
   const zone = timeZone();
-  const current = request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`)
-    .then(remember)
-    .finally(() => {
-      if (pending === current) pending = null;
-    });
-  pending = current;
-  return current;
+  return request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`).then(remember);
 }

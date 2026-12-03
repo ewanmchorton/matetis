@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
-import { useMyAccess } from "@/entities/access";
+import { type MyAccess, useMyAccess } from "@/entities/access";
 import { ContactAdminButtons, ContactAdminText } from "@/features/contact-admin";
 import { routes } from "@/shared/config/routes";
 import { GlassCard } from "@/shared/ui/glass-card";
@@ -22,10 +22,10 @@ const tabTitles: [string, string][] = [
  * Доступ ещё не открывали – назад к результату теста (там контакт администратора),
  * а если тест не пройден – к тесту. Не вошёл – на вход.
  */
-export function AccessGate({ children }: { children: ReactNode }) {
+export function AccessGate({ children, initial }: { children: ReactNode; initial: MyAccess | null }) {
   const router = useRouter();
   const pathname = usePathname();
-  const state = useMyAccess();
+  const state = useMyAccess(initial);
   const kind = state.status === "ready" ? state.access.status.kind : null;
 
   useEffect(() => {

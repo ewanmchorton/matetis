@@ -32,17 +32,26 @@ function remember(next: MyAccessState) {
   return next;
 }
 
-/** Свой доступ с сервера (GET /api/access). */
-export function useMyAccess(): MyAccessState {
-  const [state, setState] = useState<MyAccessState>({ status: "loading" });
+/**
+ * Свой доступ с сервера (GET /api/access).
+ * initial – доступ, уже узнанный сервером вместе со страницей: тогда запроса нет.
+ */
+export function useMyAccess(initial: MyAccess | null = null): MyAccessState {
+  const [state, setState] = useState<MyAccessState>(() =>
+    initial ? { status: "ready", access: initial } : { status: "loading" },
+  );
 
   useLayoutEffect(() => {
-    if (!remembered) return;
+    if (initial || !remembered) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(remembered);
-  }, []);
+  }, [initial]);
 
   useEffect(() => {
+    if (initial) {
+      remember({ status: "ready", access: initial });
+      return;
+    }
     if (isStaticPrototype) {
       // Адрес страницы известен только в браузере, поэтому демо выбираем здесь.
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -56,7 +65,7 @@ export function useMyAccess(): MyAccessState {
         // Ошибка сети или не вошёл: экраны сами отправят на вход, доступ не открываем.
         setState(remember({ status: "signed-out" }));
       });
-  }, []);
+  }, [initial]);
 
   return state;
 }

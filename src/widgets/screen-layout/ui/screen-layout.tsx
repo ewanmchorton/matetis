@@ -188,12 +188,6 @@ function withBase(src: string) {
   if (basePath && src.startsWith(basePath)) return src;
   return `${basePath}${src}`;
 }
-
-/** Фон экрана начинает качаться заранее – пока экран ждёт данные. */
-export function preloadScreenImage(src: string) {
-  preload(withBase(src), { as: "image", fetchPriority: "high" });
-}
-
 function pageBackgroundStyle(background: ScreenBackground, layer: string) {
   const lift = pageImageLift[background];
   if (lift) {

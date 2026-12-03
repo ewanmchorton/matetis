@@ -1,13 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import {
+  createContext,
+  createElement,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from "react";
 
 import type { CompanionScreen } from "@/entities/companion";
-import { loadMyProgram, rememberedProgram } from "@/entities/program";
+import { loadMyProgram, rememberedProgram, seedProgram } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
-import { backgroundSrc, preloadScreenImage } from "@/widgets/screen-layout";
 
 export type ProgramState =
   | { status: "loading" }
@@ -23,46 +31,48 @@ function demoCompanionScreen(): CompanionScreen | null {
   return null;
 }
 
-let pendingCompanion: Promise<CompanionScreen | null> | null = null;
-
-function loadCompanionScreen(): Promise<CompanionScreen | null> {
+async function loadCompanionScreen(): Promise<CompanionScreen | null> {
   const demo = demoCompanionScreen();
-  if (demo || isStaticPrototype) return Promise.resolve(demo);
-  pendingCompanion ??= request<{ screen: CompanionScreen | null }>("/api/program/companion")
-    .then((data) => data.screen)
+  if (demo || isStaticPrototype) return demo;
+  try {
+    return (await request<{ screen: CompanionScreen | null }>("/api/program/companion")).screen;
+  } catch {
     // Экран спутника не должен мешать программе: не загрузился – покажем в следующий раз.
-    .catch(() => null)
-    .finally(() => {
-      pendingCompanion = null;
-    });
-  return pendingCompanion;
+    return null;
+  }
 }
 
-/** Открыли вкладку: программа, экран спутника и фон начинают качаться, пока проверяется доступ. */
-export function prefetchProgram() {
-  void loadCompanionScreen();
-  loadMyProgram()
-    .then((program) => preloadScreenImage(program.backgrounds.main ?? backgroundSrc("04_earth_01_program")))
-    .catch(() => undefined);
+export type InitialProgram = { program: MyProgram; companionScreen: CompanionScreen | null };
+
+const InitialProgramContext = createContext<InitialProgram | null>(null);
+
+/** Программа, посчитанная сервером вместе со страницей: экран не ждёт отдельного запроса. */
+export function ProgramSeed({ value, children }: { value: InitialProgram | null; children: ReactNode }) {
+  return createElement(InitialProgramContext, { value }, children);
 }
 
 /** Программа на сегодня и действия с ней: отметки практик, просмотр видео, экран спутника. */
 export function useMyProgram() {
+  const initial = useContext(InitialProgramContext);
   const [state, setState] = useState<ProgramState>({ status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
   const [companionScreen, setCompanionScreen] = useState<CompanionScreen | null>(null);
 
+  // Данные сервера показываем после загрузки кода, а не в самой странице:
+  // приветствие зависит от часов телефона, а сервер их не знает.
   useLayoutEffect(() => {
+    if (initial) seedProgram(initial.program);
     const program = rememberedProgram();
     if (!program) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState({ status: "ready", program });
-  }, []);
+    if (initial) setCompanionScreen(initial.companionScreen);
+  }, [initial]);
 
-  const reload = useCallback(async (fresh = false) => {
+  const reload = useCallback(async () => {
     const companion = loadCompanionScreen().then(setCompanionScreen);
     try {
-      setState({ status: "ready", program: await loadMyProgram({ fresh }) });
+      setState({ status: "ready", program: await loadMyProgram() });
     } catch (loadError) {
       setState({ status: "error", message: (loadError as Error).message });
     }
@@ -77,10 +87,18 @@ export function useMyProgram() {
   };
 
   useEffect(() => {
+    if (initial) {
+      // Программа уже на экране. Запрос в фоне сохраняет часовой пояс телефона:
+      // если человек переехал, «сегодня» пересчитается без ошибки на экране.
+      loadMyProgram()
+        .then((program) => setState({ status: "ready", program }))
+        .catch(() => undefined);
+      return;
+    }
     // Загрузка при открытии экрана: состояние меняется после ответа сервера.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void reload();
-  }, [reload]);
+  }, [initial, reload]);
 
   async function run(action: () => Promise<unknown>) {
     // На GitHub Pages сервера нет: отметки живут только на экране.
@@ -91,7 +109,7 @@ export function useMyProgram() {
     } catch (actionFailure) {
       setActionError((actionFailure as Error).message);
     }
-    await reload(true);
+    await reload();
   }
 
   const setDone = (practiceIds: string[], done: boolean) => {

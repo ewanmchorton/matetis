@@ -1,10 +1,2 @@
-import { prefetchJournal } from "./api/journal-api";
-import { prefetchProfile as prefetchProfileData } from "./api/profile-api";
-
-/** Открыли вкладку «Профиль»: данные, заметки и фон начинают качаться, пока проверяется доступ. */
-export function prefetchProfile() {
-  prefetchProfileData();
-  prefetchJournal();
-}
-
+export { ProfileSeed } from "./api/profile-seed";
 export { ProfilePage } from "./ui/profile-page";

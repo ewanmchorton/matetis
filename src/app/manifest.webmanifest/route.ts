@@ -14,7 +14,8 @@ export function GET() {
       name: APP_NAME,
       short_name: APP_NAME,
       description: "Практики по типу и текущей стихии.",
-      start_url: root,
+      // Сразу программа: без перехода через корень. Не вошёл или нет доступа – страница отправит куда нужно.
+      start_url: `${root}program`,
       scope: root,
       // Значок возвращает уже открытый экран, а не начинает путь заново.
       launch_handler: { client_mode: "focus-existing" },

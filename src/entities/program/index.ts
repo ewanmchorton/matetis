@@ -1,5 +1,5 @@
 // Для кода в браузере. Серверный код – в ./server.
-export { loadMyProgram, rememberedPractice, rememberedProgram } from "./api/my-program";
+export { loadMyProgram, rememberedPractice, rememberedProgram, seedProgram } from "./api/my-program";
 export { demoProgram } from "./model/demo-program";
 export {
   awarenessPreview,

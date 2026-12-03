@@ -6,6 +6,7 @@ import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 
 import { demoJournal, type JournalNote } from "../model/journal";
+import { useInitialProfile } from "./profile-seed";
 
 export type JournalState =
   | { status: "loading" }
@@ -15,41 +16,33 @@ export type JournalState =
 
 /** Последние заметки с сервера: повторный заход показывает их сразу, свежие докачиваются. */
 let remembered: JournalNote[] | null = null;
-let pending: Promise<JournalNote[]> | null = null;
-
-function fetchJournal() {
-  pending ??= request<{ notes: JournalNote[] }>("/api/profile/journal")
-    .then((data) => (remembered = data.notes))
-    .finally(() => {
-      pending = null;
-    });
-  return pending;
-}
-
-/** Открыли профиль: заметки начинают качаться, пока проверяется доступ. */
-export function prefetchJournal() {
-  if (!isStaticPrototype) fetchJournal().catch(() => undefined);
-}
 
 /** Свои заметки журнала. На GitHub Pages и без входа при разработке – тестовые записи. */
 export function useJournal() {
+  const initial = useInitialProfile()?.journal ?? null;
   const [state, setState] = useState<JournalState>({ status: "loading" });
 
   useLayoutEffect(() => {
+    if (initial) remembered = initial;
     if (!remembered) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState({ status: "ready", notes: remembered });
-  }, []);
+  }, [initial]);
 
   useEffect(() => {
+    // Сервер уже прислал заметки вместе со страницей.
+    if (initial) return;
     // На GitHub Pages сервера нет: записи заданы заранее.
     if (isStaticPrototype) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setState({ status: "ready", notes: demoJournal });
       return;
     }
-    fetchJournal()
-      .then((notes) => setState({ status: "ready", notes }))
+    request<{ notes: JournalNote[] }>("/api/profile/journal")
+      .then((data) => {
+        remembered = data.notes;
+        setState({ status: "ready", notes: data.notes });
+      })
       .catch((error: RequestError) => {
         if (error.status === 401) {
           setState(isDevelopment ? { status: "ready", notes: demoJournal } : { status: "signed-out" });
@@ -57,7 +50,7 @@ export function useJournal() {
           setState({ status: "error", message: error.message });
         }
       });
-  }, []);
+  }, [initial]);
 
   return state;
 }
