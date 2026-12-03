@@ -7,6 +7,7 @@ import { loadMyProgram, rememberedProgram } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
+import { backgroundSrc, preloadScreenImage } from "@/widgets/screen-layout";
 
 export type ProgramState =
   | { status: "loading" }
@@ -22,15 +23,27 @@ function demoCompanionScreen(): CompanionScreen | null {
   return null;
 }
 
-async function loadCompanionScreen(): Promise<CompanionScreen | null> {
+let pendingCompanion: Promise<CompanionScreen | null> | null = null;
+
+function loadCompanionScreen(): Promise<CompanionScreen | null> {
   const demo = demoCompanionScreen();
-  if (demo || isStaticPrototype) return demo;
-  try {
-    return (await request<{ screen: CompanionScreen | null }>("/api/program/companion")).screen;
-  } catch {
+  if (demo || isStaticPrototype) return Promise.resolve(demo);
+  pendingCompanion ??= request<{ screen: CompanionScreen | null }>("/api/program/companion")
+    .then((data) => data.screen)
     // Экран спутника не должен мешать программе: не загрузился – покажем в следующий раз.
-    return null;
-  }
+    .catch(() => null)
+    .finally(() => {
+      pendingCompanion = null;
+    });
+  return pendingCompanion;
+}
+
+/** Открыли вкладку: программа, экран спутника и фон начинают качаться, пока проверяется доступ. */
+export function prefetchProgram() {
+  void loadCompanionScreen();
+  loadMyProgram()
+    .then((program) => preloadScreenImage(program.backgrounds.main ?? backgroundSrc("04_earth_01_program")))
+    .catch(() => undefined);
 }
 
 /** Программа на сегодня и действия с ней: отметки практик, просмотр видео, экран спутника. */
@@ -46,10 +59,10 @@ export function useMyProgram() {
     setState({ status: "ready", program });
   }, []);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (fresh = false) => {
     const companion = loadCompanionScreen().then(setCompanionScreen);
     try {
-      setState({ status: "ready", program: await loadMyProgram() });
+      setState({ status: "ready", program: await loadMyProgram({ fresh }) });
     } catch (loadError) {
       setState({ status: "error", message: (loadError as Error).message });
     }
@@ -78,7 +91,7 @@ export function useMyProgram() {
     } catch (actionFailure) {
       setActionError((actionFailure as Error).message);
     }
-    await reload();
+    await reload(true);
   }
 
   const setDone = (practiceIds: string[], done: boolean) => {

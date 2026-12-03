@@ -1,31 +1,19 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-
-import { authClient } from "@/shared/auth/client";
-import { isStaticPrototype } from "@/shared/config/env";
+import { getMyCurrentType } from "@/entities/type-test-attempt/server";
+import { getCurrentUser, isStaticPrototype } from "@/shared/auth/session";
 import { routes } from "@/shared/config/routes";
-import { rememberedPlace } from "@/shared/pwa/last-place";
-import { routeAfterSignIn } from "@/views/auth";
 
 /**
- * Значок на Android открывает этот адрес, если приложение было закрыто.
- * Вошедшего возвращаем на последний экран, а не на вход.
+ * Значок открывает этот адрес, когда приложение запускается заново.
+ * Куда отправить, решает сервер: без загрузки кода и лишних запросов из телефона.
+ * Свёрнутое приложение телефон возвращает на тот же экран сам, сюда оно не попадает.
  */
-export default function Home() {
-  const router = useRouter();
-
-  useEffect(() => {
-    if (isStaticPrototype) return router.replace(routes.auth);
-    void authClient
-      .getSession()
-      .then(async ({ data }) => {
-        if (!data) return router.replace(routes.auth);
-        router.replace(rememberedPlace() ?? (await routeAfterSignIn(data.user.name)));
-      })
-      .catch(() => router.replace(routes.auth));
-  }, [router]);
-
-  return null;
+export default async function Home() {
+  if (isStaticPrototype) redirect(routes.auth);
+  const user = await getCurrentUser();
+  if (!user) redirect(routes.auth);
+  // Имя спрашивает тест, поэтому пустое имя – первый вход: сначала знакомство с приложением.
+  if (!user.name) redirect(routes.onboarding);
+  redirect((await getMyCurrentType(user.id)) ? routes.program : routes.typeTest);
 }

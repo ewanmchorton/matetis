@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
@@ -13,9 +13,33 @@ export type JournalState =
   | { status: "error"; message: string }
   | { status: "ready"; notes: JournalNote[] };
 
+/** Последние заметки с сервера: повторный заход показывает их сразу, свежие докачиваются. */
+let remembered: JournalNote[] | null = null;
+let pending: Promise<JournalNote[]> | null = null;
+
+function fetchJournal() {
+  pending ??= request<{ notes: JournalNote[] }>("/api/profile/journal")
+    .then((data) => (remembered = data.notes))
+    .finally(() => {
+      pending = null;
+    });
+  return pending;
+}
+
+/** Открыли профиль: заметки начинают качаться, пока проверяется доступ. */
+export function prefetchJournal() {
+  if (!isStaticPrototype) fetchJournal().catch(() => undefined);
+}
+
 /** Свои заметки журнала. На GitHub Pages и без входа при разработке – тестовые записи. */
 export function useJournal() {
   const [state, setState] = useState<JournalState>({ status: "loading" });
+
+  useLayoutEffect(() => {
+    if (!remembered) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setState({ status: "ready", notes: remembered });
+  }, []);
 
   useEffect(() => {
     // На GitHub Pages сервера нет: записи заданы заранее.
@@ -24,8 +48,8 @@ export function useJournal() {
       setState({ status: "ready", notes: demoJournal });
       return;
     }
-    request<{ notes: JournalNote[] }>("/api/profile/journal")
-      .then((data) => setState({ status: "ready", notes: data.notes }))
+    fetchJournal()
+      .then((notes) => setState({ status: "ready", notes }))
       .catch((error: RequestError) => {
         if (error.status === 401) {
           setState(isDevelopment ? { status: "ready", notes: demoJournal } : { status: "signed-out" });

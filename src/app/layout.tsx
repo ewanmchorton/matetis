@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 
 import { APP_NAME } from "@/shared/config/brand";
-import { RememberPlace } from "@/shared/pwa/last-place";
 import { RegisterServiceWorker } from "@/shared/pwa/register-sw";
 
 import "./globals.css";
@@ -55,7 +54,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ru" className={`${manrope.variable} ${cormorant.variable} h-full antialiased`}>
       <body className="min-h-full bg-background min-[441px]:bg-muted">
         <RegisterServiceWorker />
-        <RememberPlace />
         {children}
       </body>
     </html>

@@ -31,12 +31,23 @@ function timeZone() {
   }
 }
 
-export function loadMyProgram() {
+/** Запрос, который уже идёт: экран и предзагрузка при открытии вкладки ждут один ответ. */
+let pending: Promise<MyProgram> | null = null;
+
+/** fresh – после отметки практики: ответ, начатый до неё, уже устарел. */
+export function loadMyProgram({ fresh = false } = {}) {
   const remember = (program: MyProgram) => {
     remembered = program;
     return program;
   };
   if (isStaticPrototype) return Promise.resolve(remember(demoProgram()));
+  if (pending && !fresh) return pending;
   const zone = timeZone();
-  return request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`).then(remember);
+  const current = request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`)
+    .then(remember)
+    .finally(() => {
+      if (pending === current) pending = null;
+    });
+  pending = current;
+  return current;
 }

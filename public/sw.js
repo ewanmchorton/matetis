@@ -8,18 +8,51 @@ self.addEventListener("install", () => {
 const IMAGE_CACHE = "matetis-images-v1";
 const IMAGE_FOLDERS = ["backgrounds", "character", "nav", "onboarding"];
 
+// Код приложения (/_next/static/): у каждого файла в адресе отпечаток содержимого, новая версия – новый адрес.
+// Поэтому файл берём с телефона без проверки: повторный запуск не качает код заново.
+// Старые версии вытесняются: храним не больше SCRIPT_LIMIT файлов.
+const SCRIPT_CACHE = "matetis-scripts-v1";
+const SCRIPT_LIMIT = 300;
+const CACHES = [IMAGE_CACHE, SCRIPT_CACHE];
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
       .then((names) =>
         Promise.all(
-          names.filter((name) => name.startsWith("matetis-images-") && name !== IMAGE_CACHE).map((name) => caches.delete(name)),
+          names.filter((name) => name.startsWith("matetis-") && !CACHES.includes(name)).map((name) => caches.delete(name)),
         ),
       )
       .then(() => self.clients.claim()),
   );
 });
+
+// При разработке адреса кода не меняются вместе с содержимым – там храним только картинки.
+const isLocal = ["localhost", "127.0.0.1"].includes(self.location.hostname);
+
+function isAppScript(request) {
+  if (isLocal || request.method !== "GET") return false;
+  const url = new URL(request.url);
+  return url.origin === self.location.origin && url.pathname.includes("/_next/static/");
+}
+
+async function savedScriptOrFetch(event) {
+  const cache = await caches.open(SCRIPT_CACHE);
+  const saved = await cache.match(event.request);
+  if (saved) return saved;
+  const response = await fetch(event.request);
+  if (response.ok) {
+    const copy = response.clone();
+    event.waitUntil(
+      cache
+        .put(event.request, copy)
+        .then(() => cache.keys())
+        .then((keys) => Promise.all(keys.slice(0, Math.max(0, keys.length - SCRIPT_LIMIT)).map((key) => cache.delete(key)))),
+    );
+  }
+  return response;
+}
 
 function isDesignImage(request) {
   if (request.method !== "GET") return false;
@@ -42,10 +75,11 @@ async function savedImageThenRefresh(event) {
 }
 
 // Обработчик нужен ещё и для того, чтобы сайт можно было поставить на экран «Домой».
-// Остальные запросы не перехватываем: иначе в разработке админка зависает на «Загружаем…»,
+// Страницы и запросы к серверу не перехватываем: иначе в разработке админка зависает на «Загружаем…»,
 // потому что служебный сценарий встаёт между страницей и сервером.
 self.addEventListener("fetch", (event) => {
   if (isDesignImage(event.request)) event.respondWith(savedImageThenRefresh(event));
+  else if (isAppScript(event.request)) event.respondWith(savedScriptOrFetch(event));
 });
 
 // Уведомления главного приложения и админки. Какое приложение их покажет, решает подписка устройства.
