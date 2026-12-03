@@ -11,6 +11,8 @@ import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
 
+import { PeopleSearch } from "./people-search";
+
 function eventCopy(item: FeedItem) {
   if (item.kind === "first_practice") return { tag: "Первая практика", who: item.author.name, text: "впервые занимается." };
   if (item.kind === "comeback") {
@@ -87,18 +89,8 @@ export function TogetherFeed({
   );
 }
 
-/** «Люди в МАТЭТИС»: кто занимался последние 7 дней. Без друзей – вместо ленты, с друзьями – под ней. */
-export function TogetherPeople({
-  people,
-  asked,
-  pending,
-  onAdd,
-}: {
-  people: SuggestedPerson[];
-  asked: string[];
-  pending: boolean;
-  onAdd: (personId: string) => void;
-}) {
+/** Рекомендации и поиск друзей по имени. */
+export function TogetherPeople({ people, demo }: { people: SuggestedPerson[]; demo: boolean }) {
   return (
     <section className="space-y-3" aria-labelledby="people-title">
       <TextGlow kind="title">
@@ -106,28 +98,29 @@ export function TogetherPeople({
           Люди в МАТЭТИС
         </h2>
       </TextGlow>
-      <ul className="space-y-3">
-        {people.map((person) => {
-          const sent = person.friendship === "outgoing" || asked.includes(person.id);
-          return (
-            <li key={person.id}>
-              <GlassCard>
-                <div className="flex items-center gap-3">
-                  <Link href={`${routes.person}/${person.id}`} aria-label={person.name} className="shrink-0">
-                    <CompanionAvatar name={person.name} typeId={person.typeId} className="size-11" />
-                  </Link>
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <p className="type-block">{person.name}</p>
-                    <Button size="cta-sm" variant="outline" disabled={pending || sent} onClick={() => onAdd(person.id)}>
-                      {sent ? "Запрос отправлен" : "Добавить в друзья"}
-                    </Button>
-                  </div>
-                </div>
-              </GlassCard>
-            </li>
-          );
-        })}
-      </ul>
+      {people.length > 0 && (
+        <GlassCard>
+          <ul aria-label="Рекомендации" className="-mx-1 flex justify-between gap-2 overflow-x-auto px-1">
+            {people.map((person) => (
+              <li key={person.id} className="w-16 shrink-0">
+                <Link
+                  href={`${routes.person}/${person.id}`}
+                  aria-label={person.name}
+                  className="flex flex-col items-center gap-1.5"
+                >
+                  <CompanionAvatar name={person.name} typeId={person.typeId} />
+                  <span className="w-full truncate text-center type-caption text-foreground" title={person.name}>
+                    {person.name.trim().split(/\s+/)[0] ?? person.name}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </GlassCard>
+      )}
+      <GlassCard>
+        <PeopleSearch demo={demo} />
+      </GlassCard>
     </section>
   );
 }
