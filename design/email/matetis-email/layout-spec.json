@@ -1,0 +1,98 @@
+{
+  "name": "МАТЭТИС — письмо с кодом входа",
+  "units": "CSS px",
+  "height": 384,
+  "widths": [
+    480,
+    375
+  ],
+  "colors": {
+    "background": "#FAF7F2",
+    "code_background": "#E8E1D6",
+    "text": "#292C28",
+    "secondary_text": "#5F635D",
+    "logo": "#355846"
+  },
+  "logo": {
+    "asset": "assets/matetis-logo-320x80.png",
+    "file_width": 320,
+    "file_height": 80,
+    "display_width": 160,
+    "display_height": 40,
+    "top": 32,
+    "align": "left",
+    "alt": "МАТЭТИС",
+    "background_is_opaque": true,
+    "font": "Cormorant Garamond",
+    "size": 22,
+    "weight": 500,
+    "letter_spacing": 4.4,
+    "x": 24
+  },
+  "heading": {
+    "text": "Ваш код для входа:",
+    "x": 24,
+    "y": 136,
+    "width": "container - 48",
+    "height": 25,
+    "font": "Manrope",
+    "weight": 400,
+    "font_size": 17,
+    "line_height": 24.65,
+    "fallback": "Arial",
+    "align": "center"
+  },
+  "code_panel": {
+    "width": 320,
+    "height": 88,
+    "top": 177,
+    "align": "center",
+    "radius": 16,
+    "color": "#E8E1D6"
+  },
+  "code": {
+    "example": "123456",
+    "type": "live text",
+    "value_has_spaces": false,
+    "font": "Manrope",
+    "weight": 500,
+    "font_size": 40,
+    "line_height": 58,
+    "letter_spacing": 8,
+    "top": 191,
+    "height": 60,
+    "align": "center",
+    "fallback": "Arial"
+  },
+  "explanation": {
+    "text": "Код действует 15 минут. Если вы не входили в МАТЭТИС, просто удалите это письмо.",
+    "x": 32,
+    "y": 289,
+    "width": "container - 64",
+    "height": 63,
+    "font": "Manrope",
+    "weight": 400,
+    "font_size": 15,
+    "line_height": 21,
+    "fallback": "Arial",
+    "align": "center"
+  },
+  "notes": [
+    "PNG макетов предназначены только для просмотра. В письме картинками являются логотип и отдельная декоративная скульптура; текст и код набираются текстом.",
+    "Название и тексты сохранены по новому ТЗ.",
+    "Макет не является готовой HTML-вёрсткой."
+  ],
+  "illustration": {
+    "asset": "assets/matetis-sculpture-256x192.png",
+    "file_width": 256,
+    "file_height": 192,
+    "display_width": 128,
+    "display_height": 96,
+    "right": 24,
+    "top": 16,
+    "alt": "Стеклянная скульптура",
+    "decorative": true,
+    "background_is_transparent": true,
+    "style": "Органическая скульптура из стекла, природный реализм; вторичный визуальный акцент."
+  }
+}

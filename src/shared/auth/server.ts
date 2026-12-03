@@ -13,6 +13,7 @@ import * as schema from "@/shared/db/schema";
 import { user, verification } from "@/shared/db/schema";
 import { APP_NAME } from "@/shared/config/brand";
 import { sendEmail } from "@/shared/email/send-email";
+import { signInCodeHtml, signInCodeText } from "@/shared/email/sign-in-code-email";
 
 import { isOwner } from "./owners";
 import { staffRole } from "./staff-roles";
@@ -170,7 +171,8 @@ export const auth = betterAuth({
         await sendEmail({
           to: email,
           subject: `Код для входа в ${APP_NAME}: ${otp}`,
-          text: `Ваш код для входа: ${otp}\n\nКод действует ${SIGN_IN_CODE_MINUTES} минут. Если вы не входили в ${APP_NAME}, просто удалите это письмо.`,
+          text: signInCodeText(otp, SIGN_IN_CODE_MINUTES),
+          html: signInCodeHtml(otp, SIGN_IN_CODE_MINUTES),
         });
       },
     }),

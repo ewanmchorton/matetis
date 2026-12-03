@@ -1,0 +1,19 @@
+{
+  "logo_contrast": 7.46,
+  "code_contrast": 10.89,
+  "caption_contrast": 5.73,
+  "required_text_in_pdf": true,
+  "images_under_100000_bytes": true,
+  "real_email_clients_tested": false,
+  "reviewed": true,
+  "brand_sculpture_added": true,
+  "raw_hex_verified": true,
+  "color_profile": "sRGB",
+  "widths_px": [
+    480,
+    375
+  ],
+  "height_px": 384,
+  "asset_count": 2,
+  "source_naming_conflict": "МАТЭТИС в новом ТЗ и брендбуке / МАТЕТИС в design-guide.md"
+}

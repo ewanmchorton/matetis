@@ -17,11 +17,12 @@ function getTransport() {
   return transport;
 }
 
-export async function sendEmail({ to, subject, text }: { to: string; subject: string; text: string }) {
+export async function sendEmail({ to, subject, text, html }: { to: string; subject: string; text: string; html?: string }) {
   await getTransport().sendMail({
     from: process.env.MAIL_FROM ?? `${APP_NAME} <no-reply@matetis.local>`,
     to,
     subject,
     text,
+    html,
   });
 }
