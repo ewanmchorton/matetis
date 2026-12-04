@@ -1,7 +1,7 @@
 "use client";
 
 import { appPath } from "@/shared/config/app-path";
-import { type CSSProperties, type ReactNode } from "react";
+import { Children, type CSSProperties, type ReactNode } from "react";
 import { createPortal, preload } from "react-dom";
 
 import { typograph } from "@/shared/lib/typograph";
@@ -128,6 +128,7 @@ type ScreenLayoutProps = {
   title: ReactNode;
   /** Читалка: страница книги на весь экран, название только для программ чтения с экрана. */
   hideHeading?: boolean;
+  /** Массив подписей: дымка рассчитывается отдельно для каждой строки. */
   subtitle?: ReactNode;
   children?: ReactNode;
   /** Кнопки внизу экрана. В page – после содержимого, прижаты к низу экрана. */
@@ -359,13 +360,13 @@ export function ScreenLayout({
                 <HeadingGlow enabled={Boolean(background) && !haze} kind="title">
                   <h1 className="type-title text-foreground">{typeof title === "string" ? typograph(title) : title}</h1>
                 </HeadingGlow>
-                {subtitle && (
+                {Children.map(subtitle, (line) => line && (
                   <HeadingGlow enabled={Boolean(background) && !haze} kind="text">
                     <p className={cn(compact ? "type-secondary" : "type-body", "text-muted-foreground")}>
-                      {typeof subtitle === "string" ? typograph(subtitle) : subtitle}
+                      {typeof line === "string" ? typograph(line) : line}
                     </p>
                   </HeadingGlow>
-                )}
+                ))}
               </div>
             )}
           </div>
