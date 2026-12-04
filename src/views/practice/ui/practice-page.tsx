@@ -147,11 +147,8 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       {practice && !reading && withAudio && (
         <>
           {practice.programAudio ? (
-            <audio
-              aria-label={practice.title}
-              className="w-full"
-              controls
-              preload="metadata"
+            <AudioPlayer
+              key={practice.id}
               src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/program/practices/${encodeURIComponent(practice.id)}/audio`}
             />
           ) : isStaticPrototype ? (
