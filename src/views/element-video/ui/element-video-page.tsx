@@ -9,7 +9,7 @@ import type { MyProgram } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { routes } from "@/shared/config/routes";
 import { typograph } from "@/shared/lib/typograph";
-import { youTubeEmbedUrl } from "@/shared/lib/youtube";
+import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
 import { BackButton } from "@/shared/ui/back-button";
 import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
@@ -31,7 +31,6 @@ export function ElementVideoPage() {
 
   const program = state.status === "ready" ? state.program : null;
   const video = program?.elementVideo ?? null;
-  const embed = video && youTubeEmbedUrl(video.videoUrl);
 
   async function markSeen() {
     setPending(true);
@@ -76,21 +75,7 @@ export function ElementVideoPage() {
       )}
       {video && (
         <>
-          {embed ? (
-            <iframe
-              src={embed}
-              title="Видео по стихии"
-              className="aspect-video w-full rounded-3xl bg-foreground"
-              allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
-          ) : (
-            <GlassCard>
-              <a href={video.videoUrl} target="_blank" rel="noreferrer" className="type-body text-primary underline">
-                Открыть видео
-              </a>
-            </GlassCard>
-          )}
+          <FullscreenVideo videoUrl={video.videoUrl} title="Смотреть видео по стихии" />
           {video.body && (
             <GlassCard className="bg-background/80">
               <p className="type-body text-foreground">{typograph(video.body)}</p>

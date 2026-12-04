@@ -3,7 +3,7 @@
 import { createPortal } from "react-dom";
 
 import { typograph } from "@/shared/lib/typograph";
-import { youTubeEmbedUrl } from "@/shared/lib/youtube";
+import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
 import { Button } from "@/shared/ui/button";
 import { AppLogo } from "@/widgets/screen-layout";
 
@@ -12,7 +12,6 @@ import { AppLogo } from "@/widgets/screen-layout";
  * Закрыл приложение, не досмотрев, – откроется снова при следующем входе.
  */
 export function WelcomeVideo({ video, onSeen }: { video: { videoUrl: string; body: string }; onSeen: () => void }) {
-  const embed = youTubeEmbedUrl(video.videoUrl);
   // Поверх всего экрана, включая нижнее меню: каркас экрана – отдельный слой, из него окно не выйдет.
   return createPortal(
     <div
@@ -28,19 +27,7 @@ export function WelcomeVideo({ video, onSeen }: { video: { videoUrl: string; bod
         <h1 id="welcome-video-title" className="type-title text-foreground">
           Приветственное видео
         </h1>
-        {embed ? (
-          <iframe
-            src={embed}
-            title="Приветственное видео"
-            className="aspect-video w-full rounded-3xl"
-            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        ) : (
-          <a href={video.videoUrl} target="_blank" rel="noreferrer" className="type-body text-primary underline">
-            Открыть видео
-          </a>
-        )}
+        <FullscreenVideo videoUrl={video.videoUrl} title="Смотреть приветственное видео" />
         {video.body && <p className="type-body text-foreground">{typograph(video.body)}</p>}
         <Button size="cta" className="mt-auto" onClick={onSeen}>
           Просмотрено
