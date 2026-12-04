@@ -5,6 +5,7 @@ import { updateMySettings } from "@/entities/person-settings/server";
 import { saveMyTypeTest } from "@/entities/type-test-attempt/server";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
+import { readProgramAudio, saveProgramAudio } from "./practice-audio.server";
 import { listMyJournal } from "./journal.server";
 import {
   getMyNavigator,
@@ -65,6 +66,28 @@ beforeEach(async () => {
 });
 
 describe("Наполнение программы", () => {
+  it("новый текст ежедневной практики появляется в программе, а прикреплённое аудио сохраняется", async () => {
+    const input = { title: "Внутренняя улыбка", frequency: "daily", daypart: "morning", body: "Первый текст" };
+    const row = await savePractice(manager, input);
+    try {
+      const file = new File(["ID3"], "smile.mp3", { type: "audio/mpeg" });
+      await saveProgramAudio(manager, row.id, file);
+      await getMyProgram(anna, start);
+      await savePractice(manager, { ...input, id: row.id, body: "Новый текст" });
+      const program = await getMyProgram(anna, start);
+      expect(program.morning.find((item) => item.id === row.id)).toMatchObject({
+        body: "Новый текст",
+        programAudio: true,
+      });
+      const audio = await readProgramAudio(row.id);
+      expect(audio?.data.toString()).toBe("ID3");
+      expect(audio?.type).toBe("audio/mpeg");
+    } finally {
+      await saveProgramAudio(manager, row.id, null, true);
+    }
+    expect(await readProgramAudio(row.id)).toBeNull();
+  });
+
   it("контент-менеджер добавляет ежедневную практику утром или вечером и еженедельную", async () => {
     await savePractice(manager, { title: "Улыбка", frequency: "daily", daypart: "morning", position: 2 });
     await savePractice(manager, { title: "Полный цикл зарядки", frequency: "weekly", position: 1 });

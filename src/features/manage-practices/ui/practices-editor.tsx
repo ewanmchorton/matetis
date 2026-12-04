@@ -37,6 +37,7 @@ type Practice = {
   position: number;
   body: string;
   videoUrl: string | null;
+  audioPath?: string | null;
   opensOnDay: number;
   /** Сколько недель показывать вариант. Пусто – на всю стихию. */
   spanWeeks: number | null;
@@ -303,6 +304,25 @@ export function PracticesEditor({ frequency }: { frequency: Frequency }) {
     }
   }
 
+  async function changeAudio(id: string, file: File | null) {
+    setPending(true);
+    setError(null);
+    const body = new FormData();
+    if (file) body.set("file", file);
+    try {
+      const result = await request<{ audioPath: string | null }>(
+        `/api/admin/practices/${encodeURIComponent(id)}/audio`,
+        file ? { method: "POST", body } : { method: "DELETE" },
+      );
+      setDraft((current) => current?.id === id ? { ...current, audioPath: result.audioPath } : current);
+      load();
+    } catch (audioError) {
+      setError((audioError as Error).message);
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function remove(item: Practice) {
     if (!window.confirm(`Удалить практику «${item.title}»? Отметки людей по ней тоже удалятся.`)) return;
     try {
@@ -383,7 +403,37 @@ export function PracticesEditor({ frequency }: { frequency: Frequency }) {
           onChange={(event) => setDraft({ ...draft, videoUrl: event.target.value })}
         />
       </div>
-      <p className="text-xs text-muted-foreground">Аудио можно будет загрузить, когда появится хранение файлов на сервере.</p>
+      {frequency === "daily" && (
+        <div className="space-y-2">
+          <Label htmlFor="practice-audio">Аудио</Label>
+          {draft.id ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="cursor-pointer rounded-lg border px-3 py-2 text-sm" htmlFor="practice-audio">
+                {draft.audioPath ? "Заменить аудио" : "Загрузить аудио"}
+              </label>
+              <Input
+                id="practice-audio"
+                className="sr-only"
+                type="file"
+                accept=".mp3,.m4a,.wav,.webm"
+                disabled={pending || isStaticPrototype}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file && draft.id) void changeAudio(draft.id, file);
+                }}
+              />
+              {draft.audioPath && (
+                <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => {
+                  if (draft.id && window.confirm("Удалить аудио практики?")) void changeAudio(draft.id, null);
+                }}>
+                  Удалить аудио
+                </Button>
+              )}
+            </div>
+          ) : <p className="text-sm text-muted-foreground">Сначала сохраните практику.</p>}
+        </div>
+      )}
       {frequency !== "daily" && (
         <div className="space-y-1.5">
           <Label htmlFor="practice-weeks">Сколько недель показывать</Label>

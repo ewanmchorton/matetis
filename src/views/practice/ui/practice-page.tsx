@@ -146,7 +146,17 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       )}
       {practice && !reading && withAudio && (
         <>
-          <AudioPlayer durationSeconds={PLACEHOLDER_AUDIO_SECONDS} />
+          {practice.programAudio ? (
+            <audio
+              aria-label={practice.title}
+              className="w-full"
+              controls
+              preload="metadata"
+              src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/program/practices/${encodeURIComponent(practice.id)}/audio`}
+            />
+          ) : isStaticPrototype ? (
+            <AudioPlayer durationSeconds={PLACEHOLDER_AUDIO_SECONDS} />
+          ) : null}
           {practice.body && (
             <GlassCard className="bg-background/80">
               <PracticeText body={practice.body} />

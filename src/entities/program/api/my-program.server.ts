@@ -325,6 +325,7 @@ export type ProgramPractice = {
   daypart: "morning" | "evening" | null;
   hasVideo: boolean;
   hasAudio: boolean;
+  programAudio?: boolean;
   /** Текст и видео практики или её варианта для человека. */
   body: string;
   videoUrl: string | null;
@@ -407,7 +408,8 @@ export async function getMyProgram(userId: string, now = new Date()): Promise<My
     title: variant?.title || item.title,
     daypart: item.daypart,
     hasVideo: Boolean((variant ?? item).videoUrl),
-    hasAudio: Boolean((variant ?? item).audioPath),
+    hasAudio: Boolean(item.audioPath || variant?.audioPath),
+    programAudio: item.frequency === "daily" && Boolean(item.audioPath),
     body: (variant ?? item).body,
     videoUrl: (variant ?? item).videoUrl,
     weakElement: variant?.weakElement ?? null,
