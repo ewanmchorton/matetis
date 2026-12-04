@@ -1,4 +1,5 @@
 // Разделы библиотеки: страница стихии, редкие практики и уже лежащие на диске книги.
+import { randomUUID } from "node:crypto";
 import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -12,7 +13,8 @@ import { AppError } from "@/shared/lib/app-error";
 const elementIds = ["wood", "fire", "earth", "metal", "water"] as const;
 type ElementId = (typeof elementIds)[number];
 type RecommendationKind = "book" | "film";
-type PracticeKind = "video" | "audio";
+type PracticeKind = "video" | "audio" | "text";
+const practiceImageRoot = path.resolve("private/library-practice-images");
 
 const audioRoot = path.resolve(process.cwd(), "private", "library-audio");
 const bookRoot = path.resolve(process.cwd(), "private", "library-books");
@@ -56,6 +58,7 @@ export type LibraryPracticeItem = {
   body: string;
   videoUrl: string | null;
   hasAudio: boolean;
+  imageUrl?: string;
 };
 
 export type LibraryBookItem = {
@@ -179,6 +182,7 @@ export async function libraryCatalog() {
       body: item.body,
       videoUrl: item.videoUrl,
       hasAudio: Boolean(item.audioPath),
+      imageUrl: item.kind === "text" && item.imagePath ? `/api/library/practice-image/${item.id}` : undefined,
     })),
   ];
   return { elements, practices: practiceItems, books };
@@ -301,39 +305,80 @@ export async function readLibraryCover(kind: string, id: string): Promise<{ data
 
 export async function saveLibraryPractice(
   viewerId: string,
-  input: { id?: unknown; title?: unknown; body?: unknown; kind?: unknown; videoUrl?: unknown },
+  input: { id?: unknown; title?: unknown; body?: unknown; kind?: unknown; videoUrl?: unknown; image?: unknown; removeImage?: unknown },
 ) {
   await assertStaff(viewerId);
   const title = text(input.title);
   if (!title) throw new AppError("empty_title", "Напишите название");
-  const kind: PracticeKind | null = input.kind === "video" || input.kind === "audio" ? input.kind : null;
-  if (!kind) throw new AppError("invalid_kind", "Выберите видео или аудио");
-  const body = text(input.body);
-  const videoUrl = kind === "video" ? youTubeUrl(input.videoUrl) : null;
-  if (typeof input.id === "string") {
-    const [row] = await db
-      .update(libraryPractice)
-      .set({ title, body, kind, videoUrl })
-      .where(eq(libraryPractice.id, input.id))
-      .returning();
-    if (!row) throw new AppError("not_found", "Практика не найдена");
-    return libraryCatalog();
+  const kind = input.kind;
+  if (kind !== "video" && kind !== "audio" && kind !== "text") {
+    throw new AppError("invalid_kind", "Выберите видео, аудио или текст");
   }
-  const [max] = await db.select({ value: sql<number>`coalesce(max(${libraryPractice.position}), 0)` }).from(libraryPractice);
-  await db.insert(libraryPractice).values({
-    title,
-    body,
-    kind,
-    videoUrl,
-    position: Number(max?.value ?? 0) + 1,
-  });
+  const body = text(input.body);
+  if (kind === "text" && !body) throw new AppError("empty_body", "Напишите текст практики");
+  const videoUrl = kind === "video" ? youTubeUrl(input.videoUrl) : null;
+  let imagePath: string | null = null;
+  if (kind === "text" && input.image instanceof File && input.image.size) {
+    if (input.image.size > maxCoverBytes) throw new AppError("file_too_big", "Картинка больше 8 МБ");
+    const extension = imageExtensions[input.image.type];
+    if (!extension) throw new AppError("invalid_file", "Выберите JPEG, PNG или WebP");
+    await mkdir(practiceImageRoot, { recursive: true });
+    imagePath = `${randomUUID()}${extension}`;
+    await writeFile(path.join(practiceImageRoot, imagePath), Buffer.from(await input.image.arrayBuffer()), { flag: "wx" });
+  }
+
+  let replaced: string | null;
+  try {
+    replaced = await db.transaction(async (tx) => {
+      if (typeof input.id === "string") {
+        const match = eq(libraryPractice.id, input.id);
+        const [row] = await tx.select({ imagePath: libraryPractice.imagePath }).from(libraryPractice).where(match).for("update");
+        if (!row) throw new AppError("not_found", "Практика не найдена");
+        const nextImage = kind === "text" ? (imagePath ?? (input.removeImage === "1" ? null : row.imagePath)) : null;
+        await tx.update(libraryPractice).set({ title, body, kind, videoUrl, imagePath: nextImage }).where(match);
+        return nextImage !== row.imagePath ? row.imagePath : null;
+      }
+      const [max] = await tx.select({ value: sql<number>`coalesce(max(${libraryPractice.position}), 0)` }).from(libraryPractice);
+      await tx.insert(libraryPractice).values({ title, body, kind, videoUrl, imagePath, position: Number(max?.value ?? 0) + 1 });
+      return null;
+    });
+  } catch (error) {
+    await removePracticeImage(imagePath);
+    throw error;
+  }
+  await removePracticeImage(replaced);
   return libraryCatalog();
+}
+
+function practiceImageFile(name: string | null) {
+  return name && /^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(name) ? path.join(practiceImageRoot, name) : null;
+}
+
+async function removePracticeImage(name: string | null) {
+  const file = practiceImageFile(name);
+  if (file) await rm(file, { force: true }).catch(console.error);
+}
+
+export async function readPracticeImage(id: string) {
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return null;
+  const [row] = await db.select({ image: libraryPractice.imagePath }).from(libraryPractice)
+    .where(and(eq(libraryPractice.id, id), eq(libraryPractice.kind, "text")));
+  const file = practiceImageFile(row?.image ?? null);
+  if (!file) return null;
+  const type = file.endsWith(".jpg") ? "image/jpeg" : file.endsWith(".png") ? "image/png" : "image/webp";
+  try {
+    return { type, data: await readFile(file) };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
 }
 
 export async function deleteLibraryPractice(viewerId: string, id: unknown) {
   await assertStaff(viewerId);
   if (typeof id !== "string" || id === "welcome") throw new AppError("not_found", "Эту запись удалить нельзя");
   const [row] = await db.delete(libraryPractice).where(eq(libraryPractice.id, id)).returning();
+  await removePracticeImage(row?.imagePath ?? null);
   if (row?.audioPath) await rm(path.join(audioRoot, row.audioPath), { force: true });
   return libraryCatalog();
 }

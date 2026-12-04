@@ -25,10 +25,11 @@ type ElementPage = {
 type Practice = {
   id: string;
   title: string;
-  kind: "video" | "audio";
+  kind: "video" | "audio" | "text";
   body: string;
   videoUrl: string | null;
   hasAudio: boolean;
+  imageUrl?: string;
 };
 type Book = { id: string; title: string; author: string; format: BookFormat; ready: boolean; coverUrl: string | null };
 type Catalog = { elements: ElementPage[]; practices: Practice[]; books: Book[] };
@@ -167,10 +168,7 @@ export function AdminLibraryPage() {
                       onSubmit={(event) =>
                         void run(async () => {
                           const data = new FormData(event.currentTarget);
-                          const saved = await request<Catalog>("/api/admin/library/practices", {
-                            method: "POST",
-                            body: JSON.stringify(practicePayload(data)),
-                          });
+                          const saved = await savePracticeForm(data);
                           const file = data.get("audio");
                           const created = saved.practices.find((practice) => practice.title === String(data.get("title") ?? "").trim());
                           if (file instanceof File && file.size > 0 && created) await uploadAudio(created.id, file);
@@ -191,7 +189,7 @@ export function AdminLibraryPage() {
                       <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpenPractice(openPractice === practice.id ? null : practice.id)}>
                         <span className="block font-medium">{practice.title}</span>
                         <span className="block text-xs text-muted-foreground">
-                          {practice.kind === "video" ? "Видео" : "Аудио"}
+                          {{ video: "Видео", audio: "Аудио", text: "Текст" }[practice.kind]}
                           {practice.kind === "audio" ? (practice.hasAudio ? " · файл есть" : " · файла ещё нет") : ""}
                         </span>
                       </button>
@@ -223,10 +221,7 @@ export function AdminLibraryPage() {
                                 body: JSON.stringify({ slot: "welcome", videoUrl: String(data.get("video") ?? ""), body: String(data.get("body") ?? "") }),
                               });
                             } else {
-                              await request("/api/admin/library/practices", {
-                                method: "POST",
-                                body: JSON.stringify({ id: practice.id, ...practicePayload(data) }),
-                              });
+                              await savePracticeForm(data, practice.id);
                               const file = data.get("audio");
                               if (file instanceof File && file.size > 0) await uploadAudio(practice.id, file);
                             }
@@ -269,14 +264,13 @@ function uploadBookCover(id: string, file: File) {
   return request<Catalog>("/api/admin/library/books/cover", { method: "POST", body });
 }
 
-function practicePayload(data: FormData) {
-  const kind = data.get("kind") === "audio" ? "audio" : "video";
-  return {
-    title: String(data.get("title") ?? ""),
-    body: String(data.get("body") ?? ""),
-    kind,
-    videoUrl: kind === "video" ? String(data.get("video") ?? "") : "",
-  };
+function savePracticeForm(data: FormData, id?: string) {
+  if (id) data.set("id", id);
+  const kind = data.get("kind");
+  const body = kind === "text"
+    ? data
+    : JSON.stringify({ id, title: data.get("title"), body: data.get("body"), kind, videoUrl: data.get("video") });
+  return request<Catalog>("/api/admin/library/practices", { method: "POST", body });
 }
 
 function uploadAudio(id: string, file: File) {
@@ -472,7 +466,7 @@ function PracticeForm({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   const welcome = practice?.id === "welcome";
-  const [kind, setKind] = useState<"video" | "audio">(practice?.kind ?? "video");
+  const [kind, setKind] = useState<Practice["kind"]>(practice?.kind ?? "video");
   return (
     <form className="mt-3 space-y-3 rounded-xl border bg-background p-3" onSubmit={onSubmit}>
       {!welcome && (
@@ -483,16 +477,17 @@ function PracticeForm({
       )}
       {!welcome && (
         <div className="space-y-1.5">
-          <Label htmlFor={`kind-${practice?.id ?? "new"}`}>Видео или аудио</Label>
+          <Label htmlFor={`kind-${practice?.id ?? "new"}`}>Тип</Label>
           <select
             id={`kind-${practice?.id ?? "new"}`}
             name="kind"
             className="h-11 w-full rounded-lg border bg-background px-3 text-sm"
             value={kind}
-            onChange={(event) => setKind(event.target.value === "audio" ? "audio" : "video")}
+            onChange={(event) => setKind(event.target.value as Practice["kind"])}
           >
             <option value="video">Видео</option>
             <option value="audio">Аудио</option>
+            <option value="text">Текст</option>
           </select>
         </div>
       )}
@@ -511,8 +506,24 @@ function PracticeForm({
       )}
       <div className="space-y-1.5">
         <Label htmlFor={`body-${practice?.id ?? "new"}`}>Текст</Label>
-        <Textarea id={`body-${practice?.id ?? "new"}`} name="body" className="min-h-24" defaultValue={practice?.body ?? ""} />
+        <Textarea id={`body-${practice?.id ?? "new"}`} name="body" className="min-h-24" required={kind === "text"} defaultValue={practice?.body ?? ""} />
       </div>
+      {kind === "text" && (
+        <div className="space-y-2">
+          <Label htmlFor={`image-${practice?.id ?? "new"}`}>Картинка</Label>
+          {practice?.imageUrl && (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element -- файл доступен с cookie сотрудника */}
+              <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${practice.imageUrl}`} alt="" className="max-h-40 rounded-lg" />
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="removeImage" value="1" />
+                Удалить картинку
+              </label>
+            </>
+          )}
+          <Input id={`image-${practice?.id ?? "new"}`} name="image" type="file" accept="image/jpeg,image/png,image/webp" className="h-11" />
+        </div>
+      )}
       <Button type="submit" className="h-11">
         {submitLabel}
       </Button>

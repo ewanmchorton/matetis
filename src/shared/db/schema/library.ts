@@ -24,7 +24,7 @@ export const elementRecommendation = pgTable(
   ],
 );
 
-export const libraryPracticeKind = pgEnum("library_practice_kind", ["video", "audio"]);
+export const libraryPracticeKind = pgEnum("library_practice_kind", ["video", "audio", "text"]);
 
 /** Обложка книги из раздела «Книги». Сама книга задана в коде, здесь только картинка. */
 export const libraryBookCover = pgTable("library_book_cover", {
@@ -43,6 +43,7 @@ export const libraryPractice = pgTable(
     kind: libraryPracticeKind("kind").notNull(),
     videoUrl: text("video_url"),
     audioPath: text("audio_path"),
+    imagePath: text("image_path"),
     position: smallint("position").notNull(),
   },
   (table) => [check("library_practice_position", sql`${table.position} >= 1`)],

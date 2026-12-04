@@ -18,6 +18,9 @@ import { readMarks, type ReaderMark } from "./reader-marks";
 import { writePlace } from "./reader-place";
 import { ReaderScreen } from "./reader-screen";
 
+type PracticeKind = "video" | "audio" | "text";
+type PracticeRow = { id: string; title: string; kind: PracticeKind };
+
 type LibraryCatalog = {
   elements: {
     id: string;
@@ -26,16 +29,16 @@ type LibraryCatalog = {
     books: { id: string; title: string; author: string | null; coverUrl: string | null }[];
     films: { id: string; title: string; year: number | null; coverUrl: string | null }[];
   }[];
-  practices: { id: string; title: string; kind: "video" | "audio"; body: string; videoUrl: string | null; hasAudio: boolean }[];
+  practices: { id: string; title: string; kind: PracticeKind; imageUrl?: string; body: string; videoUrl: string | null; hasAudio: boolean }[];
   books: { id: string; coverUrl: string | null }[];
 };
 const libraryPractices = [
-  { title: "Золотая подушечка", kind: "audio" as const },
-  { title: "Техника Золотого Шара", kind: "audio" as const },
-  { title: "Приветственное видео", kind: "video" as const },
+  { id: "cushion", title: "Золотая подушечка", kind: "audio" as const },
+  { id: "sphere", title: "Техника Золотого Шара", kind: "audio" as const },
+  { id: "welcome", title: "Приветственное видео", kind: "video" as const },
 ];
 
-const kindLabel = { audio: "Аудио", video: "Видео" };
+const kindLabel = { audio: "Аудио", video: "Видео", text: "Текст" };
 
 /** Фон экрана практики – фон текущей стихии. Сейчас идёт Вода, поэтому берём её экран. */
 const practiceBackground = currentElementId === "water" ? "11_water" : "04_earth_04_practice";
@@ -58,7 +61,7 @@ type View =
   | { name: "practices" }
   | { name: "books" }
   | { name: "bookmarks" }
-  | { name: "practice"; title: string; back: "home" | "practices" }
+  | { name: "practice"; id: string; back: "home" | "practices" }
   | { name: "reader"; id: string };
 
 /** Абзацы и строки, которые начинаются с «•», – списком. */
@@ -120,7 +123,7 @@ function PictureHeading({ children }: { children: string }) {
   );
 }
 
-function RowIcon({ kind }: { kind: "audio" | "video" | "book" | "mark" }) {
+function RowIcon({ kind }: { kind: PracticeKind | "book" | "mark" }) {
   const Icon = kind === "audio" ? Headphones : kind === "video" ? Video : kind === "mark" ? Bookmark : BookOpen;
   return <Icon className="size-6 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />;
 }
@@ -133,7 +136,7 @@ function LibraryRow({
   imageSrc,
   onClick,
 }: {
-  icon?: "audio" | "video" | "book" | "mark";
+  icon?: PracticeKind | "book" | "mark";
   title: string;
   meta?: string;
   imageSrc?: string | null;
@@ -170,7 +173,7 @@ function LibraryHome({
   onAllPractices: () => void;
   onBook: (id: string) => void;
   onAllBooks: () => void;
-  practices?: { title: string; kind: "audio" | "video" }[];
+  practices?: PracticeRow[];
   bookCovers?: Record<string, string>;
 }) {
   const element = getElement(currentElementId);
@@ -204,11 +207,11 @@ function LibraryHome({
         <GlassCard className="divide-y divide-foreground/10 p-0">
           {practices.slice(0, homePreview).map((practice) => (
             <LibraryRow
-              key={practice.title}
+              key={practice.id}
               icon={practice.kind}
               title={practice.title}
               meta={kindLabel[practice.kind]}
-              onClick={() => onPractice(practice.title)}
+              onClick={() => onPractice(practice.id)}
             />
           ))}
           <LibraryRow title="Все практики" onClick={onAllPractices} />
@@ -309,34 +312,36 @@ function PracticeScreen({
   title,
   body,
   kind,
+  imageUrl,
   onBack,
 }: {
   title: string;
   body?: string;
-  kind?: "audio" | "video";
+  kind: PracticeKind;
+  imageUrl?: string;
   onBack: () => void;
 }) {
-  const practice = libraryPractices.find((item) => item.title === title);
-  const video = (kind ?? practice?.kind) === "video";
-
   return (
     <ScreenLayout
       variant="page"
       background={practiceBackground}
-      beforeTitle={<p className="type-caption text-muted-foreground">{video ? "Видео" : "Аудио"}</p>}
+      beforeTitle={<p className="type-caption text-muted-foreground">{kindLabel[kind]}</p>}
       title={title}
       clearNav
       actions={<BackButton onClick={onBack} />}
     >
-      {video ? (
+      {kind === "video" ? (
         <GlassCard className="flex aspect-video items-center justify-center bg-background/80">
           <span className="type-secondary text-muted-foreground">Видео</span>
         </GlassCard>
-      ) : (
+      ) : kind === "audio" ? (
         <AudioPlayer durationSeconds={5 * 60} />
-      )}
+      ) : imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- файл доступен с cookie ученика
+        <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${imageUrl}`} alt="" className="w-full rounded-2xl" />
+      ) : null}
       <GlassCard className="bg-background/80">
-        <p className="type-body text-foreground">{body ? typograph(body) : "Текст практики появится, когда его добавят."}</p>
+        <p className="type-body whitespace-pre-line text-foreground">{body ? typograph(body) : "Текст практики появится, когда его добавят."}</p>
       </GlassCard>
     </ScreenLayout>
   );
@@ -347,7 +352,7 @@ function PracticeList({
   onBack,
   onOpen,
 }: {
-  practices?: { title: string; kind: "audio" | "video" }[];
+  practices?: PracticeRow[];
   onBack: () => void;
   onOpen: (title: string) => void;
 }) {
@@ -362,11 +367,11 @@ function PracticeList({
       <GlassCard className="divide-y divide-foreground/10 p-0">
         {practices.map((practice) => (
           <LibraryRow
-            key={practice.title}
+            key={practice.id}
             icon={practice.kind}
             title={practice.title}
             meta={kindLabel[practice.kind]}
-            onClick={() => onOpen(practice.title)}
+            onClick={() => onOpen(practice.id)}
           />
         ))}
       </GlassCard>
@@ -481,8 +486,8 @@ export function LibraryPage() {
   }, []);
 
   const practices = catalog?.practices.length
-    ? catalog.practices.map((practice) => ({ title: practice.title, kind: practice.kind, body: practice.body }))
-    : libraryPractices.map((practice) => ({ ...practice, body: "" }));
+    ? catalog.practices
+    : libraryPractices.map((practice) => ({ ...practice, body: "", imageUrl: undefined }));
   const elementPage = catalog?.elements.find((item) => item.id === currentElementId) ?? null;
   const bookCovers = Object.fromEntries(
     (catalog?.books ?? []).flatMap((book) => (book.coverUrl ? [[book.id, book.coverUrl] as const] : [])),
@@ -499,7 +504,7 @@ export function LibraryPage() {
       <PracticeList
         practices={practices}
         onBack={() => setView({ name: "home" })}
-        onOpen={(title) => setView({ name: "practice", title, back: "practices" })}
+        onOpen={(id) => setView({ name: "practice", id, back: "practices" })}
       />
     );
   }
@@ -526,11 +531,14 @@ export function LibraryPage() {
   }
   if (view.name === "practice") {
     const back = view.back;
+    const practice = practices.find((item) => item.id === view.id);
+    if (!practice) return null;
     return (
       <PracticeScreen
-        title={view.title}
-        body={practices.find((practice) => practice.title === view.title)?.body}
-        kind={practices.find((practice) => practice.title === view.title)?.kind}
+        title={practice.title}
+        body={practice.body}
+        kind={practice.kind}
+        imageUrl={practice.imageUrl}
         onBack={() => setView(back === "practices" ? { name: "practices" } : { name: "home" })}
       />
     );
@@ -539,7 +547,7 @@ export function LibraryPage() {
   return (
     <LibraryHome
       onElement={() => setView({ name: "element" })}
-      onPractice={(title) => setView({ name: "practice", title, back: "home" })}
+      onPractice={(id) => setView({ name: "practice", id, back: "home" })}
       onAllPractices={() => setView({ name: "practices" })}
       onBook={(id) => setView({ name: "reader", id })}
       onAllBooks={() => setView({ name: "books" })}

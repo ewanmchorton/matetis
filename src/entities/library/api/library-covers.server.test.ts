@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
 
-import { addRecommendation, deleteRecommendation, libraryCatalog, readLibraryCover, saveBookCover, saveRecommendationCover } from "./library-content.server";
+import { addRecommendation, deleteLibraryPractice, deleteRecommendation, libraryCatalog, readLibraryCover, readPracticeImage, saveBookCover, saveLibraryPractice, saveRecommendationCover } from "./library-content.server";
 
 const png = new File([Uint8Array.from([1, 2, 3, 4])], "cover.png", { type: "image/png" });
 const coverDir = path.resolve("private/library-covers");
@@ -48,4 +48,27 @@ describe("Обложки библиотеки", () => {
     const anna = await createPerson("Анна");
     await expect(saveBookCover(anna, { id: "antarova-epub", file: png })).rejects.toThrow("Доступно только сотрудникам");
   });
+});
+
+
+it("текстовую практику можно сохранить без картинки, добавить картинку и убрать её", async () => {
+  const manager = await createPerson("Мария", "content_manager");
+  const input = { title: "Текстовая практика", kind: "text", body: "Первый абзац.\nВторой абзац." };
+  const catalog = await saveLibraryPractice(manager, input);
+  const practice = catalog.practices.find((item) => item.title === input.title);
+  if (!practice) throw new Error("Практика не сохранена");
+  const { id } = practice;
+  try {
+    expect(practice).toMatchObject({ kind: "text", body: input.body });
+    expect(practice.imageUrl).toBeUndefined();
+    await saveLibraryPractice(manager, { ...input, id, image: png });
+    expect((await libraryCatalog()).practices.find((item) => item.id === id)?.imageUrl)
+      .toBe(`/api/library/practice-image/${id}`);
+    expect((await readPracticeImage(id))?.data.byteLength).toBe(4);
+    await saveLibraryPractice(manager, { ...input, id, removeImage: "1" });
+    expect(await readPracticeImage(id)).toBeNull();
+  } finally {
+    await deleteLibraryPractice(manager, id);
+    await clearDatabase();
+  }
 });
