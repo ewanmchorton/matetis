@@ -161,7 +161,7 @@ export function AdminLibraryPage() {
             )}
             {chapter === "practices" && (
               <div className="space-y-3">
-                <div className="sticky top-0 z-10 bg-background py-1">
+                <div className="sticky top-0 z-10 bg-muted/40 py-1">
                   {addingPractice ? (
                     <PracticeForm
                       submitLabel="Добавить практику"
