@@ -148,6 +148,8 @@ type ScreenLayoutProps = {
    * сразу над нижним меню, а не плавают посреди картинки.
    */
   clearNav?: boolean;
+  /** Кнопки закреплены у нижнего края на экране без вкладок. */
+  pinActions?: boolean;
   /** Индикатор шагов над кнопками. */
   steps?: { count: number; current: number };
 };
@@ -157,12 +159,16 @@ const screenWidth = "min(100vw, 440px)";
 const ivory = (alpha: number) => `rgb(250 247 242 / ${alpha})`;
 
 /** Кнопки у нижнего края телефона, сразу над вкладками. Вне карточки экрана, чтобы картинка их не сдвигала. */
-function PinnedActions({ children }: { children: ReactNode }) {
+function PinnedActions({ children, aboveNav }: { children: ReactNode; aboveNav: boolean }) {
   if (!useIsClient()) return null;
   return createPortal(
     <div
       className="fixed inset-x-0 z-30 mx-auto flex w-full max-w-[440px] gap-3 px-(--screen-gutter)"
-      style={{ bottom: "calc(max(var(--nav-bottom), var(--safe-bottom) - 12px) + var(--nav-height) + 12px)" }}
+      style={{
+        bottom: aboveNav
+          ? "calc(max(var(--nav-bottom), var(--safe-bottom) - 12px) + var(--nav-height) + 12px)"
+          : "calc(var(--safe-bottom) + var(--action-bottom))",
+      }}
     >
       {children}
     </div>,
@@ -240,6 +246,7 @@ export function ScreenLayout({
   actions,
   steps,
   clearNav = false,
+  pinActions = false,
 }: ScreenLayoutProps) {
   const header = (
     <header className="relative z-20 px-(--screen-gutter) pt-[calc(var(--safe-top)+var(--header-top))]">
@@ -250,6 +257,7 @@ export function ScreenLayout({
     </header>
   );
 
+  const pinned = clearNav || pinActions;
   const textLine = background ? (heroTextLine[background] ?? 0.9) : 0.9;
   const imageHref = background ? (imageSrc ? withBase(imageSrc) : backgroundSrc(background)) : null;
   // Фон задан в стилях, и без подсказки браузер начинает качать его последним – после кода страницы.
@@ -345,7 +353,11 @@ export function ScreenLayout({
         className={cn(
           "flex flex-col px-(--screen-gutter)",
           // Отступ под нижним меню добавляет раскладка вкладок, здесь – только 24 px.
-          variant === "hero" || actions ? "pb-[calc(var(--safe-bottom)+var(--action-bottom))]" : "pb-6",
+          pinActions
+            ? "pb-[calc(var(--safe-bottom)+var(--action-bottom)+48px+24px)]"
+            : variant === "hero" || actions
+              ? "pb-[calc(var(--safe-bottom)+var(--action-bottom))]"
+              : "pb-6",
           (variant === "page" || fullImage) && "flex-1",
         )}
       >
@@ -418,13 +430,13 @@ export function ScreenLayout({
         </div>
         {afterHaze && <div className={cn("flex flex-col", compact ? "mt-4 gap-4" : "mt-6 gap-6")}>{afterHaze}</div>}
 
-        {((actions && !clearNav) || steps) && (
+        {((actions && !pinned) || steps) && (
           <div className={cn("flex flex-col gap-6", compact ? "pt-4" : "pt-6", (variant === "page" || fullImage) && "mt-auto")}>
             {steps && <StepDots count={steps.count} current={steps.current} />}
-            {actions && !clearNav && <div className="flex gap-3">{actions}</div>}
+            {actions && !pinned && <div className="flex gap-3">{actions}</div>}
           </div>
         )}
-        {clearNav && actions && <PinnedActions>{actions}</PinnedActions>}
+        {pinned && actions && <PinnedActions aboveNav={clearNav}>{actions}</PinnedActions>}
       </main>
     </div>
   );

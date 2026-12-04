@@ -1,8 +1,8 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { AudioPlayButton, toggleAudio } from "@/shared/ui/audio-play-button";
 import { GlassCard } from "@/shared/ui/glass-card";
 
 /** 300 → «5:00». */
@@ -15,23 +15,10 @@ export function AudioPlayer({ src, durationSeconds = 0 }: { src?: string; durati
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(durationSeconds);
   const [failed, setFailed] = useState(false);
-
-  async function togglePlayback() {
+  useEffect(() => {
     const media = audio.current;
-    if (!media) return;
-    if (!media.paused) {
-      media.pause();
-      return;
-    }
-    setFailed(false);
-    try {
-      await media.play();
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) setFailed(true);
-    }
-  }
-
-  const PlaybackIcon = playing ? Pause : Play;
+    return () => media?.pause();
+  }, []);
 
   return (
     <GlassCard className="flex items-center gap-4 bg-background/80 px-5 py-4">
@@ -53,17 +40,12 @@ export function AudioPlayer({ src, durationSeconds = 0 }: { src?: string; durati
           }}
         />
       )}
-      <button
-        type="button"
+      <AudioPlayButton
         disabled={!src}
-        onClick={() => void togglePlayback()}
-        aria-label={playing ? "Поставить запись на паузу" : "Слушать запись"}
-        className="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
-      >
-        <PlaybackIcon aria-hidden className={playing ? "size-5 fill-current" : "size-5 translate-x-px fill-current"} />
-      </button>
+        playing={playing}
+        onClick={() => void toggleAudio(audio.current, setFailed)}
+      />
       <div className="min-w-0 flex-1">
-        <p className="type-block text-foreground">Аудиозапись</p>
         {src ? (
           <input
             type="range"

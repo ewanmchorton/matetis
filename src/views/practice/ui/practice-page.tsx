@@ -9,6 +9,7 @@ import {
   isThinkingPractice,
   loadMyProgram,
   numberedSteps,
+  programAudioSrc,
   rememberedPractice,
 } from "@/entities/program";
 import type { ProgramPractice } from "@/entities/program/server";
@@ -119,6 +120,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
         )
       }
       title={practice?.title ?? "Практика"}
+      pinActions={withAudio && !reading}
       actions={
         reading ? (
           <BackButton onClick={() => router.push(routes.program)} />
@@ -149,7 +151,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
           {practice.programAudio ? (
             <AudioPlayer
               key={practice.id}
-              src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/program/practices/${encodeURIComponent(practice.id)}/audio`}
+              src={programAudioSrc(practice.id)}
             />
           ) : isStaticPrototype ? (
             <AudioPlayer durationSeconds={PLACEHOLDER_AUDIO_SECONDS} />

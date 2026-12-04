@@ -44,3 +44,7 @@ export function loadMyProgram(zone = programDeviceTimeZone()) {
   if (isStaticPrototype) return Promise.resolve(remember(demoProgram()));
   return request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`).then(remember);
 }
+
+export function programAudioSrc(practiceId: string) {
+  return `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/program/practices/${encodeURIComponent(practiceId)}/audio`;
+}

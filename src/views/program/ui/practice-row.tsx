@@ -2,8 +2,10 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
 import { typograph } from "@/shared/lib/typograph";
+import { AudioPlayButton, toggleAudio } from "@/shared/ui/audio-play-button";
 import { Checkbox } from "@/shared/ui/checkbox";
 
 const checkboxClass = "size-6 rounded-md border-primary/40 bg-background/70 [&_svg]:size-4!";
@@ -18,12 +20,14 @@ export function PracticeRow({
   done,
   onDone,
   href,
+  audioSrc,
 }: {
   title: string;
   meta?: string;
   done: boolean;
   onDone?: (done: boolean) => void;
   href?: string;
+  audioSrc?: string;
 }) {
   const text = (
     <span className="min-w-0 flex-1">
@@ -34,7 +38,7 @@ export function PracticeRow({
   const arrow = <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />;
 
   return (
-    <div className="flex min-h-14 items-center gap-4 py-2">
+    <div className="flex min-h-14 flex-wrap items-center gap-x-4 py-2">
       <Checkbox
         className={`${checkboxClass} disabled:opacity-100`}
         aria-label={`${title}: сделано`}
@@ -43,13 +47,42 @@ export function PracticeRow({
         onCheckedChange={(value) => onDone?.(value === true)}
       />
       {href ? (
-        <Link href={href} className="flex min-h-11 flex-1 items-center gap-3">
+        <Link href={href} className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
           {text}
-          {arrow}
+          {!audioSrc && arrow}
         </Link>
       ) : (
         text
       )}
+      {audioSrc && <RowAudio key={audioSrc} src={audioSrc} title={title} />}
     </div>
+  );
+}
+
+function RowAudio({ src, title }: { src: string; title: string }) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const media = audio.current;
+    return () => media?.pause();
+  }, []);
+  return (
+    <>
+      <audio
+        ref={audio}
+        src={src}
+        preload="none"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+        onError={() => {
+          setPlaying(false);
+          setFailed(true);
+        }}
+      />
+      <AudioPlayButton title={title} playing={playing} onClick={() => void toggleAudio(audio.current, setFailed)} />
+      {failed && <p role="alert" className="w-full type-caption text-destructive">Не удалось воспроизвести запись.</p>}
+    </>
   );
 }

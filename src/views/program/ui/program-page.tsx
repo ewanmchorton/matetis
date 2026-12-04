@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ElementBadge, getElement } from "@/entities/element";
-import { awarenessPreview, opensPracticeScreen } from "@/entities/program";
+import { awarenessPreview, opensPracticeScreen, programAudioSrc } from "@/entities/program";
 import type { MyProgram, ProgramPractice } from "@/entities/program/server";
 import { PhrasePrompt } from "@/features/phrase-notifications";
 import { routes } from "@/shared/config/routes";
@@ -104,6 +104,7 @@ function DayBlock({
             key={practice.id}
             title={practice.title}
             meta={practiceMeta(practice)}
+            audioSrc={practice.programAudio ? programAudioSrc(practice.id) : undefined}
             done={Boolean(practice.doneOn)}
             onDone={(done) => onDone([practice.id], done)}
             href={opensPracticeScreen(practice) ? `${routes.practice}/${practice.id}` : undefined}
