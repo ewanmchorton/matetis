@@ -9,6 +9,7 @@ import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { typograph } from "@/shared/lib/typograph";
 import { cn } from "@/shared/lib/utils";
+import { youTubeEmbedUrl } from "@/shared/lib/youtube";
 import { BackButton } from "@/shared/ui/back-button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { ScreenLayout, backgroundSrc } from "@/widgets/screen-layout";
@@ -241,6 +242,9 @@ function LibraryHome({
 function ElementScreen({ onBack, page }: { onBack: () => void; page?: LibraryCatalog["elements"][number] | null }) {
   const element = getElement(currentElementId);
   const guide = getElementGuide(currentElementId);
+  const videoUrl = page?.videoUrl;
+  const videoTitle = guide?.videoTitle ?? `Видео по стихии ${element.genitive}`;
+  const embed = videoUrl ? youTubeEmbedUrl(videoUrl) : null;
   const covers = page && (page.books.length > 0 || page.films.length > 0)
     ? {
         books: page.books.map((book) => ({ title: book.title, author: book.author ?? "", imageSrc: book.coverUrl })),
@@ -269,11 +273,24 @@ function ElementScreen({ onBack, page }: { onBack: () => void; page?: LibraryCat
     >
       <GlassCard className="space-y-3">
         <p className="type-caption text-muted-foreground">Видео</p>
-        <div className="flex aspect-video items-center justify-center rounded-2xl bg-foreground/5">
-          <span className="type-secondary text-muted-foreground">
-            {guide?.videoTitle ?? `Видео по стихии ${element.genitive}`}
-          </span>
-        </div>
+        {embed && (
+          <iframe
+            src={embed}
+            title={videoTitle}
+            className="aspect-video w-full rounded-2xl bg-foreground"
+            allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        )}
+        {videoUrl ? (
+          <a href={videoUrl} target="_blank" rel="noreferrer" className="type-secondary text-primary underline">
+            Открыть на YouTube
+          </a>
+        ) : (
+          <div className="flex aspect-video items-center justify-center rounded-2xl bg-foreground/5">
+            <span className="type-secondary text-muted-foreground">{videoTitle}</span>
+          </div>
+        )}
       </GlassCard>
       <GlassCard>
         {page?.body ? (
