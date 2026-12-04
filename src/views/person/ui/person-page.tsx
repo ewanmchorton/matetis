@@ -32,16 +32,14 @@ export function PersonPage({ personId }: { personId: string }) {
       }
     >
       {state.status === "loading" && <GlassCard aria-hidden className="h-80 animate-pulse" />}
-      {state.status === "not-found" && (
-        <GlassCard>
-          <p className="type-secondary text-muted-foreground">Такого профиля нет.</p>
-        </GlassCard>
-      )}
-      {state.status === "error" && (
-        <GlassCard>
-          <p role="alert" className="type-secondary text-destructive">
-            {typograph(state.message)}
+      {(state.status === "not-found" || state.status === "error") && (
+        <GlassCard className="space-y-3">
+          <p className="type-secondary text-muted-foreground">
+            {state.status === "not-found" ? "Профиль недоступен." : "Не удалось открыть профиль. Попробуйте позже."}
           </p>
+          <Link href={routes.together} className={buttonVariants({ size: "cta", variant: "outline" })}>
+            Во «Вместе»
+          </Link>
         </GlassCard>
       )}
       {state.status === "ready" && (

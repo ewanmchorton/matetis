@@ -63,7 +63,7 @@ export function usePerson(id: string) {
       const { status, message } = error as RequestError;
       // При разработке экран открывается и без входа – через меню «Экраны».
       if (status === 401 && isDevelopment) return showDemo();
-      setState(status === 400 ? { status: "not-found" } : { status: "error", message });
+      setState((status === 400 || status === 404) ? { status: "not-found" } : { status: "error", message });
     }
   }, [id, showDemo]);
 
