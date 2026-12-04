@@ -1,7 +1,6 @@
 // Ссылки на видео YouTube: из обычной ссылки – ссылка для встраивания на страницу.
 
-/** «https://youtu.be/abc» или «https://www.youtube.com/watch?v=abc» → адрес плеера. null – не YouTube. */
-export function youTubeEmbedUrl(url: string): string | null {
+function videoId(url: string): string | null {
   try {
     const parsed = new URL(url);
     const host = parsed.hostname.replace(/^www\./, "");
@@ -10,8 +9,18 @@ export function youTubeEmbedUrl(url: string): string | null {
     if (host === "youtube.com" || host === "m.youtube.com") {
       id = parsed.searchParams.get("v") ?? parsed.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1] ?? null;
     }
-    return id ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}` : null;
+    return id && /^[a-zA-Z0-9_-]+$/.test(id) ? id : null;
   } catch {
     return null;
   }
+}
+
+export function youTubeEmbedUrl(url: string): string | null {
+  const id = videoId(url);
+  return id ? `https://www.youtube-nocookie.com/embed/${id}` : null;
+}
+
+export function youTubeThumbnailUrl(url: string): string | null {
+  const id = videoId(url);
+  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null;
 }

@@ -3,7 +3,9 @@
 import { Play, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { youTubeEmbedUrl } from "@/shared/lib/youtube";
+import { youTubeEmbedUrl, youTubeThumbnailUrl } from "@/shared/lib/youtube";
+
+import { VideoCover } from "./video-cover";
 
 type YouTubeApi = {
   Player: new (
@@ -62,6 +64,7 @@ export function FullscreenVideo({ videoUrl, title }: { videoUrl?: string | null;
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const embed = videoUrl ? youTubeEmbedUrl(videoUrl) : null;
+  const cover = videoUrl ? youTubeThumbnailUrl(videoUrl) : null;
 
   function closeVideo() {
     dialog.current?.close();
@@ -127,15 +130,18 @@ export function FullscreenVideo({ videoUrl, title }: { videoUrl?: string | null;
     <>
       <button
         type="button"
-        className="flex aspect-video w-full items-center justify-center gap-2 rounded-2xl bg-foreground/5 px-4 text-primary"
+        className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-foreground/5 px-4 text-primary"
         onClick={() => {
           dialog.current?.showModal();
           setFailed(false);
           setPlaying(true);
         }}
       >
-        <Play aria-hidden className="size-5 shrink-0" />
-        <span className="type-block">{title}</span>
+        <VideoCover src={cover} className="absolute inset-0 size-full object-cover" />
+        <span className="relative flex items-center gap-2 rounded-full bg-background/90 px-4 py-2">
+          <Play aria-hidden className="size-5 shrink-0" />
+          <span className="type-block">{title}</span>
+        </span>
       </button>
       <dialog
         ref={dialog}

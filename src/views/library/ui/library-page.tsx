@@ -10,6 +10,8 @@ import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { typograph } from "@/shared/lib/typograph";
 import { cn } from "@/shared/lib/utils";
+import { youTubeThumbnailUrl } from "@/shared/lib/youtube";
+import { VideoCover } from "@/shared/ui/video-cover";
 import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
 import { BackButton } from "@/shared/ui/back-button";
 import { GlassCard } from "@/shared/ui/glass-card";
@@ -20,12 +22,12 @@ import { readMarks, type ReaderMark } from "./reader-marks";
 import { writePlace } from "./reader-place";
 import { ReaderScreen } from "./reader-screen";
 
-type LibraryPictures = { elementId: ElementId; main: { url: string } | null; element: { url: string } | null; practice: { url: string }[] };
+export type LibraryPictures = { elementId: ElementId; main: { url: string } | null; element: { url: string } | null; practice: { url: string }[] };
 
 type PracticeKind = "video" | "audio" | "text";
 type PracticeRow = { id: string; title: string; kind: PracticeKind };
 
-type LibraryCatalog = {
+export type LibraryCatalog = {
   elements: {
     id: string;
     videoUrl: string | null;
@@ -165,6 +167,8 @@ function LibraryRow({
 
 function LibraryHome({
   elementId,
+  imageSrc,
+  videoUrl,
   onElement,
   onPractice,
   onAllPractices,
@@ -174,6 +178,8 @@ function LibraryHome({
   bookCovers = {},
 }: {
   elementId: ElementId;
+  imageSrc?: string;
+  videoUrl?: string | null;
   onElement: () => void;
   onPractice: (title: string) => void;
   onAllPractices: () => void;
@@ -185,16 +191,16 @@ function LibraryHome({
   const element = getElement(elementId);
 
   return (
-    <ScreenLayout variant="page" background="11_library" title="Библиотека">
+    <ScreenLayout variant="page" background="11_water" imageSrc={imageSrc} title="Библиотека">
       <GlassCard className="p-5">
         <button type="button" className="block w-full text-left" onClick={onElement}>
           <span className="block type-section text-foreground">Стихия {element.genitive}</span>
           <span className="mt-2 block type-secondary text-muted-foreground">{element.period}</span>
           <span className="relative mt-4 block aspect-video overflow-hidden rounded-2xl">
-            <img
-              src={backgroundSrc("11_library")}
-              alt=""
-              className="size-full object-cover object-[center_12%]"
+            <VideoCover
+              src={videoUrl ? youTubeThumbnailUrl(videoUrl) : null}
+              fallback={imageSrc ? appPath(imageSrc) : backgroundSrc("11_water")}
+              className="size-full object-cover"
             />
             <span className="absolute inset-0 flex items-center justify-center">
               <span className="flex size-12 items-center justify-center rounded-full bg-background/85 text-primary shadow-[0_2px_8px_rgb(41_44_40/0.12)]">
@@ -481,24 +487,28 @@ function BookmarkScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: s
 }
 
 /** Заглавная – список. Читалка открывается из раздела «Книги». */
-export function LibraryPage() {
+export function LibraryPage({ initialPictures = null, initialCatalog = null }: {
+  initialPictures?: LibraryPictures | null;
+  initialCatalog?: LibraryCatalog | null;
+}) {
   const [view, setView] = useState<View>({ name: "home" });
-  const [pictures, setPictures] = useState<LibraryPictures | null>(null);
-  const [catalog, setCatalog] = useState<LibraryCatalog | null>(null);
+  const [loadedPictures, setPictures] = useState<LibraryPictures | null>(null);
+  const [loadedCatalog, setCatalog] = useState<LibraryCatalog | null>(null);
+  const pictures = initialPictures ?? loadedPictures;
+  const catalog = initialCatalog ?? loadedCatalog;
 
   useEffect(() => {
     if (isStaticPrototype) return;
-    request<LibraryPictures>("/api/element-images").then(setPictures).catch(() => setPictures(null));
-    request<LibraryCatalog>("/api/library/catalog")
-      .then(setCatalog)
-      .catch(() => setCatalog(null));
-  }, []);
+    if (!initialPictures) request<LibraryPictures>("/api/element-images").then(setPictures).catch(() => setPictures(null));
+    if (!initialCatalog) request<LibraryCatalog>("/api/library/catalog").then(setCatalog).catch(() => setCatalog(null));
+  }, [initialPictures, initialCatalog]);
 
   const practices = catalog?.practices.length
     ? catalog.practices
     : libraryPractices.map((practice) => ({ ...practice, body: "", videoUrl: null, imageUrl: undefined }));
   const elementId = pictures?.elementId ?? currentElementId;
   const elementPage = catalog?.elements.find((item) => item.id === elementId) ?? null;
+  const elementBackground = pictures?.element?.url ?? pictures?.main?.url;
   const bookCovers = Object.fromEntries(
     (catalog?.books ?? []).flatMap((book) => (book.coverUrl ? [[book.id, book.coverUrl] as const] : [])),
   );
@@ -508,7 +518,7 @@ export function LibraryPage() {
     if (!book) return null;
     return <ReaderScreen book={book} onBack={() => setView({ name: "books" })} />;
   }
-  if (view.name === "element") return <ElementScreen elementId={elementId} imageSrc={pictures?.element?.url ?? pictures?.main?.url} page={elementPage} onBack={() => setView({ name: "home" })} />;
+  if (view.name === "element") return <ElementScreen elementId={elementId} imageSrc={elementBackground} page={elementPage} onBack={() => setView({ name: "home" })} />;
   if (view.name === "practices") {
     return (
       <PracticeList
@@ -561,6 +571,8 @@ export function LibraryPage() {
   return (
     <LibraryHome
       elementId={elementId}
+      imageSrc={elementBackground}
+      videoUrl={elementPage?.videoUrl}
       onElement={() => setView({ name: "element" })}
       onPractice={(id) => setView({ name: "practice", id, back: "home" })}
       onAllPractices={() => setView({ name: "practices" })}
