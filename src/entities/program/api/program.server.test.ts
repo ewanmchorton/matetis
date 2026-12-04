@@ -66,6 +66,18 @@ beforeEach(async () => {
 });
 
 describe("Наполнение программы", () => {
+  it("сохранённое видео «Целительные звуки» доступно в вечерней практике с 4-го дня", async () => {
+    const input = { title: "Целительные звуки", frequency: "daily", daypart: "evening", opensOnDay: 4 };
+    const row = await savePractice(manager, input);
+    expect((await getMyProgram(anna, day(1))).evening).toHaveLength(0);
+    expect((await getMyProgram(anna, day(4))).evening[0]).toMatchObject({ hasVideo: false, videoUrl: null });
+    await savePractice(manager, { ...input, id: row.id, videoUrl: "https://youtu.be/abcd1234_ef" });
+    expect((await getMyProgram(anna, day(4))).evening[0]).toMatchObject({
+      hasVideo: true,
+      videoUrl: "https://youtu.be/abcd1234_ef",
+    });
+  });
+
   it("новый текст ежедневной практики появляется в программе, а прикреплённое аудио сохраняется", async () => {
     const input = { title: "Внутренняя улыбка", frequency: "daily", daypart: "morning", body: "Первый текст" };
     const row = await savePractice(manager, input);

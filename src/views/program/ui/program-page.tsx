@@ -189,6 +189,7 @@ export function ProgramPage() {
                     key={practice.id}
                     title={practice.title}
                     meta={weeklyMeta(practice)}
+                    href={practice.hasVideo ? `${routes.practice}/${practice.id}` : undefined}
                     done={Boolean(practice.doneOn)}
                     onDone={(done) => void setDone([practice.id], done)}
                   />

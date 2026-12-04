@@ -7,6 +7,7 @@ import { Bookmark, BookOpen, ChevronRight, Headphones, Play, Video } from "lucid
 import { currentElementId, getElement, getElementGuide, type ElementId } from "@/entities/element";
 import { formatLabel, readableBooks } from "@/entities/library/model/readable-books";
 import { request } from "@/shared/api/request";
+import { useContentRefresh } from "@/shared/lib/use-content-refresh";
 import { isStaticPrototype } from "@/shared/config/env";
 import { typograph } from "@/shared/lib/typograph";
 import { cn } from "@/shared/lib/utils";
@@ -35,7 +36,7 @@ export type LibraryCatalog = {
     books: { id: string; title: string; author: string | null; coverUrl: string | null }[];
     films: { id: string; title: string; year: number | null; coverUrl: string | null }[];
   }[];
-  practices: { id: string; title: string; kind: PracticeKind; imageUrl?: string; body: string; videoUrl: string | null; hasAudio: boolean }[];
+  practices: { id: string; title: string; kind: PracticeKind; imageUrl?: string; body: string; videoUrl: string | null; hasAudio: boolean; audioVersion?: string }[];
   books: { id: string; coverUrl: string | null }[];
 };
 const libraryPractices = [
@@ -321,6 +322,7 @@ function PracticeScreen({
   body,
   kind,
   videoUrl,
+  audioSrc,
   imageUrl,
   backgroundUrl,
   onBack,
@@ -329,6 +331,7 @@ function PracticeScreen({
   body?: string;
   kind: PracticeKind;
   videoUrl?: string | null;
+  audioSrc?: string;
   imageUrl?: string;
   backgroundUrl?: string;
   onBack: () => void;
@@ -348,7 +351,9 @@ function PracticeScreen({
           <FullscreenVideo videoUrl={videoUrl} title={title} />
         </GlassCard>
       ) : kind === "audio" ? (
-        <AudioPlayer durationSeconds={5 * 60} />
+        audioSrc ? <AudioPlayer key={audioSrc} src={audioSrc} /> : isStaticPrototype ? <AudioPlayer durationSeconds={5 * 60} /> : (
+          <GlassCard><p className="type-body text-muted-foreground">Запись пока не добавлена.</p></GlassCard>
+        )
       ) : imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- файл доступен с cookie ученика
         <img src={appPath(imageUrl)} alt="" className="w-full rounded-2xl" />
@@ -492,20 +497,23 @@ export function LibraryPage({ initialPictures = null, initialCatalog = null }: {
   initialCatalog?: LibraryCatalog | null;
 }) {
   const [view, setView] = useState<View>({ name: "home" });
-  const [loadedPictures, setPictures] = useState<LibraryPictures | null>(null);
-  const [loadedCatalog, setCatalog] = useState<LibraryCatalog | null>(null);
-  const pictures = initialPictures ?? loadedPictures;
-  const catalog = initialCatalog ?? loadedCatalog;
+  const [pictures, setPictures] = useState(initialPictures);
+  const [catalog, setCatalog] = useState(initialCatalog);
 
-  useEffect(() => {
-    if (isStaticPrototype) return;
-    if (!initialPictures) request<LibraryPictures>("/api/element-images").then(setPictures).catch(() => setPictures(null));
-    if (!initialCatalog) request<LibraryCatalog>("/api/library/catalog").then(setCatalog).catch(() => setCatalog(null));
-  }, [initialPictures, initialCatalog]);
+  useContentRefresh(async (signal) => {
+    await Promise.allSettled([
+      request<LibraryPictures>("/api/element-images", { signal }).then((data) => {
+        if (!signal.aborted) setPictures(data);
+      }),
+      request<LibraryCatalog>("/api/library/catalog", { signal }).then((data) => {
+        if (!signal.aborted) setCatalog(data);
+      }),
+    ]);
+  }, "library", !initialPictures || !initialCatalog);
 
   const practices = catalog?.practices.length
     ? catalog.practices
-    : libraryPractices.map((practice) => ({ ...practice, body: "", videoUrl: null, imageUrl: undefined }));
+    : libraryPractices.map((practice) => ({ ...practice, body: "", videoUrl: null, imageUrl: undefined, hasAudio: false, audioVersion: undefined }));
   const elementId = pictures?.elementId ?? currentElementId;
   const elementPage = catalog?.elements.find((item) => item.id === elementId) ?? null;
   const elementBackground = pictures?.element?.url ?? pictures?.main?.url;
@@ -554,13 +562,18 @@ export function LibraryPage({ initialPictures = null, initialCatalog = null }: {
     const position = practices.findIndex((item) => item.id === view.id);
     const practice = practices[position];
     const backgrounds = pictures?.practice ?? [];
-    if (!practice) return null;
+    if (!practice) return (
+      <ScreenLayout variant="page" title="Практика недоступна" clearNav
+        actions={<BackButton onClick={() => setView(back === "practices" ? { name: "practices" } : { name: "home" })} />}
+      />
+    );
     return (
       <PracticeScreen
         title={practice.title}
         body={practice.body}
         kind={practice.kind}
         videoUrl={practice.videoUrl}
+        audioSrc={practice.hasAudio ? appPath(`/api/library/practice-audio/${encodeURIComponent(practice.id)}${practice.audioVersion ? `?v=${encodeURIComponent(practice.audioVersion)}` : ""}`) : undefined}
         imageUrl={practice.imageUrl}
         backgroundUrl={backgrounds.length ? backgrounds[position % backgrounds.length].url : undefined}
         onBack={() => setView(back === "practices" ? { name: "practices" } : { name: "home" })}

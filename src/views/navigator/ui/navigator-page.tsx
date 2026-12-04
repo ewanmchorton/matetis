@@ -9,6 +9,7 @@ import type { NavigatorToday } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { routes } from "@/shared/config/routes";
+import { useContentRefresh } from "@/shared/lib/use-content-refresh";
 import { typograph } from "@/shared/lib/typograph";
 import { BackButton } from "@/shared/ui/back-button";
 import { Button } from "@/shared/ui/button";
@@ -49,21 +50,18 @@ const partTitleClass = "font-display text-[26px] leading-[1.2] font-medium text-
 /** Экран навигатора дня: часть послания (на 7-й день – послание полностью), источник, задание, «Прочитано». */
 export function NavigatorPage() {
   const router = useRouter();
-  const [state, setState] = useState<State>({ status: "loading" });
+  const [state, setState] = useState<State>(() => isStaticPrototype ? { status: "ready", navigator: demoProgram().navigator } : { status: "loading" });
   const [sourceOpen, setSourceOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
-  useEffect(() => {
-    if (isStaticPrototype) {
-      // На GitHub Pages сервера нет – показываем послание-пример.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setState({ status: "ready", navigator: demoProgram().navigator });
-      return;
+  useContentRefresh(async (signal) => {
+    try {
+      const navigator = await request<NavigatorToday | null>("/api/program/navigator", { signal });
+      if (!signal.aborted) setState({ status: "ready", navigator });
+    } catch (error) {
+      if (!signal.aborted) setState((current) => current.status === "ready" ? current : { status: "error", message: (error as Error).message });
     }
-    request<NavigatorToday | null>("/api/program/navigator")
-      .then((navigator) => setState({ status: "ready", navigator }))
-      .catch((loadError: Error) => setState({ status: "error", message: loadError.message }));
-  }, []);
+  }, "navigator");
 
   useEffect(() => {
     if (!sourceOpen) return;

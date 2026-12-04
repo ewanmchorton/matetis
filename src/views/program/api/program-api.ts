@@ -16,6 +16,7 @@ import { loadMyProgram, programDeviceTimeZone, rememberedProgram, seedProgram } 
 import type { MyProgram } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
+import { useContentRefresh } from "@/shared/lib/use-content-refresh";
 
 export type ProgramState =
   | { status: "loading" }
@@ -64,7 +65,6 @@ export function useMyProgram() {
     if (initial) seedProgram(initial.program);
     const program = rememberedProgram();
     if (!program) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setState({ status: "ready", program });
     if (initial) setCompanionScreen(initial.companionScreen);
   }, [initial]);
@@ -87,19 +87,22 @@ export function useMyProgram() {
   };
 
   useEffect(() => {
-    if (initial) {
-      // Сервер уже прислал программу. Пересчитываем её, только если изменился часовой пояс.
-      const zone = programDeviceTimeZone();
-      if (!zone || zone === initial.program.timeZone) return;
-      loadMyProgram(zone)
-        .then((program) => setState({ status: "ready", program }))
-        .catch(() => undefined);
-      return;
+    if (initial) return;
+    void loadCompanionScreen().then(setCompanionScreen);
+    if (isStaticPrototype) void loadMyProgram().then((program) => setState({ status: "ready", program }));
+  }, [initial]);
+
+  useContentRefresh(async (signal) => {
+    const zone = programDeviceTimeZone();
+    const savedZone = rememberedProgram()?.timeZone;
+    try {
+      const program = await loadMyProgram(zone === savedZone ? "" : zone, signal);
+      if (!signal.aborted) setState({ status: "ready", program });
+    } catch (error) {
+      if (signal.aborted) return;
+      setState((current) => current.status === "ready" ? current : { status: "error", message: (error as Error).message });
     }
-    // Загрузка при открытии экрана: состояние меняется после ответа сервера.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void reload();
-  }, [initial, reload]);
+  }, "program");
 
   async function run(action: () => Promise<unknown>) {
     // На GitHub Pages сервера нет: отметки живут только на экране.

@@ -29,7 +29,7 @@ describe("Обложки библиотеки", () => {
       .find((element) => element.id === "metal")
       ?.films.find((item) => item.id === film?.id);
     files.push(`recommendation-${film?.id}.png`);
-    expect(saved?.coverUrl).toBe(`/api/library/cover/recommendation/${film?.id}`);
+    expect(saved?.coverUrl).toContain(`/api/library/cover/recommendation/${film?.id}?v=`);
     const picture = await readLibraryCover("recommendation", film?.id ?? "");
     expect(picture?.type).toBe("image/png");
     expect(picture?.data.byteLength).toBe(4);
@@ -37,7 +37,7 @@ describe("Обложки библиотеки", () => {
     await saveBookCover(manager, { id: "antarova-epub", file: png });
     files.push("book-antarova-epub.png");
     const book = (await libraryCatalog()).books.find((item) => item.id === "antarova-epub");
-    expect(book?.coverUrl).toBe("/api/library/cover/book/antarova-epub");
+    expect(book?.coverUrl).toContain("/api/library/cover/book/antarova-epub?v=");
     expect((await readLibraryCover("book", "antarova-epub"))?.data.byteLength).toBe(4);
 
     await deleteRecommendation(manager, film?.id);
@@ -63,7 +63,7 @@ it("текстовую практику можно сохранить без к�
     expect(practice.imageUrl).toBeUndefined();
     await saveLibraryPractice(manager, { ...input, id, image: png });
     expect((await libraryCatalog()).practices.find((item) => item.id === id)?.imageUrl)
-      .toBe(`/api/library/practice-image/${id}`);
+      .toContain(`/api/library/practice-image/${id}?v=`);
     expect((await readPracticeImage(id))?.data.byteLength).toBe(4);
     await saveLibraryPractice(manager, { ...input, id, removeImage: "1" });
     expect(await readPracticeImage(id)).toBeNull();

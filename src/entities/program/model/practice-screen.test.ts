@@ -24,6 +24,11 @@ describe("экран практики", () => {
     );
   });
 
+  it("ежедневная практика с видео открывается на своём экране", () => {
+    const practice = { ...demoProgram().morning[1], hasVideo: true, videoUrl: "https://youtu.be/abcd1234_ef" };
+    expect(opensPracticeScreen(practice)).toBe(true);
+  });
+
   it("внутренняя улыбка открывается с плеером, мини-зарядка – не открывается", () => {
     const [smile, exercise] = demoProgram().morning;
     expect(isAudioPractice(smile)).toBe(true);

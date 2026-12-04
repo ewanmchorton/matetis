@@ -37,13 +37,13 @@ export function programDeviceTimeZone() {
   }
 }
 
-export function loadMyProgram(zone = programDeviceTimeZone()) {
+export function loadMyProgram(zone = programDeviceTimeZone(), signal?: AbortSignal) {
   const remember = (program: MyProgram) => {
     remembered = program;
     return program;
   };
   if (isStaticPrototype) return Promise.resolve(remember(demoProgram()));
-  return request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`).then(remember);
+  return request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`, { signal }).then(remember);
 }
 
 export function programAudioSrc(practiceId: string) {

@@ -21,7 +21,7 @@ export async function withUser(handler: (user: SignedInUser) => Promise<unknown>
     return NextResponse.json({ code: "unauthorized", message: "Нужно войти" }, { status: 401 });
   }
   try {
-    return NextResponse.json(await handler(user));
+    return NextResponse.json(await handler(user), { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     if (error instanceof AppError) {
       const status = forbiddenCodes.has(error.code) ? 403 : 400;

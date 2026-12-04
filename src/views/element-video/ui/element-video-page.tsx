@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { getElement } from "@/entities/element";
-import { loadMyProgram } from "@/entities/program";
+import { demoProgram, loadMyProgram } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
+import { isStaticPrototype } from "@/shared/config/env";
 import { routes } from "@/shared/config/routes";
+import { useContentRefresh } from "@/shared/lib/use-content-refresh";
 import { typograph } from "@/shared/lib/typograph";
 import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
 import { BackButton } from "@/shared/ui/back-button";
@@ -20,14 +22,17 @@ type State = { status: "loading" } | { status: "error"; message: string } | { st
 /** Карточка видео по стихии: видео смотрят здесь, «Просмотрено» убирает его из «На стихию». */
 export function ElementVideoPage() {
   const router = useRouter();
-  const [state, setState] = useState<State>({ status: "loading" });
+  const [state, setState] = useState<State>(() => isStaticPrototype ? { status: "ready", program: demoProgram() } : { status: "loading" });
   const [pending, setPending] = useState(false);
 
-  useEffect(() => {
-    loadMyProgram()
-      .then((program) => setState({ status: "ready", program }))
-      .catch((loadError: Error) => setState({ status: "error", message: loadError.message }));
-  }, []);
+  useContentRefresh(async (signal) => {
+    try {
+      const program = await loadMyProgram("", signal);
+      if (!signal.aborted) setState({ status: "ready", program });
+    } catch (error) {
+      if (!signal.aborted) setState((current) => current.status === "ready" ? current : { status: "error", message: (error as Error).message });
+    }
+  }, "element-video");
 
   const program = state.status === "ready" ? state.program : null;
   const video = program?.elementVideo ?? null;

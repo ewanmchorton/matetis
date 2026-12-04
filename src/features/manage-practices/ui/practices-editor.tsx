@@ -251,6 +251,7 @@ export function PracticesEditor({ frequency }: { frequency: Frequency }) {
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (isStaticPrototype) return;
@@ -272,6 +273,7 @@ export function PracticesEditor({ frequency }: { frequency: Frequency }) {
 
   function open(item: Practice) {
     setError(null);
+    setNotice(null);
     if (openId === item.id) return close();
     setOpenId(item.id);
     setDraft({ ...item, videoUrl: item.videoUrl ?? "" });
@@ -279,6 +281,7 @@ export function PracticesEditor({ frequency }: { frequency: Frequency }) {
 
   function startNew() {
     setError(null);
+    setNotice(null);
     setOpenId("new");
     setDraft(emptyDraft(frequency, practices.length + 1));
   }
@@ -293,8 +296,10 @@ export function PracticesEditor({ frequency }: { frequency: Frequency }) {
     if (!draft) return;
     setPending(true);
     setError(null);
+    setNotice(null);
     try {
       await request("/api/admin/practices", { method: "POST", body: JSON.stringify(draft) });
+      setNotice(`«${draft.title}» сохранена. Открывается с ${draft.opensOnDay}-го дня программы.`);
       close();
       load();
     } catch (saveError) {
@@ -491,6 +496,7 @@ export function PracticesEditor({ frequency }: { frequency: Frequency }) {
           {state.message}
         </p>
       )}
+      {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

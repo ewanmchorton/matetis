@@ -16,9 +16,11 @@ import type { ProgramPractice } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { routes } from "@/shared/config/routes";
+import { useContentRefresh } from "@/shared/lib/use-content-refresh";
 import { typograph } from "@/shared/lib/typograph";
 import { BackButton } from "@/shared/ui/back-button";
 import { Button } from "@/shared/ui/button";
+import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
@@ -48,32 +50,46 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
 
   useLayoutEffect(() => {
     const practice = rememberedPractice(practiceId);
-    if (!practice) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!practice) {
+      if (isStaticPrototype) void loadMyProgram().then(() => {
+        const demo = rememberedPractice(practiceId);
+        if (demo) setState({ status: "ready", practice: demo, imageSrc: null });
+        else setState({ status: "error", message: "Практика не найдена" });
+      });
+      return;
+    }
     setState({ status: "ready", practice, imageSrc: null });
   }, [practiceId]);
 
+  useContentRefresh(async (signal) => {
+    try {
+      const program = await loadMyProgram("", signal);
+      if (signal.aborted) return;
+      const practices = [...program.morning, ...program.evening, ...program.weekly, ...program.awareness];
+      const position = practices.findIndex((item) => item.id === practiceId);
+      const practice = practices[position];
+      if (!practice) {
+        setState({ status: "error", message: "Практика сейчас недоступна" });
+        return;
+      }
+      const backgrounds = program.backgrounds.practice;
+      setState({ status: "ready", practice, imageSrc: backgrounds.length ? backgrounds[position % backgrounds.length] : null });
+    } catch (error) {
+      if (!signal.aborted) setState((current) => current.status === "ready" ? current : { status: "error", message: (error as Error).message });
+    }
+  }, practiceId);
+
+  const withNotes = state.status === "ready" && isThinkingPractice(state.practice);
   useEffect(() => {
-    // На GitHub Pages сервера нет: заметки не хранятся, поле пустое.
-    loadMyProgram()
-      .then(async (program) => {
-        const practices = [...program.morning, ...program.evening, ...program.weekly, ...program.awareness];
-        const position = practices.findIndex((item) => item.id === practiceId);
-        const practice = practices[position];
-        if (!practice) throw new Error("Практика не найдена");
-        const backgrounds = program.backgrounds.practice;
-        setState({
-          status: "ready",
-          practice,
-          imageSrc: backgrounds.length ? backgrounds[position % backgrounds.length] : null,
-        });
-        if (!isThinkingPractice(practice) || isStaticPrototype) return;
-        const saved = await request<{ text: string }>(notePath);
-        setNote(saved.text);
-        setSavedNote(saved.text);
-      })
-      .catch((loadError: Error) => setState({ status: "error", message: loadError.message }));
-  }, [notePath, practiceId]);
+    if (!withNotes || isStaticPrototype) return;
+    const controller = new AbortController();
+    request<{ text: string }>(notePath, { signal: controller.signal }).then((saved) => {
+      if (controller.signal.aborted) return;
+      setNote(saved.text);
+      setSavedNote(saved.text);
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [notePath, withNotes]);
 
   const practice = state.status === "ready" ? state.practice : null;
   const withAudio = practice ? isAudioPractice(practice) : false;
@@ -138,6 +154,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
           </p>
         </GlassCard>
       )}
+      {practice?.videoUrl && <FullscreenVideo videoUrl={practice.videoUrl} title={`Смотреть «${practice.title}»`} />}
       {practice && reading && (
         <GlassCard className="bg-background/80">
           <p className="type-body whitespace-pre-line text-foreground">{typograph(practice.body)}</p>
@@ -160,14 +177,14 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
           )}
         </>
       )}
-      {practice && !reading && !withAudio && (
+      {practice && !reading && !withAudio && practice.body && (
+        <GlassCard className="bg-background/80">
+          <p className="type-body text-foreground">{typograph(practice.body)}</p>
+        </GlassCard>
+      )}
+      {withNotes && (
         <>
-          <GlassCard className="space-y-4 bg-background/80">
-            {practice.body && <p className="type-body text-foreground">{typograph(practice.body)}</p>}
-            <label htmlFor="practice-note" className="block type-secondary text-muted-foreground">
-              Заметки для себя
-            </label>
-          </GlassCard>
+          <label htmlFor="practice-note" className="block type-secondary text-muted-foreground">Заметки для себя</label>
           <textarea
             id="practice-note"
             className="min-h-40 w-full resize-none rounded-3xl border border-white/60 bg-background/70 p-5 type-body text-foreground backdrop-blur-[6px] outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"

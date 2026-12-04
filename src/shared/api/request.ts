@@ -10,6 +10,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const payload = init?.body;
   const response = await fetch(appPath(path), {
+    cache: "no-store",
     ...init,
     headers: payload instanceof FormData ? init?.headers : { "Content-Type": "application/json", ...init?.headers },
   });

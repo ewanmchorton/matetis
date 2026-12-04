@@ -1,6 +1,6 @@
 // Разделы библиотеки: страница стихии, редкие практики и уже лежащие на диске книги.
 import { randomUUID } from "node:crypto";
-import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -58,6 +58,7 @@ export type LibraryPracticeItem = {
   body: string;
   videoUrl: string | null;
   hasAudio: boolean;
+  audioVersion?: string;
   imageUrl?: string;
 };
 
@@ -107,8 +108,11 @@ async function fileReady(file: string) {
   }
 }
 
-function coverAddress(kind: "recommendation" | "book", id: string) {
-  return `/api/library/cover/${kind}/${id}`;
+async function coverAddress(kind: "recommendation" | "book", id: string, fileName?: string | null) {
+  const full = fileName && coverFile(fileName);
+  if (!full) return null;
+  const file = await stat(full).catch(() => null);
+  return file ? `/api/library/cover/${kind}/${id}?v=${file.mtimeMs}` : null;
 }
 
 function imageType(fileName: string) {
@@ -126,7 +130,7 @@ function coverFile(fileName: string) {
 /** Книги, которые уже лежат в библиотеке. Новые файлы сюда не добавляются этой функцией. */
 export async function listLibraryBooks(): Promise<LibraryBookItem[]> {
   const covers = await db.select().from(libraryBookCover);
-  const covered = new Set(covers.map((row) => row.bookId));
+  const covered = new Map(covers.map((row) => [row.bookId, row.fileName]));
   return Promise.all(
     readableBooks.map(async (book) => ({
       id: book.id,
@@ -134,7 +138,7 @@ export async function listLibraryBooks(): Promise<LibraryBookItem[]> {
       author: book.author,
       format: book.format,
       ready: await fileReady(book.file),
-      coverUrl: covered.has(book.id) ? coverAddress("book", book.id) : null,
+      coverUrl: await coverAddress("book", book.id, covered.get(book.id)),
     })),
   );
 }
@@ -147,24 +151,24 @@ export async function libraryCatalog() {
     db.select().from(libraryPractice).orderBy(asc(libraryPractice.position)),
     listLibraryBooks(),
   ]);
-  const elements: LibraryElementPage[] = elementIds.map((id) => {
+  const elements: LibraryElementPage[] = await Promise.all(elementIds.map(async (id) => {
     const video = videos.find((item) => item.slot === id);
     const rows = recommendations.filter((item) => item.elementId === id);
-    const toItem = (row: (typeof rows)[number]): LibraryRecommendation => ({
+    const toItem = async (row: (typeof rows)[number]): Promise<LibraryRecommendation> => ({
       id: row.id,
       title: row.title,
       author: row.author,
       year: row.year,
-      coverUrl: row.coverPath ? coverAddress("recommendation", row.id) : null,
+      coverUrl: await coverAddress("recommendation", row.id, row.coverPath),
     });
     return {
       id,
       videoUrl: video?.videoUrl ?? null,
       body: video?.body ?? "",
-      books: rows.filter((item) => item.kind === "book").map(toItem),
-      films: rows.filter((item) => item.kind === "film").map(toItem),
+      books: await Promise.all(rows.filter((item) => item.kind === "book").map(toItem)),
+      films: await Promise.all(rows.filter((item) => item.kind === "film").map(toItem)),
     };
-  });
+  }));
   const welcome = videos.find((item) => item.slot === "welcome");
   const practiceItems: LibraryPracticeItem[] = [
     {
@@ -182,7 +186,8 @@ export async function libraryCatalog() {
       body: item.body,
       videoUrl: item.videoUrl,
       hasAudio: Boolean(item.audioPath),
-      imageUrl: item.kind === "text" && item.imagePath ? `/api/library/practice-image/${item.id}` : undefined,
+      audioVersion: item.audioPath ?? undefined,
+      imageUrl: item.kind === "text" && item.imagePath ? `/api/library/practice-image/${item.id}?v=${encodeURIComponent(item.imagePath)}` : undefined,
     })),
   ];
   return { elements, practices: practiceItems, books };
