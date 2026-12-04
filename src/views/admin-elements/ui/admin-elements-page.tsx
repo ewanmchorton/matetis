@@ -11,7 +11,8 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 
 type Picture = { id: string; url: string; position: number };
-type Pictures = { elementId: ElementId; main: Picture | null; practice: Picture[] };
+type Pictures = { elementId: ElementId; main: Picture | null; element: Picture | null; practice: Picture[] };
+type PictureKind = "main" | "element" | "practice";
 type Calendar = {
   elementId: ElementId;
   metalYear: number;
@@ -26,6 +27,7 @@ export function AdminElementsPage() {
   const [pictures, setPictures] = useState<Pictures[] | null>(isStaticPrototype ? previewElementPictures() : null);
   const [open, setOpen] = useState<ElementId | null>(isStaticPrototype ? "metal" : null);
   const [error, setError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<PictureKind | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -41,17 +43,26 @@ export function AdminElementsPage() {
 
   useEffect(load, [load]);
 
-  async function upload(elementId: ElementId, kind: "main" | "practice", file: File) {
+  async function upload(elementId: ElementId, kind: PictureKind, files: File[]) {
     setError(null);
-    const body = new FormData();
-    body.set("elementId", elementId);
-    body.set("kind", kind);
-    body.set("file", file);
+    setUploading(kind);
     try {
-      const next = await request<Pictures>("/api/admin/elements", { method: "POST", body });
-      setPictures((current) => current?.map((item) => (item.elementId === next.elementId ? next : item)) ?? [next]);
+      for (const file of files) {
+        const body = new FormData();
+        body.set("elementId", elementId);
+        body.set("kind", kind);
+        body.set("file", file);
+        try {
+          const next = await request<Pictures>("/api/admin/elements", { method: "POST", body });
+          setPictures((current) => current?.map((item) => (item.elementId === next.elementId ? next : item)) ?? [next]);
+        } catch (uploadError) {
+          throw new Error(`${file.name} – ${(uploadError as Error).message}`);
+        }
+      }
     } catch (uploadError) {
       setError((uploadError as Error).message);
+    } finally {
+      setUploading(null);
     }
   }
 
@@ -134,7 +145,8 @@ export function AdminElementsPage() {
                 {elementId === calendar.elementId ? " · сейчас" : ""}
               </span>
               <span className="text-xs text-muted-foreground">
-                {group?.main ? "основная есть" : "основной нет"}
+                {group?.main ? "главная есть" : "главной нет"}
+                {group?.element ? " · стихия есть" : " · стихии нет"}
                 {group?.practice.length ? ` · экранов практик ${group.practice.length}` : ""}
               </span>
             </button>
@@ -143,15 +155,21 @@ export function AdminElementsPage() {
                 {elementId === "metal" && (
                   <MetalDate year={calendar.metalYear} value={calendar.metalStartsOn} onSave={(day) => void saveMetal(day)} />
                 )}
+                {(["main", "element"] as const).map((kind) => {
+                  const picture = group[kind];
+                  const label = kind === "main" ? "Главная" : "Стихия";
+                  return (
+                    <div key={kind} className="flex flex-wrap items-end gap-3">
+                      {picture && <Thumb key={picture.id} picture={picture} onRemove={() => void remove(picture.id)} />}
+                      <FileButton
+                        label={uploading === kind ? "Загружаем…" : label}
+                        disabled={uploading !== null}
+                        onFiles={(files) => void upload(elementId, kind, files)}
+                      />
+                    </div>
+                  );
+                })}
                 <div className="space-y-2">
-                  <h2 className="font-medium">Основная картинка</h2>
-                  <div className="flex flex-wrap items-end gap-3">
-                    {group.main && <Thumb picture={group.main} onRemove={() => void remove(group.main!.id)} />}
-                    <FileButton label={group.main ? "Заменить" : "Выбрать картинку"} onFile={(file) => void upload(elementId, "main", file)} />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <h2 className="font-medium">Экраны практик</h2>
                   <div className="flex flex-wrap gap-3">
                     {group.practice.map((picture) => (
                       <div
@@ -170,7 +188,13 @@ export function AdminElementsPage() {
                       </div>
                     ))}
                   </div>
-                  <FileButton label="Добавить картинку" onFile={(file) => void upload(elementId, "practice", file)} />
+                  <FileButton
+                    label={uploading === "practice" ? "Загружаем…" : "Экраны для практик"}
+                    disabled={uploading !== null}
+                    multiple
+                    onFiles={(files) => void upload(elementId, "practice", files)}
+                  />
+                  <p className="text-sm text-muted-foreground">JPEG, PNG или WebP, до 8 МБ на файл.</p>
                 </div>
               </div>
             )}
@@ -204,10 +228,15 @@ function MetalDate({ year, value, onSave }: { year: number; value: string | null
 }
 
 function Thumb({ picture, onRemove }: { picture: Picture; onRemove: () => void }) {
+  const [failed, setFailed] = useState(false);
   return (
     <div className="relative">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={picture.url} alt="" className="h-28 w-20 rounded-xl object-cover" />
+      {failed ? (
+        <p className="flex h-28 w-20 items-end rounded-xl bg-muted p-2 text-xs">Фон не открылся</p>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- файл доступен с cookie сотрудника
+        <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${picture.url}`} alt="" className="h-28 w-20 rounded-xl object-cover" onError={() => setFailed(true)} />
+      )}
       <Button variant="ghost" size="icon" className="absolute top-1 right-1 size-8 bg-background/80" aria-label="Удалить картинку" onClick={onRemove}>
         <Trash2 />
       </Button>
@@ -215,18 +244,25 @@ function Thumb({ picture, onRemove }: { picture: Picture; onRemove: () => void }
   );
 }
 
-function FileButton({ label, onFile }: { label: string; onFile: (file: File) => void }) {
+function FileButton({ label, disabled, multiple, onFiles }: {
+  label: string;
+  disabled: boolean;
+  multiple?: boolean;
+  onFiles: (files: File[]) => void;
+}) {
   return (
-    <label className="inline-flex h-11 cursor-pointer items-center rounded-full border px-4 text-sm">
+    <label className="inline-flex h-11 cursor-pointer items-center rounded-full border px-4 text-sm focus-within:ring-2 has-disabled:opacity-50">
       {label}
       <input
         type="file"
         accept="image/jpeg,image/png,image/webp"
+        disabled={disabled}
+        multiple={multiple}
         className="sr-only"
         onChange={(event) => {
-          const file = event.target.files?.[0];
+          const files = Array.from(event.target.files ?? []);
           event.target.value = "";
-          if (file) onFile(file);
+          if (files.length) onFiles(files);
         }}
       />
     </label>

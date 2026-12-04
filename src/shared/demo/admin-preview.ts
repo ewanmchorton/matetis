@@ -64,6 +64,7 @@ export function previewElementPictures() {
   return getElements().map((element) => ({
     elementId: element.id as ElementId,
     main: null,
+    element: null,
     practice: [] as { id: string; url: string; position: number }[],
   }));
 }

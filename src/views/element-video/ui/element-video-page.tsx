@@ -47,7 +47,7 @@ export function ElementVideoPage() {
     <ScreenLayout
       variant="page"
       background="11_water"
-      imageSrc={program?.backgrounds.main}
+      imageSrc={program?.backgrounds.element ?? program?.backgrounds.main}
       title={program ? `Видео по стихии ${getElement(program.season.elementId).genitive}` : "Видео по стихии"}
       actions={
         <>

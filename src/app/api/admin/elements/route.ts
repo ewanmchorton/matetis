@@ -1,6 +1,7 @@
 // Картинки стихий для админки.
-// GET – все стихии. POST formData { elementId, kind: main | practice, file } – загрузить.
+// GET – все стихии. POST formData { elementId, kind: main | element | practice, file } – загрузить.
 // DELETE { id }. PUT { elementId, ids } – порядок экранов практик.
+import { AppError } from "@/shared/lib/app-error";
 import { readJsonObject, withUser } from "@/shared/api/route-helpers";
 import {
   deleteElementImage,
@@ -14,14 +15,16 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const form = await request.formData();
-  return withUser((user) =>
-    saveElementImage(user.id, {
+  return withUser(async (user) => {
+    const form = await request.formData().catch(() => {
+      throw new AppError("invalid_upload", "Не удалось прочитать файл. Выберите картинку ещё раз.");
+    });
+    return saveElementImage(user.id, {
       elementId: form.get("elementId"),
       kind: form.get("kind"),
       file: form.get("file"),
-    }),
-  );
+    });
+  });
 }
 
 export async function DELETE(request: Request) {

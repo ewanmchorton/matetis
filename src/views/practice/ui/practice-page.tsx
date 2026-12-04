@@ -27,7 +27,7 @@ import { AudioPlayer } from "./audio-player";
 type State =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ready"; practice: ProgramPractice; practiceImages: string[]; programDay: number };
+  | { status: "ready"; practice: ProgramPractice; imageSrc: string | null };
 
 const daypartNames = { morning: "Утро", evening: "Вечер" } as const;
 
@@ -50,22 +50,22 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
     const practice = rememberedPractice(practiceId);
     if (!practice) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState({ status: "ready", practice, practiceImages: [], programDay: 1 });
+    setState({ status: "ready", practice, imageSrc: null });
   }, [practiceId]);
 
   useEffect(() => {
     // На GitHub Pages сервера нет: заметки не хранятся, поле пустое.
     loadMyProgram()
       .then(async (program) => {
-        const practice = [...program.morning, ...program.evening, ...program.weekly, ...program.awareness].find(
-          (item) => item.id === practiceId,
-        );
+        const practices = [...program.morning, ...program.evening, ...program.weekly, ...program.awareness];
+        const position = practices.findIndex((item) => item.id === practiceId);
+        const practice = practices[position];
         if (!practice) throw new Error("Практика не найдена");
+        const backgrounds = program.backgrounds.practice;
         setState({
           status: "ready",
           practice,
-          practiceImages: program.backgrounds.practice,
-          programDay: program.programDay,
+          imageSrc: backgrounds.length ? backgrounds[position % backgrounds.length] : null,
         });
         if (!isThinkingPractice(practice) || isStaticPrototype) return;
         const saved = await request<{ text: string }>(notePath);
@@ -78,10 +78,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   const practice = state.status === "ready" ? state.practice : null;
   const withAudio = practice ? isAudioPractice(practice) : false;
   const reading = practice ? isAwarenessPractice(practice) : false;
-  const practiceImages = state.status === "ready" ? state.practiceImages : [];
-  const practiceImage = practiceImages.length
-    ? practiceImages[((state.status === "ready" ? state.programDay : 1) - 1) % practiceImages.length]
-    : null;
+  const practiceImage = state.status === "ready" ? state.imageSrc : null;
 
   // Пока практики нет, не рисуем экран: иначе на миг вспыхивает чужой фон и заголовок «Практика».
   if (state.status === "loading") return null;

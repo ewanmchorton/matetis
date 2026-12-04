@@ -355,7 +355,7 @@ export type MyProgram = {
   elementVideo: (LibraryVideo & { seen: boolean }) | null;
   person: { name: string; typeName: string | null };
   /** Картинки текущей стихии. Пусто – на экране остаётся прежний фон из проекта. */
-  backgrounds: { main: string | null; practice: string[] };
+  backgrounds: { main: string | null; element: string | null; practice: string[] };
 };
 
 type LibraryVideo = { videoUrl: string; body: string };
@@ -433,7 +433,7 @@ export async function getMyProgram(userId: string, now = new Date()): Promise<My
     welcomeVideo: video("welcome"),
     elementVideo: elementVideo && { ...elementVideo, seen: Boolean(elementSeen) },
     person: { name: person.name, typeName: person.typeName },
-    backgrounds: { main: pictures.main?.url ?? null, practice: pictures.practice.map((picture) => picture.url) },
+    backgrounds: { main: pictures.main?.url ?? null, element: pictures.element?.url ?? null, practice: pictures.practice.map((picture) => picture.url) },
   };
 }
 

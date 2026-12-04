@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Bookmark, BookOpen, ChevronRight, Headphones, Play, Video } from "lucide-react";
 
-import { currentElementId, getElement, getElementGuide } from "@/entities/element";
+import { currentElementId, getElement, getElementGuide, type ElementId } from "@/entities/element";
 import { formatLabel, readableBooks } from "@/entities/library/model/readable-books";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
@@ -18,6 +18,8 @@ import { AudioPlayer } from "@/views/practice/ui/audio-player";
 import { readMarks, type ReaderMark } from "./reader-marks";
 import { writePlace } from "./reader-place";
 import { ReaderScreen } from "./reader-screen";
+
+type LibraryPictures = { elementId: ElementId; main: { url: string } | null; element: { url: string } | null; practice: { url: string }[] };
 
 type PracticeKind = "video" | "audio" | "text";
 type PracticeRow = { id: string; title: string; kind: PracticeKind };
@@ -161,6 +163,7 @@ function LibraryRow({
 }
 
 function LibraryHome({
+  elementId,
   onElement,
   onPractice,
   onAllPractices,
@@ -169,6 +172,7 @@ function LibraryHome({
   practices = libraryPractices,
   bookCovers = {},
 }: {
+  elementId: ElementId;
   onElement: () => void;
   onPractice: (title: string) => void;
   onAllPractices: () => void;
@@ -177,7 +181,7 @@ function LibraryHome({
   practices?: PracticeRow[];
   bookCovers?: Record<string, string>;
 }) {
-  const element = getElement(currentElementId);
+  const element = getElement(elementId);
 
   return (
     <ScreenLayout variant="page" background="11_library" title="Библиотека">
@@ -239,9 +243,14 @@ function LibraryHome({
   );
 }
 
-function ElementScreen({ onBack, page }: { onBack: () => void; page?: LibraryCatalog["elements"][number] | null }) {
-  const element = getElement(currentElementId);
-  const guide = getElementGuide(currentElementId);
+function ElementScreen({ elementId, imageSrc, onBack, page }: {
+  elementId: ElementId;
+  imageSrc?: string;
+  onBack: () => void;
+  page?: LibraryCatalog["elements"][number] | null;
+}) {
+  const element = getElement(elementId);
+  const guide = getElementGuide(elementId);
   const videoUrl = page?.videoUrl;
   const videoTitle = guide?.videoTitle ?? `Видео по стихии ${element.genitive}`;
   const covers = page && (page.books.length > 0 || page.films.length > 0)
@@ -249,16 +258,9 @@ function ElementScreen({ onBack, page }: { onBack: () => void; page?: LibraryCat
         books: page.books.map((book) => ({ title: book.title, author: book.author ?? "", imageSrc: book.coverUrl })),
         films: page.films.map((film) => ({ title: film.title, imageSrc: film.coverUrl })),
       }
-    : currentElementId === "water"
+    : elementId === "water"
       ? waterRecommendations
       : { books: [], films: [] };
-  const [imageSrc, setImageSrc] = useState<string | null>(null);
-
-  useEffect(() => {
-    request<{ main: { url: string } | null }>("/api/element-images")
-      .then((pictures) => setImageSrc(pictures.main?.url ?? null))
-      .catch(() => setImageSrc(null));
-  }, []);
 
   return (
     <ScreenLayout
@@ -313,6 +315,7 @@ function PracticeScreen({
   kind,
   videoUrl,
   imageUrl,
+  backgroundUrl,
   onBack,
 }: {
   title: string;
@@ -320,12 +323,14 @@ function PracticeScreen({
   kind: PracticeKind;
   videoUrl?: string | null;
   imageUrl?: string;
+  backgroundUrl?: string;
   onBack: () => void;
 }) {
   return (
     <ScreenLayout
       variant="page"
       background={practiceBackground}
+      imageSrc={backgroundUrl}
       beforeTitle={<p className="type-caption text-muted-foreground">{kindLabel[kind]}</p>}
       title={title}
       clearNav
@@ -477,10 +482,12 @@ function BookmarkScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: s
 /** Заглавная – список. Читалка открывается из раздела «Книги». */
 export function LibraryPage() {
   const [view, setView] = useState<View>({ name: "home" });
+  const [pictures, setPictures] = useState<LibraryPictures | null>(null);
   const [catalog, setCatalog] = useState<LibraryCatalog | null>(null);
 
   useEffect(() => {
     if (isStaticPrototype) return;
+    request<LibraryPictures>("/api/element-images").then(setPictures).catch(() => setPictures(null));
     request<LibraryCatalog>("/api/library/catalog")
       .then(setCatalog)
       .catch(() => setCatalog(null));
@@ -489,7 +496,8 @@ export function LibraryPage() {
   const practices = catalog?.practices.length
     ? catalog.practices
     : libraryPractices.map((practice) => ({ ...practice, body: "", videoUrl: null, imageUrl: undefined }));
-  const elementPage = catalog?.elements.find((item) => item.id === currentElementId) ?? null;
+  const elementId = pictures?.elementId ?? currentElementId;
+  const elementPage = catalog?.elements.find((item) => item.id === elementId) ?? null;
   const bookCovers = Object.fromEntries(
     (catalog?.books ?? []).flatMap((book) => (book.coverUrl ? [[book.id, book.coverUrl] as const] : [])),
   );
@@ -499,7 +507,7 @@ export function LibraryPage() {
     if (!book) return null;
     return <ReaderScreen book={book} onBack={() => setView({ name: "books" })} />;
   }
-  if (view.name === "element") return <ElementScreen page={elementPage} onBack={() => setView({ name: "home" })} />;
+  if (view.name === "element") return <ElementScreen elementId={elementId} imageSrc={pictures?.element?.url ?? pictures?.main?.url} page={elementPage} onBack={() => setView({ name: "home" })} />;
   if (view.name === "practices") {
     return (
       <PracticeList
@@ -532,7 +540,9 @@ export function LibraryPage() {
   }
   if (view.name === "practice") {
     const back = view.back;
-    const practice = practices.find((item) => item.id === view.id);
+    const position = practices.findIndex((item) => item.id === view.id);
+    const practice = practices[position];
+    const backgrounds = pictures?.practice ?? [];
     if (!practice) return null;
     return (
       <PracticeScreen
@@ -541,6 +551,7 @@ export function LibraryPage() {
         kind={practice.kind}
         videoUrl={practice.videoUrl}
         imageUrl={practice.imageUrl}
+        backgroundUrl={backgrounds.length ? backgrounds[position % backgrounds.length].url : undefined}
         onBack={() => setView(back === "practices" ? { name: "practices" } : { name: "home" })}
       />
     );
@@ -548,6 +559,7 @@ export function LibraryPage() {
 
   return (
     <LibraryHome
+      elementId={elementId}
       onElement={() => setView({ name: "element" })}
       onPractice={(id) => setView({ name: "practice", id, back: "home" })}
       onAllPractices={() => setView({ name: "practices" })}

@@ -13,7 +13,7 @@ import { getCurrentSeason } from "./element-calendar.server";
 
 const elementIds = ["wood", "fire", "earth", "metal", "water"] as const;
 type ElementId = (typeof elementIds)[number];
-type ImageKind = "main" | "practice";
+type ImageKind = (typeof elementImage.$inferSelect)["kind"];
 
 const root = path.resolve(process.cwd(), "private", "element-images");
 const maxBytes = 8 * 1024 * 1024;
@@ -27,8 +27,9 @@ export type ElementImageFile = { id: string; url: string; position: number };
 
 export type ElementPictures = {
   elementId: ElementId;
-  /** Одна картинка: страница стихии в библиотеке и фон программы. */
+  /** Фон главного экрана программы. */
   main: ElementImageFile | null;
+  element: ElementImageFile | null;
   /** Несколько картинок экранов практик, по порядку. */
   practice: ElementImageFile[];
 };
@@ -54,9 +55,11 @@ async function picturesFor(elementId: ElementId): Promise<ElementPictures> {
     .where(eq(elementImage.elementId, elementId))
     .orderBy(asc(elementImage.position), asc(elementImage.createdAt));
   const main = rows.find((row) => row.kind === "main");
+  const element = rows.find((row) => row.kind === "element");
   return {
     elementId,
     main: main ? toFile(main) : null,
+    element: element ? toFile(element) : null,
     practice: rows.filter((row) => row.kind === "practice").map(toFile),
   };
 }
@@ -88,43 +91,59 @@ export async function readElementImage(id: string): Promise<{ data: Buffer; type
   }
 }
 
-/** Загрузить картинку стихии. Основная заменяет прежнюю. Экраны практик добавляются в конец. */
+/** Загрузить картинку стихии. Фон главной или стихии заменяет прежний. Экраны практик добавляются в конец. */
 export async function saveElementImage(viewerId: string, input: { elementId: unknown; kind: unknown; file: unknown }) {
   await assertStaff(viewerId);
   const elementId = asElement(input.elementId);
-  const kind: ImageKind | null = input.kind === "main" || input.kind === "practice" ? input.kind : null;
+  const kind: ImageKind | null = input.kind === "main" || input.kind === "element" || input.kind === "practice" ? input.kind : null;
   if (!kind) throw new AppError("invalid_kind", "Выберите, какая это картинка");
-  if (!(input.file instanceof File)) throw new AppError("empty_file", "Выберите картинку");
+  if (!(input.file instanceof File) || input.file.size === 0) throw new AppError("empty_file", "Выберите картинку");
   if (input.file.size > maxBytes) throw new AppError("file_too_big", "Картинка больше 8 МБ");
   const extension = extensions[input.file.type];
   if (!extension) throw new AppError("invalid_file", "Нужна картинка JPEG, PNG или WebP");
 
   const bytes = Buffer.from(await input.file.arrayBuffer());
-  await mkdir(root, { recursive: true });
   const id = randomUUID();
   const fileName = `${id}${extension}`;
-  await writeFile(path.join(root, fileName), bytes);
-
-  let position = 1;
-  if (kind === "practice") {
-    const [max] = await db
-      .select({ value: sql<number>`coalesce(max(${elementImage.position}), 0)` })
-      .from(elementImage)
-      .where(and(eq(elementImage.elementId, elementId), eq(elementImage.kind, "practice")));
-    position = Number(max?.value ?? 0) + 1;
+  const filePath = path.join(root, fileName);
+  try {
+    await mkdir(root, { recursive: true });
+    await writeFile(filePath, bytes);
+  } catch (error) {
+    console.error("Не удалось записать фон стихии", error);
+    await removeImageFile(fileName);
+    throw new AppError("image_write_failed", "Не удалось сохранить картинку на сервере. Попробуйте ещё раз.");
   }
 
-  // Основная одна на стихию: прежнюю убираем до новой, иначе уникальный индекс не пустит.
-  const replaced =
-    kind === "main"
-      ? await db
-          .delete(elementImage)
-          .where(and(eq(elementImage.elementId, elementId), eq(elementImage.kind, "main")))
-          .returning()
-      : [];
-  await db.insert(elementImage).values({ id, elementId, kind, position, fileName });
-  await Promise.all(replaced.map((row) => rm(path.join(root, row.fileName), { force: true })));
+  let replaced: { fileName: string }[];
+  try {
+    replaced = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`element-image:${elementId}`}))`);
+      const sameKind = and(eq(elementImage.elementId, elementId), eq(elementImage.kind, kind));
+      if (kind === "practice") {
+        const [last] = await tx.select({ position: sql<number>`coalesce(max(${elementImage.position}), 0)` })
+          .from(elementImage).where(sameKind);
+        await tx.insert(elementImage).values({ id, elementId, kind, position: Number(last.position) + 1, fileName });
+        return [];
+      }
+      const previous = await tx.delete(elementImage).where(sameKind).returning({ fileName: elementImage.fileName });
+      await tx.insert(elementImage).values({ id, elementId, kind, fileName });
+      return previous;
+    });
+  } catch (error) {
+    await removeImageFile(fileName);
+    throw error;
+  }
+  await Promise.all(replaced.map((row) => removeImageFile(row.fileName)));
   return picturesFor(elementId);
+}
+
+async function removeImageFile(fileName: string) {
+  try {
+    await rm(path.join(root, fileName), { force: true });
+  } catch (error) {
+    console.error("Не удалось удалить файл фона стихии", error);
+  }
 }
 
 /** Удалить картинку. */
@@ -132,7 +151,7 @@ export async function deleteElementImage(viewerId: string, id: unknown) {
   await assertStaff(viewerId);
   if (typeof id !== "string") throw new AppError("not_found", "Картинка не найдена");
   const [row] = await db.delete(elementImage).where(eq(elementImage.id, id)).returning();
-  if (row) await rm(path.join(root, row.fileName), { force: true });
+  if (row) await removeImageFile(row.fileName);
   return { ok: true };
 }
 
@@ -148,7 +167,7 @@ export async function reorderPracticeImages(viewerId: string, elementId: unknown
     .from(elementImage)
     .where(and(eq(elementImage.elementId, element), eq(elementImage.kind, "practice")));
   const known = new Set(rows.map((row) => row.id));
-  if (ids.length !== rows.length || ids.some((item) => !known.has(item))) {
+  if (ids.length !== rows.length || new Set(ids).size !== rows.length || ids.some((item) => !known.has(item))) {
     throw new AppError("invalid_order", "Не получилось сохранить порядок");
   }
   await db.transaction(async (tx) => {
