@@ -195,7 +195,7 @@ export function AdminElementsPage() {
                     multiple
                     onFiles={(files) => void upload(elementId, "practice", files)}
                   />
-                  <p className="text-sm text-muted-foreground">JPEG, PNG или WebP, до 8 МБ на файл.</p>
+                  <p className="text-sm text-muted-foreground">JPEG, PNG или WebP, до 8 МБ на файл. Сервер сам уменьшит фон для телефона.</p>
                 </div>
               </div>
             )}

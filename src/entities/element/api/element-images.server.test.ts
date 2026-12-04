@@ -1,7 +1,14 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+import sharp from "sharp";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { GET as readImage } from "@/app/api/element-image/[id]/route";
 import { GET as listImages, POST as uploadImage } from "@/app/api/admin/elements/route";
+
+import { db, elementImage } from "@/shared/db";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
 import { currentElementPictures, deleteElementImage } from "./element-images.server";
@@ -9,7 +16,9 @@ import { currentElementPictures, deleteElementImage } from "./element-images.ser
 const session = vi.hoisted(() => ({ user: null as { id: string } | null }));
 vi.mock("@/shared/auth/session", () => ({ getCurrentUser: async () => session.user }));
 
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR0sAAAAASUVORK5CYII=", "base64");
+const makeOriginal = () => sharp({
+  create: { width: 1290, height: 2796, channels: 3, background: "#a9b5a2" },
+}).png().toBuffer();
 const imageIds: string[] = [];
 
 afterEach(async () => {
@@ -22,6 +31,8 @@ afterEach(async () => {
 
 it("загружает отдельные фоны главной, стихии и шесть фонов практик и отдаёт их браузеру", async () => {
   session.user = { id: await createPerson("Мария", "content_manager") };
+
+  const png = await makeOriginal();
 
   async function upload(kind: "main" | "element" | "practice") {
     const body = new FormData();
@@ -39,8 +50,10 @@ it("загружает отдельные фоны главной, стихии 
       params: Promise.resolve({ id: picture.id }),
     });
     expect(file.status).toBe(200);
-    expect(file.headers.get("content-type")).toBe("image/png");
-    expect(Buffer.from(await file.arrayBuffer())).toEqual(png);
+    expect(file.headers.get("content-type")).toBe("image/webp");
+    const result = Buffer.from(await file.arrayBuffer());
+    expect(result.length).toBeLessThan(png.length);
+    expect(await sharp(result).metadata()).toMatchObject({ format: "webp", width: 780, height: 1691 });
     return picture;
   }
 
@@ -66,4 +79,26 @@ it("загружает отдельные фоны главной, стихии 
   expect(invalid.status).toBe(400);
   expect(await invalid.json()).toMatchObject({ message: "Нужна картинка JPEG, PNG или WebP" });
   expect(await currentElementPictures(new Date("2026-12-04T10:00:00Z"))).toEqual(expected);
+});
+
+it("отдаёт облегчённую копию уже загруженного фона и сохраняет оригинал", async () => {
+  session.user = { id: await createPerson("Мария", "content_manager") };
+  const id = randomUUID();
+  const fileName = `${id}.png`;
+  const dir = path.resolve("private/element-images");
+  const original = await makeOriginal();
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, fileName), original);
+  await db.insert(elementImage).values({ id, elementId: "water", kind: "element", fileName });
+  imageIds.push(id);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await readImage(new Request(`http://localhost/app/api/element-image/${id}`), {
+      params: Promise.resolve({ id }),
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/webp");
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(await readFile(path.join(dir, fileName + ".screen.webp")));
+  }
+  expect(await readFile(path.join(dir, fileName))).toEqual(original);
 });

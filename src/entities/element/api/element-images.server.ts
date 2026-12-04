@@ -1,9 +1,10 @@
 // Картинки стихий: загрузка в админке и адреса для экранов программы.
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { and, asc, eq, sql } from "drizzle-orm";
+import sharp from "sharp";
 
 import { assertStaff } from "@/shared/auth/assert-admin";
 import { db, elementImage } from "@/shared/db";
@@ -17,11 +18,20 @@ type ImageKind = (typeof elementImage.$inferSelect)["kind"];
 
 const root = path.resolve(process.cwd(), "private", "element-images");
 const maxBytes = 8 * 1024 * 1024;
-const extensions: Record<string, string> = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-};
+const imageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+const imageFormats = new Set(["jpeg", "png", "webp"]);
+const optimizedSuffix = ".screen.webp";
+
+async function optimizeBackground(bytes: Buffer): Promise<Buffer> {
+  const image = sharp(bytes, { limitInputPixels: 40_000_000 });
+  const { format } = await image.metadata();
+  if (!format || !imageFormats.has(format)) throw new Error("Unsupported image format");
+  return image.autoOrient()
+    .resize({ width: 780, height: 1800, fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 82 })
+    .toBuffer();
+}
+
 
 export type ElementImageFile = { id: string; url: string; position: number };
 
@@ -83,9 +93,30 @@ export async function readElementImage(id: string): Promise<{ data: Buffer; type
   const full = path.resolve(root, row.fileName);
   if (full !== path.join(root, row.fileName)) return null;
   try {
-    const data = await readFile(full);
-    const type = row.fileName.endsWith(".png") ? "image/png" : row.fileName.endsWith(".webp") ? "image/webp" : "image/jpeg";
-    return { data, type };
+    if (row.fileName.endsWith(optimizedSuffix)) {
+      return { data: await readFile(full), type: "image/webp" };
+    }
+    const cachedPath = full + optimizedSuffix;
+    const cached = await readFile(cachedPath).catch(() => null);
+    if (cached) return { data: cached, type: "image/webp" };
+
+    const original = await readFile(full);
+    try {
+      const data = await optimizeBackground(original);
+      // Сначала пишем временный файл, чтобы другой запрос не прочитал неполную картинку.
+      const temporaryPath = cachedPath + "." + randomUUID();
+      try {
+        await writeFile(temporaryPath, data);
+        await rename(temporaryPath, cachedPath);
+      } catch (error) {
+        console.error("Не удалось сохранить облегчённую копию фона стихии", error);
+        await rm(temporaryPath, { force: true }).catch(() => undefined);
+      }
+      return { data, type: "image/webp" };
+    } catch {
+      const type = row.fileName.endsWith(".png") ? "image/png" : row.fileName.endsWith(".webp") ? "image/webp" : "image/jpeg";
+      return { data: original, type };
+    }
   } catch {
     return null;
   }
@@ -99,12 +130,17 @@ export async function saveElementImage(viewerId: string, input: { elementId: unk
   if (!kind) throw new AppError("invalid_kind", "Выберите, какая это картинка");
   if (!(input.file instanceof File) || input.file.size === 0) throw new AppError("empty_file", "Выберите картинку");
   if (input.file.size > maxBytes) throw new AppError("file_too_big", "Картинка больше 8 МБ");
-  const extension = extensions[input.file.type];
-  if (!extension) throw new AppError("invalid_file", "Нужна картинка JPEG, PNG или WebP");
+  if (!imageTypes.has(input.file.type)) throw new AppError("invalid_file", "Нужна картинка JPEG, PNG или WebP");
 
-  const bytes = Buffer.from(await input.file.arrayBuffer());
+  const inputBytes = Buffer.from(await input.file.arrayBuffer());
+  let bytes: Buffer;
+  try {
+    bytes = await optimizeBackground(inputBytes);
+  } catch {
+    throw new AppError("invalid_image", "Не удалось открыть картинку. Выберите JPEG, PNG или WebP до 40 мегапикселей.");
+  }
   const id = randomUUID();
-  const fileName = `${id}${extension}`;
+  const fileName = `${id}${optimizedSuffix}`;
   const filePath = path.join(root, fileName);
   try {
     await mkdir(root, { recursive: true });
@@ -141,6 +177,9 @@ export async function saveElementImage(viewerId: string, input: { elementId: unk
 async function removeImageFile(fileName: string) {
   try {
     await rm(path.join(root, fileName), { force: true });
+    if (!fileName.endsWith(optimizedSuffix)) {
+      await rm(path.join(root, fileName + optimizedSuffix), { force: true });
+    }
   } catch (error) {
     console.error("Не удалось удалить файл фона стихии", error);
   }
