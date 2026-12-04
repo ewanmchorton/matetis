@@ -58,8 +58,8 @@ pnpm db:migrate              # применить миграции из папк
 - Тестовые данные: `pnpm db:seed-program` (программа), `pnpm db:seed-together` (Вера и Глеб для «Вместе»), `pnpm db:seed-journal` (журнал).
 - Вход через Telegram: заполните `TELEGRAM_*` в `.env.local` (см. `.env.example`) и рядом с `pnpm dev`
   запустите `pnpm telegram:dev` – команда пересылает сообщения боту в приложение на компьютере.
-  На сервере вместо неё Telegram сам присылает сообщения на `https://matetis.ru/app/api/telegram/webhook`.
-  `pnpm telegram:dev` отключает эту доставку: с ботом сервера команду не запускать, для компьютера нужен отдельный бот.
+  На сервере сообщения забирает служба `telegram` (`deploy/telegram-poll.mjs`): снаружи Telegram до сайта часто не доходит.
+  `pnpm telegram:dev` с ботом сервера не запускать, он перехватит сообщения. Для компьютера нужен отдельный бот.
 
 ## Сервер
 

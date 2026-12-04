@@ -8,6 +8,8 @@ cd /opt/matetis
 git pull -q --ff-only || echo "Файлы сервера из GitHub не обновились, приложение обновляем всё равно"
 
 cd deploy
+# Слушатель бота не входит в образ приложения: поднимаем его при каждом проходе.
+docker compose up -d telegram
 before=$(docker image inspect ghcr.io/ewanmchorton/matetis:latest --format '{{.Id}}' 2>/dev/null || true)
 docker compose pull -q app
 after=$(docker image inspect ghcr.io/ewanmchorton/matetis:latest --format '{{.Id}}')

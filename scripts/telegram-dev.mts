@@ -1,7 +1,8 @@
 // Бот МАТЭТИС при разработке на своём компьютере: pnpm telegram:dev (вместе с pnpm dev).
 // Telegram не может достучаться до компьютера, поэтому команда сама забирает сообщения боту
 // и пересылает их приложению на http://localhost:4317/api/telegram/webhook.
-// На сервере вместо этого Telegram присылает сообщения сам (webhook).
+// На сервере то же самое делает отдельная служба deploy/telegram-poll.mjs:
+// Telegram часто не может открыть сайт сам.
 try {
   process.loadEnvFile(".env.local");
 } catch {

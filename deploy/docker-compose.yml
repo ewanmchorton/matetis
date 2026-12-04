@@ -23,6 +23,21 @@ services:
       db:
         condition: service_healthy
 
+  # Забирает сообщения бота сам: снаружи Telegram до сайта часто не доходит.
+  telegram:
+    image: node:24-alpine
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TELEGRAM_APP_URL: http://app:3000/app
+    extra_hosts:
+      - "api.telegram.org:${TELEGRAM_API_IP:-149.154.167.220}"
+    command: ["node", "/telegram-poll.mjs"]
+    volumes:
+      - ./telegram-poll.mjs:/telegram-poll.mjs:ro
+    depends_on:
+      - app
+
   db:
     image: postgres:17-alpine
     restart: unless-stopped
