@@ -111,9 +111,9 @@ export async function listStaffForAdmin(adminId: string): Promise<StaffMember[]>
   // Назначенные заранее видны сразу, даже если ещё ни разу не входили.
   const removed = new Set((await db.select().from(removedMatetisContact)).map(({ contact }) => contact));
   const assigned = [...parseStaffRoles(process.env.STAFF_ROLES).entries()]
-    .filter(([contact]) => !present.has(contact) && !removed.has(contact))
+    .filter(([contact]) => !present.has(contact))
     .map(([contact, role]) => ({ id: contact, name: "", email: contact, role, hasPassword: false }));
-  return [...registered, ...assigned];
+  return [...registered, ...assigned].filter(({ email }) => !removed.has(email));
 }
 
 /**

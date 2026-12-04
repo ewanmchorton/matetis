@@ -191,7 +191,9 @@ function statusTime(status: AccessStatus): number {
  */
 export async function listAccessForAdmin(adminId: string, search = "", now = new Date()): Promise<AccessListItem[]> {
   await assertAdmin(adminId);
-  return listAccessItems(search, now);
+  const [items, removed] = await Promise.all([listAccessItems(search, now), db.select().from(removedMatetisContact)]);
+  const removedContacts = new Set(removed.map(({ contact }) => contact));
+  return items.filter(({ contact }) => !removedContacts.has(contact));
 }
 
 /** То же без проверки роли – для серверных задач (ежедневная сводка). */
@@ -338,19 +340,18 @@ export async function getAccessCardForAdmin(adminId: string, rawContact: unknown
   return cardOf(normalizeContact(rawContact), now);
 }
 
-/** Убрать карточку контакта без аккаунта и истории из списка админки. */
+/** Убрать карточку контакта без истории доступа из списка админки. */
 export async function removeMatetisContact(adminId: string, rawContact: unknown) {
   await assertAdmin(adminId);
   const contact = normalizeContact(rawContact);
   await db.transaction(async (tx) => {
-    const [person] = await tx.select({ id: user.id }).from(user).where(personByContact(contact)).limit(1);
     const [period] = await tx
       .select({ id: accessPeriod.id })
       .from(accessPeriod)
       .where(eq(accessPeriod.contact, contact))
       .limit(1);
-    if (person || period) {
-      throw new AppError("contact_in_use", "У контакта есть аккаунт или история доступа");
+    if (period) {
+      throw new AppError("contact_in_use", "У контакта есть история доступа");
     }
     await tx.insert(removedMatetisContact).values({ contact }).onConflictDoNothing();
   });

@@ -240,7 +240,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
       <div>
         <h1 className="text-xl font-semibold">{card?.name || card?.contact || contact}</h1>
         {card?.name && <p className="text-sm text-muted-foreground">{card.contact}</p>}
-        {card && !card.name && <p className="text-sm text-muted-foreground">Ещё не зарегистрировался</p>}
+        {card && !card.userId && <p className="text-sm text-muted-foreground">Ещё не зарегистрировался</p>}
       </div>
 
       {!card && !error && <p className="text-sm text-muted-foreground">Загружаем…</p>}
@@ -426,7 +426,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
               onChanged();
             }}
           />
-          {!isStaticPrototype && !card.userId && card.periods.length === 0 && (
+          {!isStaticPrototype && card.periods.length === 0 && (
             <Button variant="ghost" className="w-full text-destructive" disabled={pending} onClick={removeContact}>
               Удалить контакт
             </Button>

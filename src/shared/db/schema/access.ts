@@ -57,7 +57,7 @@ export const personReach = pgTable(
   ],
 );
 
-/** Контакты без аккаунта, удалённые из списка «Матэтисы». */
+/** Контакты, удалённые из списка «Матэтисы». */
 export const removedMatetisContact = pgTable("removed_matetis_contact", {
   contact: text("contact").primaryKey(),
 });

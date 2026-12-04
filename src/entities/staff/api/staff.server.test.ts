@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { account, db, user } from "@/shared/db";
 
 import { clearDatabase, createPerson, createTelegramPerson } from "../../../../tests/people";
-import { getAccessCardForAdmin, removeMatetisContact } from "@/entities/access/api/access.server";
+import { extendAccess, getAccessCardForAdmin, listAccessForAdmin, removeMatetisContact } from "@/entities/access/api/access.server";
 
 import { canSignInWithPassword, listStaffForAdmin, resetStaffPassword, setStaffRole } from "./staff.server";
 
@@ -104,7 +104,17 @@ describe("Назначение сотрудников", () => {
       await removeMatetisContact(admin, "@EDITOR");
       expect((await listStaffForAdmin(admin)).some((member) => member.email === "@editor")).toBe(false);
       expect((await getAccessCardForAdmin(admin, "@editor")).role).toBe("content_manager");
-      await expect(removeMatetisContact(admin, "maria@example.ru")).rejects.toThrow("есть аккаунт");
+      const editor = await createTelegramPerson("", "101", "editor");
+      await db.update(user).set({ role: "content_manager" }).where(eq(user.id, editor));
+      expect((await listStaffForAdmin(admin)).some((member) => member.email === "@editor")).toBe(false);
+      expect(await roleOf(editor)).toBe("content_manager");
+
+      await removeMatetisContact(admin, "maria@example.ru");
+      expect((await listAccessForAdmin(admin)).some((member) => member.contact === "maria@example.ru")).toBe(false);
+      expect(await roleOf(maria)).toBe("user");
+
+      await extendAccess(admin, "paid@example.ru", { months: 1 });
+      await expect(removeMatetisContact(admin, "paid@example.ru")).rejects.toThrow("есть история доступа");
     } finally {
       process.env.STAFF_ROLES = saved;
     }
