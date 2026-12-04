@@ -8,9 +8,8 @@ import { ElementBadge, getElements } from "@/entities/element";
 import { progressActions } from "@/entities/progress";
 import {
   detectDevice,
-  InlineIcon,
+  IPhoneShareInstruction,
   InstallSheet,
-  SafariMenuIcon,
   markShown,
   openedFromHomeScreen,
   openInBrowserUrl,
@@ -185,8 +184,7 @@ const installCards = {
     title: "iPhone",
     text: (
       <>
-        {typograph("В Safari нажмите")} <InlineIcon icon={SafariMenuIcon} label="Меню" /> внизу, затем «Поделиться»{" "}
-        <InlineIcon icon={Share} label="Поделиться" />
+        <IPhoneShareInstruction />
         {typograph(", затем «На экран „Домой“» и «Добавить».")}
       </>
     ),

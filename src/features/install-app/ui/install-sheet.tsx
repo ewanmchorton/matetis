@@ -14,7 +14,7 @@ import { useInstallPrompt } from "../model/install-prompt";
 type StepIconProps = { className?: string; strokeWidth?: number; "aria-label"?: string };
 
 /** Меню Safari в адресной строке: две длинные полоски и короткая снизу, с одного левого края. */
-export function SafariMenuIcon({ className }: StepIconProps) {
+function SafariMenuIcon({ className }: StepIconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
       <path d="M4 7h16M4 12h16M4 17h10.5" />
@@ -23,7 +23,7 @@ export function SafariMenuIcon({ className }: StepIconProps) {
 }
 
 /** Значок в тексте шага – заметным кружком, как кнопка внизу Safari. */
-export function InlineIcon({ icon: Icon, label }: { icon: ComponentType<StepIconProps>; label: string }) {
+function InlineIcon({ icon: Icon, label }: { icon: ComponentType<StepIconProps>; label: string }) {
   return (
     <span className="mx-0.5 inline-grid size-7 place-items-center rounded-full bg-background align-middle text-foreground shadow-[0_1px_4px_rgb(41_44_40/0.12)]">
       <Icon className="size-4" strokeWidth={2.5} aria-label={label} />
@@ -31,16 +31,20 @@ export function InlineIcon({ icon: Icon, label }: { icon: ComponentType<StepIcon
   );
 }
 
+export function IPhoneShareInstruction() {
+  return (
+    <>
+      {typograph("Нажмите меню внизу в браузере")} <InlineIcon icon={SafariMenuIcon} label="Меню" />{" "}
+      {typograph("и выберите «Поделиться»")} <InlineIcon icon={Share} label="Поделиться" />
+    </>
+  );
+}
+
 const installSteps = {
   iphone: [
     {
       icon: Share,
-      text: (
-        <>
-          Нажмите <InlineIcon icon={SafariMenuIcon} label="Меню" /> внизу, затем «Поделиться»{" "}
-          <InlineIcon icon={Share} label="Поделиться" />
-        </>
-      ),
+      text: <IPhoneShareInstruction />,
     },
     { icon: SquarePlus, text: "Пролистайте вниз и выберите «Добавить на экран „Домой“»" },
   ],
