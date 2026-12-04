@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { account, db, user } from "@/shared/db";
 
 import { clearDatabase, createPerson, createTelegramPerson } from "../../../../tests/people";
-import { getAccessCardForAdmin } from "@/entities/access/api/access.server";
+import { getAccessCardForAdmin, removeMatetisContact } from "@/entities/access/api/access.server";
 
 import { canSignInWithPassword, listStaffForAdmin, resetStaffPassword, setStaffRole } from "./staff.server";
 
@@ -100,6 +100,11 @@ describe("Назначение сотрудников", () => {
       const card = await getAccessCardForAdmin(admin, "@editor");
       expect(card.role).toBe("content_manager");
       expect(card.status.kind).toBe("none");
+
+      await removeMatetisContact(admin, "@EDITOR");
+      expect((await listStaffForAdmin(admin)).some((member) => member.email === "@editor")).toBe(false);
+      expect((await getAccessCardForAdmin(admin, "@editor")).role).toBe("content_manager");
+      await expect(removeMatetisContact(admin, "maria@example.ru")).rejects.toThrow("есть аккаунт");
     } finally {
       process.env.STAFF_ROLES = saved;
     }

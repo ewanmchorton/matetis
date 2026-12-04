@@ -10,7 +10,7 @@ import { assertAdmin } from "@/shared/auth/assert-admin";
 import { contactOf, normalizeContact } from "@/shared/auth/contact";
 import { isStaff, type PersonRole } from "@/shared/auth/roles";
 import { parseStaffRoles } from "@/shared/auth/staff-roles";
-import { account, db, user } from "@/shared/db";
+import { account, db, removedMatetisContact, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
 /** Пароль сотрудника хранится как у Better Auth: учётная запись «credential». */
@@ -109,8 +109,9 @@ export async function listStaffForAdmin(adminId: string): Promise<StaffMember[]>
   }));
   const present = new Set(registered.map((person) => person.email));
   // Назначенные заранее видны сразу, даже если ещё ни разу не входили.
+  const removed = new Set((await db.select().from(removedMatetisContact)).map(({ contact }) => contact));
   const assigned = [...parseStaffRoles(process.env.STAFF_ROLES).entries()]
-    .filter(([contact]) => !present.has(contact))
+    .filter(([contact]) => !present.has(contact) && !removed.has(contact))
     .map(([contact, role]) => ({ id: contact, name: "", email: contact, role, hasPassword: false }));
   return [...registered, ...assigned];
 }

@@ -130,6 +130,24 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
     void act("/api/admin/access/close", {});
   }
 
+  async function removeContact() {
+    if (!card || !window.confirm(`Удалить ${card.contact} из списка «Матэтисы»?`)) return;
+    setPending(true);
+    setError(null);
+    try {
+      await request("/api/admin/access/person", {
+        method: "DELETE",
+        body: JSON.stringify({ contact: card.contact }),
+      });
+      onChanged();
+      onBack();
+    } catch (removeError) {
+      setError((removeError as Error).message);
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function saveReach() {
     setError(null);
     setCopied(false);
@@ -408,6 +426,11 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
               onChanged();
             }}
           />
+          {!isStaticPrototype && !card.userId && card.periods.length === 0 && (
+            <Button variant="ghost" className="w-full text-destructive" disabled={pending} onClick={removeContact}>
+              Удалить контакт
+            </Button>
+          )}
         </>
       )}
       {!card && error && (

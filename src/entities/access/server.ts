@@ -22,6 +22,7 @@ export {
   getMyAccess,
   hasAccess,
   listAccessForAdmin,
+  removeMatetisContact,
   savePersonReach,
   statusFromPeriods,
   updateAccessSettings,

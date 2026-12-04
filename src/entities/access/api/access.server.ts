@@ -8,7 +8,7 @@ import { assertAdmin } from "@/shared/auth/assert-admin";
 import { contactOf, normalizeContact, normalizeTelegramUsername, type ContactPerson } from "@/shared/auth/contact";
 import { isStaff } from "@/shared/auth/roles";
 import { staffRole } from "@/shared/auth/staff-roles";
-import { accessPeriod, accessSettings, db, personReach, typeTestAttempt, user } from "@/shared/db";
+import { accessPeriod, accessSettings, db, personReach, removedMatetisContact, typeTestAttempt, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
 import { minskMonthKey, recentMinskMonths } from "../model/months";
@@ -336,6 +336,25 @@ async function withLoginTelegram(contact: string, reach: PersonReach): Promise<P
 export async function getAccessCardForAdmin(adminId: string, rawContact: unknown, now = new Date()) {
   await assertAdmin(adminId);
   return cardOf(normalizeContact(rawContact), now);
+}
+
+/** Убрать карточку контакта без аккаунта и истории из списка админки. */
+export async function removeMatetisContact(adminId: string, rawContact: unknown) {
+  await assertAdmin(adminId);
+  const contact = normalizeContact(rawContact);
+  await db.transaction(async (tx) => {
+    const [person] = await tx.select({ id: user.id }).from(user).where(personByContact(contact)).limit(1);
+    const [period] = await tx
+      .select({ id: accessPeriod.id })
+      .from(accessPeriod)
+      .where(eq(accessPeriod.contact, contact))
+      .limit(1);
+    if (person || period) {
+      throw new AppError("contact_in_use", "У контакта есть аккаунт или история доступа");
+    }
+    await tx.insert(removedMatetisContact).values({ contact }).onConflictDoNothing();
+  });
+  return { ok: true };
 }
 
 function parsePhone(raw: unknown): string | null {
