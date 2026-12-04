@@ -40,6 +40,9 @@ const tabs = [
 
 type Chapter = (typeof tabs)[number]["id"];
 
+const elements = [...getElements()].sort((a, b) => Number(b.id === "water") - Number(a.id === "water"));
+const openElementKey = "matetis.admin-library.open-element";
+
 /** Раздел «Библиотека»: видео стихий, практики и книги. */
 export function AdminLibraryPage() {
   const [chapter, setChapter] = useState<Chapter>("elements");
@@ -61,6 +64,30 @@ export function AdminLibraryPage() {
   }, []);
 
   useEffect(load, [load]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(openElementKey);
+      const element = elements.find((item) => item.id === saved);
+      if (saved === "closed" || element) {
+        // Настройка этого браузера доступна только после загрузки страницы.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setElementId(element?.id ?? null);
+      }
+    } catch {
+      // Если браузер запретил хранилище, состояние живёт до ухода со страницы.
+    }
+  }, []);
+
+  function toggleElement(id: ElementId) {
+    const next = elementId === id ? null : id;
+    setElementId(next);
+    try {
+      localStorage.setItem(openElementKey, next ?? "closed");
+    } catch {
+      // Раскрытие работает и без сохранения настройки.
+    }
+  }
 
   async function run(task: () => Promise<Catalog>) {
     setError(null);
@@ -110,13 +137,13 @@ export function AdminLibraryPage() {
       )}
       {chapter === "elements" && (
               <div className="space-y-2">
-                {getElements().map((element) => {
+                {elements.map((element) => {
                   const page = catalog.elements.find((entry) => entry.id === element.id);
                   if (!page) return null;
                   const shown = elementId === element.id;
                   return (
                     <section key={element.id} className="overflow-hidden rounded-xl border">
-                      <button type="button" className="flex min-h-12 w-full items-center gap-3 px-3 text-left" onClick={() => setElementId(shown ? null : element.id)}>
+                      <button type="button" className="flex min-h-12 w-full items-center gap-3 px-3 text-left" aria-expanded={shown} onClick={() => toggleElement(element.id)}>
                         <span className="flex-1 font-medium">{element.name}</span>
                         <span className="text-xs text-muted-foreground">
                           {page.videoUrl ? "видео есть" : "видео нет"}
