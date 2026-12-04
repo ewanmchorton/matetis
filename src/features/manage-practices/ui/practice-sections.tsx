@@ -4,7 +4,7 @@ import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { getElements, type ElementId } from "@/entities/element";
-import { getPersonTypes } from "@/entities/person-type";
+import { getPersonTypes, numberedTypeName } from "@/entities/person-type";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { previewSectionPractices } from "@/shared/demo/admin-preview";
@@ -106,7 +106,7 @@ const types = getPersonTypes();
 const elements = getElements();
 
 function buckets(section: Section) {
-  return section.groupBy === "type" ? types.map((type) => ({ id: type.id, name: type.name })) : elements.map((element) => ({ id: element.id, name: element.name }));
+  return section.groupBy === "type" ? types.map((type) => ({ id: type.id, name: numberedTypeName(type) })) : elements.map((element) => ({ id: element.id, name: element.name }));
 }
 
 function inBucket(section: Section, variant: Variant, bucketId: string) {

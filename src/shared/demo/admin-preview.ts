@@ -209,12 +209,14 @@ export function previewMatetis() {
     {
       contact: "Марина",
       name: "Марина",
+      typeId: "t1",
       status: { kind: "active" as const, until: "2026-12-25", daysLeft: 30, expiring: false },
     },
     { contact: "Павел", name: "Павел", status: { kind: "request" as const } },
     {
       contact: "Светлана",
       name: "Светлана",
+      typeId: "t12",
       status: { kind: "active" as const, until: "2026-11-28", daysLeft: 3, expiring: true },
     },
   ];

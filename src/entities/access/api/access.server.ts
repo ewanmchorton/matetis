@@ -1,8 +1,9 @@
 // Доступ по подписке: статус человека, продление, закрытие и настройки. Только серверный код.
 // Периоды и настройки видит и меняет только администратор. Сам человек видит свой статус.
 // Проверку входа делает вызывающий код.
-import { and, desc, eq, gt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, sql, type SQL } from "drizzle-orm";
 
+import { getPersonTypeByCode } from "@/entities/person-type";
 import { assertAdmin } from "@/shared/auth/assert-admin";
 import { contactOf, normalizeContact, normalizeTelegramUsername, type ContactPerson } from "@/shared/auth/contact";
 import { isStaff } from "@/shared/auth/roles";
@@ -167,6 +168,7 @@ export type AccessListItem = {
   /** null – контакт добавили заранее, человек ещё не зарегистрировался. */
   name: string | null;
   status: AccessStatus;
+  typeId?: string;
 };
 
 // Сначала то, что ждёт действия: заявки, скоро закончится, закончился; потом остальные.
@@ -199,11 +201,18 @@ export async function listAccessItems(search = "", now = new Date()): Promise<Ac
       .select({ id: user.id, name: user.name, email: user.email, telegramId: user.telegramId, telegramUsername: user.telegramUsername })
       .from(user)
       .where(eq(user.role, "user")),
-    db.selectDistinct({ userId: typeTestAttempt.userId }).from(typeTestAttempt),
+    db
+      .selectDistinctOn([typeTestAttempt.userId], {
+        userId: typeTestAttempt.userId,
+        code: typeTestAttempt.group1Code,
+        code2: typeTestAttempt.group2Code,
+      })
+      .from(typeTestAttempt)
+      .orderBy(asc(typeTestAttempt.userId), desc(typeTestAttempt.takenAt), desc(typeTestAttempt.id)),
     db.select({ contact: accessPeriod.contact, startsAt: accessPeriod.startsAt, endsAt: accessPeriod.endsAt }).from(accessPeriod),
   ]);
 
-  const tested = new Set(testTakers.map((row) => row.userId));
+  const latestTestByPerson = new Map(testTakers.map((row) => [row.userId, row]));
   const periodsByContact = new Map<string, PeriodDates[]>();
   for (const period of periods) {
     periodsByContact.set(period.contact, [...(periodsByContact.get(period.contact) ?? []), period]);
@@ -214,8 +223,10 @@ export async function listAccessItems(search = "", now = new Date()): Promise<Ac
     const contact = contactOf(person);
     if (!contact) continue;
     let status = statusFromPeriods(periodsByContact.get(contact) ?? [], now);
-    if (status.kind === "none" && tested.has(person.id)) status = { kind: "request" };
-    items.set(contact, { contact, name: person.name, status });
+    const test = latestTestByPerson.get(person.id);
+    if (status.kind === "none" && test) status = { kind: "request" };
+    const typeId = test && getPersonTypeByCode(test.code + test.code2)?.id;
+    items.set(contact, { contact, name: person.name, status, typeId });
   }
   for (const [contact, contactPeriods] of periodsByContact) {
     if (!items.has(contact)) items.set(contact, { contact, name: null, status: statusFromPeriods(contactPeriods, now) });

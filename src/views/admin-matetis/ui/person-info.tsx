@@ -10,7 +10,7 @@ import {
   type DigitCounts,
   type ElementScore,
 } from "@/entities/birth-reading";
-import type { PersonType } from "@/entities/person-type";
+import { numberedTypeName, type PersonType } from "@/entities/person-type";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { previewPerson } from "@/shared/demo/admin-preview";
@@ -53,14 +53,14 @@ export function PersonInfo({ userId }: { userId: string }) {
       <section className="space-y-3 border-t pt-4">
         <h2 className="font-semibold">Тип</h2>
         <p className="text-sm text-muted-foreground">
-          {currentType ? `Сейчас: ${currentType.name}.` : "Тест пока не пройден."}
+          {currentType ? `Сейчас: ${numberedTypeName(currentType)}.` : "Тест пока не пройден."}
         </p>
         {data.typeHistory.length > 1 && (
           <ul className="divide-y text-sm">
             {data.typeHistory.map((attempt) => (
               <li key={attempt.takenAt} className="flex gap-4 py-2">
                 <span className="w-36 text-muted-foreground">{formatDate(attempt.takenAt)}</span>
-                <span>{attempt.type.name}</span>
+                <span>{numberedTypeName(attempt.type)}</span>
               </li>
             ))}
           </ul>

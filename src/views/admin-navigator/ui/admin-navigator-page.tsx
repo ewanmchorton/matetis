@@ -3,7 +3,7 @@
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { getPersonTypes } from "@/entities/person-type";
+import { getPersonTypes, numberedTypeName } from "@/entities/person-type";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { previewNavigatorMessages } from "@/shared/demo/admin-preview";
@@ -236,7 +236,7 @@ export function AdminNavigatorPage() {
           <option value="">Выберите тип</option>
           {types.map((type) => (
             <option key={type.id} value={type.id}>
-              {type.name}
+              {numberedTypeName(type)}
             </option>
           ))}
           </select>
@@ -367,7 +367,7 @@ export function AdminNavigatorPage() {
           return (
             <section key={type.id} className="overflow-hidden rounded-2xl border bg-background">
               <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpenType(shown ? "" : type.id)}>
-                <span className="flex-1 font-semibold">{type.name}</span>
+                <span className="flex-1 font-semibold">{numberedTypeName(type)}</span>
                 <span className="text-xs text-muted-foreground">{queue.length ? `${queue.length} в очереди` : "пока пусто"}</span>
                 <ChevronDown className="size-4 text-muted-foreground" />
               </button>

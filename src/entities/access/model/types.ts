@@ -28,7 +28,7 @@ export type AccessPeriodDto = {
 };
 
 /** contact – почта, @ник или tg:номер в Telegram. */
-export type AccessListItemDto = { contact: string; name: string | null; status: AccessStatusDto };
+export type AccessListItemDto = { contact: string; name: string | null; status: AccessStatusDto; typeId?: string };
 
 export type PreferredChannel = "telegram" | "viber";
 

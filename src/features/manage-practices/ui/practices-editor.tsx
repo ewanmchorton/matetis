@@ -4,7 +4,7 @@ import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { getElements, type ElementId } from "@/entities/element";
-import { getPersonTypes } from "@/entities/person-type";
+import { getPersonTypes, numberedTypeName } from "@/entities/person-type";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { previewDailyPractices } from "@/shared/demo/admin-preview";
@@ -86,7 +86,7 @@ function variantAudience(variant: Variant) {
     variant.typeIds.length > 0
       ? types
           .filter((type) => variant.typeIds.includes(type.id))
-          .map((type) => type.name)
+          .map(numberedTypeName)
           .join(", ")
       : "все типы",
   ];
@@ -157,7 +157,7 @@ function VariantsEditor({
                     on ? "border-primary bg-primary/10 text-primary" : "bg-background text-muted-foreground",
                   )}
                 >
-                  {type.name}
+                  {numberedTypeName(type)}
                 </button>
               );
             })}

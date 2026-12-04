@@ -4,6 +4,7 @@ import { ArrowLeft, ChartColumn, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { type AccessListItemDto, type AccessMonthStatDto } from "@/entities/access";
+import { getPersonType, numberedTypeName } from "@/entities/person-type";
 import { PushToggle } from "@/features/admin-notifications";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
@@ -213,7 +214,7 @@ export function AdminMatetisPage() {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{item.name || item.contact}</span>
-                  {item.name && <span className="block truncate text-xs text-muted-foreground">{item.contact}</span>}
+                  <PersonListSubtitle item={item} />
                 </span>
                 <StatusBadge status={item.status} />
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
@@ -231,5 +232,15 @@ export function AdminMatetisPage() {
       </details>
       <PushToggle />
     </div>
+  );
+}
+
+function PersonListSubtitle({ item }: { item: AccessListItemDto }) {
+  const type = item.typeId ? getPersonType(item.typeId) : undefined;
+  if (!type && !item.name) return null;
+  return (
+    <span className="block truncate text-xs text-muted-foreground">
+      {type ? numberedTypeName(type) : item.contact}
+    </span>
   );
 }

@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { PHRASE_MAX_LENGTH, type DailyPhraseDto } from "@/entities/daily-phrase";
-import { getPersonTypes } from "@/entities/person-type";
+import { getPersonTypes, numberedTypeName } from "@/entities/person-type";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { previewPhrases } from "@/shared/demo/admin-preview";
@@ -20,7 +20,7 @@ function typeNames(typeIds: string[]) {
   if (typeIds.length === 0) return "Всем типам";
   return types
     .filter((type) => typeIds.includes(type.id))
-    .map((type) => type.name)
+    .map(numberedTypeName)
     .join(", ");
 }
 
@@ -107,7 +107,7 @@ export function PhrasesEditor() {
                     : "bg-background text-muted-foreground",
                 )}
               >
-                {type.name}
+                {numberedTypeName(type)}
               </button>
             ))}
           </div>
