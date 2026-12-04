@@ -4,11 +4,11 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { and, asc, eq, sql } from "drizzle-orm";
-import sharp from "sharp";
 
 import { assertStaff } from "@/shared/auth/assert-admin";
 import { db, elementImage } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
+import { optimizeBackground } from "@/shared/lib/optimize-background.server";
 
 import { getCurrentSeason } from "./element-calendar.server";
 
@@ -19,18 +19,7 @@ type ImageKind = (typeof elementImage.$inferSelect)["kind"];
 const root = path.resolve(process.cwd(), "private", "element-images");
 const maxBytes = 8 * 1024 * 1024;
 const imageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-const imageFormats = new Set(["jpeg", "png", "webp"]);
 const optimizedSuffix = ".screen.webp";
-
-async function optimizeBackground(bytes: Buffer): Promise<Buffer> {
-  const image = sharp(bytes, { limitInputPixels: 40_000_000 });
-  const { format } = await image.metadata();
-  if (!format || !imageFormats.has(format)) throw new Error("Unsupported image format");
-  return image.autoOrient()
-    .resize({ width: 780, height: 1800, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 82 })
-    .toBuffer();
-}
 
 
 export type ElementImageFile = { id: string; url: string; position: number };

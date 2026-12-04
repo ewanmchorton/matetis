@@ -13,6 +13,7 @@ import { authClient } from "@/shared/auth/client";
 import { isTelegramContact } from "@/shared/auth/contact";
 import { isStaticPrototype } from "@/shared/config/env";
 import { routes } from "@/shared/config/routes";
+import { useScreenBackground } from "@/shared/lib/use-screen-background";
 import { typograph } from "@/shared/lib/typograph";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
@@ -28,6 +29,7 @@ const checkboxClass = "size-6 rounded-md border-primary/40 bg-background/70 [&_s
 
 export function ProfilePage() {
   const router = useRouter();
+  const background = useScreenBackground("profile");
   const { state, actionError, setActionError, setPhraseSettings, setBirthDate, answerRequest } = useProfile();
   const journal = useJournal();
 
@@ -41,7 +43,7 @@ export function ProfilePage() {
   }
 
   return (
-    <ScreenLayout variant="page" background="09_profile" title="Профиль">
+    <ScreenLayout variant="page" background="09_profile" imageSrc={background} title="Профиль">
       {state.status === "error" && (
         <GlassCard>
           <p role="alert" className="type-secondary text-destructive">

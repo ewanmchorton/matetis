@@ -2,7 +2,7 @@
 
 import { appPath } from "@/shared/config/app-path";
 import { useEffect, useState } from "react";
-import { Bookmark, BookOpen, ChevronRight, Headphones, Play, Video } from "lucide-react";
+import { Bookmark, BookOpen, ChevronRight, Headphones, Video } from "lucide-react";
 
 import { currentElementId, getElement, getElementGuide, type ElementId } from "@/entities/element";
 import { formatLabel, readableBooks } from "@/entities/library/model/readable-books";
@@ -13,6 +13,7 @@ import { typograph } from "@/shared/lib/typograph";
 import { cn } from "@/shared/lib/utils";
 import { youTubeThumbnailUrl } from "@/shared/lib/youtube";
 import { VideoCover } from "@/shared/ui/video-cover";
+import { VideoPlayMark } from "@/shared/ui/video-play-mark";
 import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
 import { BackButton } from "@/shared/ui/back-button";
 import { GlassCard } from "@/shared/ui/glass-card";
@@ -203,13 +204,8 @@ function LibraryHome({
               fallback={imageSrc ? appPath(imageSrc) : backgroundSrc("11_water")}
               className="size-full object-cover"
             />
-            <span className="absolute inset-0 flex items-center justify-center">
-              <span className="flex size-12 items-center justify-center rounded-full bg-background/85 text-primary shadow-[0_2px_8px_rgb(41_44_40/0.12)]">
-                <Play className="size-5 fill-current" aria-hidden />
-              </span>
-            </span>
-            <span className="absolute bottom-3 left-3 rounded-lg bg-background/85 px-2.5 py-1 type-caption text-foreground">
-              Видео
+            <span className="absolute inset-0 grid place-items-center">
+              <VideoPlayMark />
             </span>
           </span>
         </button>

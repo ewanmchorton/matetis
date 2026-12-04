@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ElementBadge, getElement, type ElementId } from "@/entities/element";
 import { request } from "@/shared/api/request";
+import { screenBackgrounds, type ScreenBackgroundSlot, type ScreenBackgroundUrls } from "@/shared/config/screen-backgrounds";
 import { isStaticPrototype } from "@/shared/config/env";
 import { previewCalendar, previewElementPictures } from "@/shared/demo/admin-preview";
 import { Button } from "@/shared/ui/button";
@@ -133,6 +134,8 @@ export function AdminElementsPage() {
         <ElementBadge element={current} className="text-sm" />
         <span className="text-sm text-muted-foreground">{current.season}</span>
       </section>
+
+      <TabBackgrounds />
 
       {sorted.map((elementId) => {
         const element = getElement(elementId);
@@ -267,5 +270,54 @@ function FileButton({ label, disabled, multiple, onFiles }: {
         }}
       />
     </label>
+  );
+}
+
+function TabBackgrounds() {
+  const [images, setImages] = useState<ScreenBackgroundUrls>({
+    profile: screenBackgrounds.profile.bundled,
+    together: screenBackgrounds.together.bundled,
+  });
+  const [saving, setSaving] = useState<ScreenBackgroundSlot | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isStaticPrototype) return;
+    request<ScreenBackgroundUrls>("/api/screen-backgrounds").then(setImages).catch((reason: Error) => setError(reason.message));
+  }, []);
+
+  async function save(slot: ScreenBackgroundSlot, file: File) {
+    setError(null);
+    setSaving(slot);
+    const body = new FormData();
+    body.set("slot", slot);
+    body.set("file", file);
+    try {
+      setImages(await request<ScreenBackgroundUrls>("/api/admin/screen-backgrounds", { method: "POST", body }));
+    } catch (reason) {
+      setError((reason as Error).message);
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  return (
+    <section className="space-y-3 rounded-2xl border bg-background p-4">
+      <h2 className="font-medium">Фоны экранов</h2>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <div className="flex flex-wrap gap-5">
+        {(["profile", "together"] as const).map((slot) => (
+          <div key={slot} className="flex flex-col items-start gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- предпросмотр загруженного фона */}
+            <img src={appPath(images[slot])} alt="" className="h-28 w-20 rounded-xl object-cover" />
+            <FileButton
+              label={saving === slot ? "Загружаем…" : screenBackgrounds[slot].label}
+              disabled={isStaticPrototype || saving !== null}
+              onFiles={([file]) => void save(slot, file)}
+            />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

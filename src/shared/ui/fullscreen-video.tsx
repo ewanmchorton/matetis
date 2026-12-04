@@ -1,11 +1,12 @@
 "use client";
 
-import { Play, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { youTubeEmbedUrl, youTubeThumbnailUrl } from "@/shared/lib/youtube";
 
 import { VideoCover } from "./video-cover";
+import { VideoPlayMark } from "./video-play-mark";
 
 type YouTubeApi = {
   Player: new (
@@ -130,6 +131,7 @@ export function FullscreenVideo({ videoUrl, title }: { videoUrl?: string | null;
     <>
       <button
         type="button"
+        aria-label={title}
         className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-foreground/5 px-4 text-primary"
         onClick={() => {
           dialog.current?.showModal();
@@ -138,10 +140,7 @@ export function FullscreenVideo({ videoUrl, title }: { videoUrl?: string | null;
         }}
       >
         <VideoCover src={cover} className="absolute inset-0 size-full object-cover" />
-        <span className="relative flex items-center gap-2 rounded-full bg-background/90 px-4 py-2">
-          <Play aria-hidden className="size-5 shrink-0" />
-          <span className="type-block">{title}</span>
-        </span>
+        <VideoPlayMark />
       </button>
       <dialog
         ref={dialog}

@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 
 import type { JointCard } from "@/entities/together/server";
 import { InviteSheet } from "@/features/invite-practice";
+import { useScreenBackground } from "@/shared/lib/use-screen-background";
 import { typograph } from "@/shared/lib/typograph";
 import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
@@ -27,17 +28,17 @@ function inviteHint(card: JointCard | null): string | null {
   return null;
 }
 
-function TogetherLoading() {
+function TogetherLoading({ background }: { background?: string }) {
   return (
-    <ScreenLayout variant="page" background="08_together" title="Вместе">
+    <ScreenLayout variant="page" background="08_together" imageSrc={background} title="Вместе">
       <GlassCard aria-hidden className="h-48 animate-pulse" />
     </ScreenLayout>
   );
 }
 
-function TogetherWithLink() {
+function TogetherWithLink({ background }: { background?: string }) {
   const friend = useSearchParams().get("friend") ?? undefined;
-  return <TogetherContent key={friend} friendId={friend} />;
+  return <TogetherContent key={friend} friendId={friend} background={background} />;
 }
 
 /**
@@ -45,15 +46,16 @@ function TogetherWithLink() {
  * потому что статический сайт-макет не может читать адрес на сервере.
  */
 export function TogetherPage() {
+  const background = useScreenBackground("together");
   return (
-    <Suspense fallback={<TogetherLoading />}>
-      <TogetherWithLink />
+    <Suspense fallback={<TogetherLoading background={background} />}>
+      <TogetherWithLink background={background} />
     </Suspense>
   );
 }
 
 /** Карточка практики, события друзей и предложение новой. */
-function TogetherContent({ friendId }: { friendId?: string }) {
+function TogetherContent({ friendId, background }: { friendId?: string; background?: string }) {
   const together = useTogether();
   const [manualOpen, setManualOpen] = useState(false);
   const [autoClosed, setAutoClosed] = useState(false);
@@ -69,7 +71,7 @@ function TogetherContent({ friendId }: { friendId?: string }) {
   const hint = ready && !ready.canInvite ? inviteHint(ready.card) : null;
 
   return (
-    <ScreenLayout variant="page" background="08_together" title="Вместе">
+    <ScreenLayout variant="page" background="08_together" imageSrc={background} title="Вместе">
       {together.state.status === "loading" && <GlassCard aria-hidden className="h-48 animate-pulse" />}
       {together.state.status === "error" && (
         <GlassCard>
