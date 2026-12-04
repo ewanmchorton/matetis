@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/shared/config/app-path";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ComponentProps } from "react";
@@ -36,11 +37,9 @@ const prototypeScreens: { href: string; label: string; note?: string }[] = [
   { href: routes.admin, label: "Админка", note: "веб-версия" },
 ];
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
 /** reload – обычная ссылка: страница загрузится заново. Иначе – быстрый переход Next.js. */
 function ScreenLink({ href, reload, ...props }: ComponentProps<"a"> & { href: string; reload: boolean }) {
-  if (reload) return <a href={`${basePath}${href}`} {...props} />;
+  if (reload) return <a href={appPath(href)} {...props} />;
   return <Link href={href} {...props} />;
 }
 

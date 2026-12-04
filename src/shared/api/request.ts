@@ -1,8 +1,7 @@
+import { appPath } from "@/shared/config/app-path";
 import { isStaticPrototype } from "@/shared/config/env";
 
 // Запрос к серверу приложения из браузера. Ошибка содержит понятный текст и код ответа.
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
 export type RequestError = Error & { status?: number };
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -10,7 +9,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw Object.assign(new Error("На опубликованном сайте правки не сохраняются."), { status: 0 }) as RequestError;
   }
   const payload = init?.body;
-  const response = await fetch(`${basePath}${path}`, {
+  const response = await fetch(appPath(path), {
     ...init,
     headers: payload instanceof FormData ? init?.headers : { "Content-Type": "application/json", ...init?.headers },
   });

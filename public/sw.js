@@ -128,7 +128,9 @@ function notificationUrl(path) {
   if (typeof path === "string" && path.startsWith("http")) return path;
   const scopePath = new URL(self.registration.scope).pathname.replace(/\/$/, "");
   const inside = typeof path === "string" && path.startsWith("/") ? path : "/";
-  return new URL(`${scopePath}${inside}`, self.location.origin).href;
+  const pathname = inside.split(/[?#]/, 1)[0];
+  const inScope = pathname === scopePath || pathname.startsWith(`${scopePath}/`);
+  return new URL(inScope ? inside : `${scopePath}${inside}`, self.location.origin).href;
 }
 
 // Нажатие на уведомление: открыть нужный раздел в уже открытом окне приложения или в новом.

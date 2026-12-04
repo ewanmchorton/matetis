@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/shared/config/app-path";
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -235,7 +236,7 @@ function Thumb({ picture, onRemove }: { picture: Picture; onRemove: () => void }
         <p className="flex h-28 w-20 items-end rounded-xl bg-muted p-2 text-xs">Фон не открылся</p>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- файл доступен с cookie сотрудника
-        <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${picture.url}`} alt="" className="h-28 w-20 rounded-xl object-cover" onError={() => setFailed(true)} />
+        <img src={appPath(picture.url)} alt="" className="h-28 w-20 rounded-xl object-cover" onError={() => setFailed(true)} />
       )}
       <Button variant="ghost" size="icon" className="absolute top-1 right-1 size-8 bg-background/80" aria-label="Удалить картинку" onClick={onRemove}>
         <Trash2 />

@@ -55,3 +55,14 @@ describe("Текст уведомления для телефона", () => {
     expect(payload.notification).toMatchObject({ navigate: "https://matetis.ru/app/program" });
   });
 });
+
+it("не дублирует префикс в адресе и значке уведомления", () => {
+  const payload = pushPayload({
+    title: "МАТЭТИС",
+    body: "Текст",
+    url: "/app/program?day=1",
+    icon: "/app/icon-192.png",
+  }, "https://matetis.ru/app");
+  expect(payload.url).toBe("https://matetis.ru/app/program?day=1");
+  expect(payload.icon).toBe("https://matetis.ru/app/icon-192.png");
+});

@@ -1,3 +1,4 @@
+import { appPath } from "@/shared/config/app-path";
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 
@@ -5,8 +6,6 @@ import { APP_NAME } from "@/shared/config/brand";
 import { RegisterServiceWorker } from "@/shared/pwa/register-sw";
 
 import "./globals.css";
-
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 const manrope = Manrope({
   variable: "--font-manrope",
@@ -26,7 +25,7 @@ export const metadata: Metadata = {
     "Ежедневные практики, ритуалы и рекомендации по вашему типу и текущей стихии.",
   applicationName: APP_NAME,
   // Адреса – с префиксом сайта-прототипа (/matetis на GitHub Pages), иначе иконки там не находятся.
-  manifest: `${basePath}/manifest.webmanifest`,
+  manifest: appPath("/manifest.webmanifest"),
   appleWebApp: {
     capable: true,
     title: APP_NAME,
@@ -35,10 +34,10 @@ export const metadata: Metadata = {
   // Логотип: вкладка браузера, экран «Домой» на iPhone. Для Android – иконки в manifest.webmanifest.
   icons: {
     icon: [
-      { url: `${basePath}/favicon.ico`, sizes: "16x16 32x32 48x48" },
-      { url: `${basePath}/icon-192.png`, type: "image/png", sizes: "192x192" },
+      { url: appPath("/favicon.ico"), sizes: "16x16 32x32 48x48" },
+      { url: appPath("/icon-192.png"), type: "image/png", sizes: "192x192" },
     ],
-    apple: { url: `${basePath}/apple-touch-icon.png`, sizes: "180x180" },
+    apple: { url: appPath("/apple-touch-icon.png"), sizes: "180x180" },
   },
 };
 

@@ -1,5 +1,7 @@
 // Сообщение человеку, когда администратор впервые открыл ему доступ.
 // Вход через Telegram – пишет бот. Вход по почте – письмо. Продление уже идущего доступа молчит.
+import { appPath } from "@/shared/config/app-path";
+import { routes } from "@/shared/config/routes";
 import { eq, sql } from "drizzle-orm";
 
 import { APP_NAME } from "@/shared/config/brand";
@@ -10,8 +12,7 @@ import { sendTelegramMessage } from "@/shared/telegram/bot-api";
 /** Ссылка на программу на этом сайте. */
 export function programLink() {
   const origin = (process.env.BETTER_AUTH_URL ?? "http://localhost:4317").replace(/\/$/, "");
-  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  return `${origin}${base}/program`;
+  return new URL(appPath(routes.program), origin).href;
 }
 
 /** Текст сообщения: и для бота, и для письма. */

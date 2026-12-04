@@ -1,12 +1,11 @@
+import { appPath } from "@/shared/config/app-path";
 import { cn } from "@/shared/lib/utils";
 
 import { avatarLetter, merkabaLook } from "../model/merkaba";
 import type { CompanionStage } from "../model/stage";
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
 /** Картинки из design/character, собранные scripts/build-character.sh. */
-export const companionImageSrc = (stage: CompanionStage) => `${basePath}/character/stage-${stage}.webp`;
+export const companionImageSrc = (stage: CompanionStage) => appPath(`/character/stage-${stage}.webp`);
 
 /** Спутник в полный рост, квадратная картинка с прозрачным фоном. */
 export function CompanionImage({ stage, className }: { stage: CompanionStage; className?: string }) {
@@ -39,7 +38,7 @@ export function CompanionAvatar({
 }) {
   const look = merkabaLook(typeId);
   const letter = avatarLetter(name);
-  const layer = (part: "back" | "front") => `${basePath}/merkaba/${look.file}-${part}.webp`;
+  const layer = (part: "back" | "front") => appPath(`/merkaba/${look.file}-${part}.webp`);
   return (
     <span
       className={cn(

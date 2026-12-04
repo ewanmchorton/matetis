@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/shared/config/app-path";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode, type TouchEvent } from "react";
 import { ExternalLink, Share, SquarePlus } from "lucide-react";
@@ -26,9 +27,8 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { backgroundSrc, ScreenLayout, type ScreenBackground } from "@/widgets/screen-layout";
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 /** Значок, вырезанный из макета в design/screens, а не нарисованный заново. */
-const mockIcon = (name: string) => `${basePath}/onboarding/${name}.png`;
+const mockIcon = (name: string) => appPath(`/onboarding/${name}.png`);
 
 type Slide = {
   /** page – заголовок сверху, картинка видна целиком под карточками (как в макете 02_3). */

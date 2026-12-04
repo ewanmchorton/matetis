@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/shared/config/app-path";
 import { useState } from "react";
 
 import { request } from "@/shared/api/request";
@@ -8,7 +9,6 @@ import { routes } from "@/shared/config/routes";
 import { typograph } from "@/shared/lib/typograph";
 import { Button } from "@/shared/ui/button";
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const SHARE_TEXT = "Присоединяйтесь ко мне в МАТЭТИС – будем заниматься вместе.";
 
 /** «Пригласить друга»: меню «Поделиться» телефона, а где его нет – ссылка копируется. */
@@ -21,7 +21,7 @@ export function InviteFriendButton() {
     setPending(true);
     try {
       const code = isStaticPrototype ? "demo" : (await request<{ code: string }>("/api/invite")).code;
-      const url = `${window.location.origin}${basePath}${routes.invite}?code=${encodeURIComponent(code)}`;
+      const url = `${window.location.origin}${appPath(routes.invite)}?code=${encodeURIComponent(code)}`;
       if (navigator.share) {
         try {
           await navigator.share({ title: "МАТЭТИС", text: SHARE_TEXT, url });

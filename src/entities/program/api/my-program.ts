@@ -1,4 +1,5 @@
 // Программа на сегодня – запрос из браузера.
+import { appPath } from "@/shared/config/app-path";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 
@@ -46,5 +47,5 @@ export function loadMyProgram(zone = programDeviceTimeZone()) {
 }
 
 export function programAudioSrc(practiceId: string) {
-  return `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/program/practices/${encodeURIComponent(practiceId)}/audio`;
+  return appPath(`/api/program/practices/${encodeURIComponent(practiceId)}/audio`);
 }

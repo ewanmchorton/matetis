@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/shared/config/app-path";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
@@ -436,7 +437,7 @@ function CoverControl({ label, imageUrl, onFile }: { label: string; imageUrl: st
     <span className="flex items-center gap-2">
       {imageUrl && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={imageUrl} alt="" className="h-14 w-10 rounded-md object-cover" />
+        <img src={appPath(imageUrl)} alt="" className="h-14 w-10 rounded-md object-cover" />
       )}
       <label className="inline-flex h-11 cursor-pointer items-center rounded-full border px-3 text-sm">
         {imageUrl ? "Заменить" : "Обложка"}
@@ -514,7 +515,7 @@ function PracticeForm({
           {practice?.imageUrl && (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element -- файл доступен с cookie сотрудника */}
-              <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${practice.imageUrl}`} alt="" className="max-h-40 rounded-lg" />
+              <img src={appPath(practice.imageUrl)} alt="" className="max-h-40 rounded-lg" />
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="removeImage" value="1" />
                 Удалить картинку

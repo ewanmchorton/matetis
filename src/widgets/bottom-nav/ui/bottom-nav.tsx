@@ -1,19 +1,18 @@
 "use client";
 
+import { appPath } from "@/shared/config/app-path";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/utils";
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
 /** Рисунки из design/icons. Обычная вкладка – как в файле, выбранная – цветом подписи. */
 const tabs = [
-  { href: routes.program, label: "Программа", icon: `${basePath}/nav/program.png` },
-  { href: routes.together, label: "Вместе", icon: `${basePath}/nav/together.png` },
-  { href: routes.library, label: "Библиотека", icon: `${basePath}/nav/library.png` },
-  { href: routes.profile, label: "Профиль", icon: `${basePath}/nav/profile.png` },
+  { href: routes.program, label: "Программа", icon: appPath("/nav/program.png") },
+  { href: routes.together, label: "Вместе", icon: appPath("/nav/together.png") },
+  { href: routes.library, label: "Библиотека", icon: appPath("/nav/library.png") },
+  { href: routes.profile, label: "Профиль", icon: appPath("/nav/profile.png") },
 ];
 
 /** Нижнее меню: плавающая панель, положение – docs/design-guide.md, раздел «Расположение». */

@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/shared/config/app-path";
 import { useCallback, useEffect, useState } from "react";
 
 import type { ReadableBook } from "@/entities/library/model/readable-books";
@@ -12,8 +13,6 @@ import { FlowReader } from "./flow-reader";
 import { ReaderChrome, type ReaderJump, type ReaderStatus } from "./reader-chrome";
 import { readLook, writeLook, type ReaderLook } from "./reader-look";
 import { readMarks, sameMark, toggleMark, type ReaderMark } from "./reader-marks";
-
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 /**
  * Читалка без кнопок на странице. Середина листа открывает меню:
@@ -51,7 +50,7 @@ export function ReaderScreen({ book, onBack }: { book: ReadableBook; onBack: () 
       setError("На сайте для просмотра пока открывается только «Две жизни».");
       return;
     }
-    const url = book.published ? `${basePath}/${book.published}` : `${basePath}/api/library/books/${book.id}`;
+    const url = book.published ? appPath(`/${book.published}`) : appPath(`/api/library/books/${book.id}`);
     void fetch(url)
       .then(async (response) => {
         if (!response.ok) throw new Error(String(response.status));

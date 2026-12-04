@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/shared/config/app-path";
 import { type CSSProperties, type ReactNode } from "react";
 import { createPortal, preload } from "react-dom";
 
@@ -154,7 +155,6 @@ type ScreenLayoutProps = {
   steps?: { count: number; current: number };
 };
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const screenWidth = "min(100vw, 440px)";
 const ivory = (alpha: number) => `rgb(250 247 242 / ${alpha})`;
 
@@ -188,12 +188,7 @@ function topFade(height: number, from = 1) {
   return `linear-gradient(to bottom, ${stops.join(", ")})`;
 }
 /** Адрес фоновой картинки: для CSS и для предзагрузки следующих экранов. */
-export const backgroundSrc = (background: ScreenBackground) => `${basePath}/backgrounds/${background}.webp`;
-function withBase(src: string) {
-  if (src.startsWith("http://") || src.startsWith("https://") || src.startsWith("data:")) return src;
-  if (basePath && src.startsWith(basePath)) return src;
-  return `${basePath}${src}`;
-}
+export const backgroundSrc = (background: ScreenBackground) => appPath(`/backgrounds/${background}.webp`);
 function pageBackgroundStyle(background: ScreenBackground, layer: string) {
   const lift = pageImageLift[background];
   if (lift) {
@@ -259,7 +254,7 @@ export function ScreenLayout({
 
   const pinned = clearNav || pinActions;
   const textLine = background ? (heroTextLine[background] ?? 0.9) : 0.9;
-  const imageHref = background ? (imageSrc ? withBase(imageSrc) : backgroundSrc(background)) : null;
+  const imageHref = background ? (imageSrc ? appPath(imageSrc) : backgroundSrc(background)) : null;
   // Фон задан в стилях, и без подсказки браузер начинает качать его последним – после кода страницы.
   if (imageHref) preload(imageHref, { as: "image", fetchPriority: "high" });
   const layer = imageHref ? `url(${imageHref})` : "";

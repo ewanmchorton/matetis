@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/shared/config/app-path";
 import { useEffect, useState } from "react";
 import { Bookmark, BookOpen, ChevronRight, Headphones, Play, Video } from "lucide-react";
 
@@ -98,7 +99,7 @@ function Cover({ title, note, imageSrc }: { title: string; note?: string; imageS
       <div className="relative flex aspect-[2/3] items-end overflow-hidden rounded-2xl bg-primary/10 p-3">
         {imageSrc ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={imageSrc} alt="" className="absolute inset-0 size-full object-cover" />
+          <img src={appPath(imageSrc)} alt="" className="absolute inset-0 size-full object-cover" />
         ) : (
           <span className="type-caption text-foreground">{typograph(title)}</span>
         )}
@@ -149,7 +150,7 @@ function LibraryRow({
     <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 px-5 py-3 text-left">
       {imageSrc ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={imageSrc} alt="" className="size-10 shrink-0 rounded-md object-cover" />
+        <img src={appPath(imageSrc)} alt="" className="size-10 shrink-0 rounded-md object-cover" />
       ) : (
         icon && <RowIcon kind={icon} />
       )}
@@ -344,7 +345,7 @@ function PracticeScreen({
         <AudioPlayer durationSeconds={5 * 60} />
       ) : imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- файл доступен с cookie ученика
-        <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${imageUrl}`} alt="" className="w-full rounded-2xl" />
+        <img src={appPath(imageUrl)} alt="" className="w-full rounded-2xl" />
       ) : null}
       <GlassCard className="bg-background/80">
         <p className="type-body whitespace-pre-line text-foreground">{body ? typograph(body) : "Текст практики появится, когда его добавят."}</p>

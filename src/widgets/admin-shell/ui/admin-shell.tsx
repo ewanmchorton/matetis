@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/shared/config/app-path";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -43,10 +44,12 @@ export function AdminShell({
   children,
   role,
   onAdminHost = false,
+  publicAppUrl,
 }: {
   children: ReactNode;
   role: PersonRole;
   onAdminHost?: boolean;
+  publicAppUrl?: string;
 }) {
   const pathname = usePathname();
   const nav = allNav.filter((item) => role === "admin" || !item.adminOnly);
@@ -62,7 +65,7 @@ export function AdminShell({
           className="mb-8 flex items-center gap-2 px-2 font-semibold"
         >
           <img
-            src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/admin-icon-192.png`}
+            src={appPath("/admin-icon-192.png")}
             alt=""
             className="size-8 rounded-lg"
           />
@@ -108,20 +111,9 @@ export function AdminShell({
             Сменить пароль
           </SectionLink>
           <a
-            href={routes.program}
+            href={publicAppUrl ?? appPath(routes.program)}
             target="_blank"
             rel="noopener"
-            onClick={(event) => {
-              const host = window.location.hostname;
-              if (!host.startsWith("admin.")) return;
-              event.preventDefault();
-              const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-              window.open(
-                `${window.location.protocol}//${host.slice("admin.".length)}${base}${routes.program}`,
-                "_blank",
-                "noopener",
-              );
-            }}
             className={buttonVariants({ variant: "outline", className: "w-full justify-start" })}
           >
             <ExternalLink />

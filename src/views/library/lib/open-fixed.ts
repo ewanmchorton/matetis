@@ -1,5 +1,4 @@
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-
+import { appPath } from "@/shared/config/app-path";
 export type FixedBook = {
   pageCount: number;
   /**
@@ -94,13 +93,13 @@ export async function openPdf(data: ArrayBuffer): Promise<FixedBook> {
       destroy: () => Promise<void>;
     };
   };
-  pdfjs.GlobalWorkerOptions.workerSrc = `${basePath}/vendor/pdf.worker.min.mjs`;
+  pdfjs.GlobalWorkerOptions.workerSrc = appPath("/vendor/pdf.worker.min.mjs");
   // Копия: pdf.js забирает буфер в воркер, повторное открытие иначе падает.
   const bytes = new Uint8Array(data.slice(0));
   // Сканы часто сжаты JBIG2. Без этих файлов страница остаётся белой.
   const task = pdfjs.getDocument({
     data: bytes,
-    wasmUrl: `${basePath}/vendor/pdfjs/`,
+    wasmUrl: appPath("/vendor/pdfjs/"),
     useWorkerFetch: true,
   });
   const doc = await task.promise;
@@ -133,7 +132,7 @@ function loadDjvu(): Promise<DjvuApi> {
   if (existing?.Document) return Promise.resolve(existing);
   djvuLoader ??= new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = `${basePath}/vendor/djvu.js`;
+    script.src = appPath("/vendor/djvu.js");
     script.onload = () => {
       const api = (window as unknown as { DjVu?: DjvuApi }).DjVu;
       if (api?.Document) resolve(api);

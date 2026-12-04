@@ -1,6 +1,7 @@
 // Письмо с кодом входа по макету design/email. Код и пояснение – живой текст, не картинка.
 // Картинками идут только логотип и стеклянная скульптура.
 
+import { appPath } from "@/shared/config/app-path";
 const IVORY = "#FAF7F2";
 const SAND = "#E8E1D6";
 const GRAPHITE = "#292C28";
@@ -13,8 +14,7 @@ function escapeHtml(value: string) {
 /** Адрес картинки письма на этом сайте. */
 export function emailAssetUrl(file: string) {
   const origin = (process.env.BETTER_AUTH_URL ?? "http://localhost:4317").replace(/\/$/, "");
-  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  return `${origin}${base}/email/${file}`;
+  return new URL(appPath(`/email/${file}`), origin).href;
 }
 
 /** Текст письма на случай, если почта не показывает оформление. */

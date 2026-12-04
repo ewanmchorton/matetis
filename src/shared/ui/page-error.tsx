@@ -1,5 +1,6 @@
 "use client";
 
+import { appPath } from "@/shared/config/app-path";
 import { Button } from "./button";
 
 export function PageError({ title = "Не получилось открыть экран" }: { title?: string }) {
@@ -8,7 +9,7 @@ export function PageError({ title = "Не получилось открыть э
       window.history.back();
       return;
     }
-    window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`);
+    window.location.replace(window.location.hostname.startsWith("admin.") ? "/" : appPath("/"));
   }
 
   return (

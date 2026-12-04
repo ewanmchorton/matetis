@@ -3,6 +3,8 @@
 // если сообщение собрано по правилам Declarative Web Push (web_push: 8030).
 // Относительный адрес iPhone выбрасывает целиком, поэтому navigate и значок – полные.
 
+import { appPath } from "@/shared/config/app-path";
+
 export type PushContent = { title: string; body: string; url: string; icon?: string };
 
 type DeclarativeNotification = {
@@ -30,9 +32,9 @@ export type PushPayload = {
 /** Полный адрес страницы или значка. Уже полный адрес не меняется. */
 function absolute(base: string, path: string): string {
   if (path.startsWith("http://") || path.startsWith("https://")) return path;
-  const root = base.replace(/\/$/, "");
+  const root = new URL(base);
   const inside = path.startsWith("/") ? path : `/${path}`;
-  return `${root}${inside}`;
+  return new URL(appPath(inside, root.pathname.replace(/\/$/, "")), root.origin).href;
 }
 
 /**
