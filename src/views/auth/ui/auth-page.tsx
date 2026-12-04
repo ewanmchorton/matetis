@@ -25,6 +25,7 @@ const TELEGRAM_POLL_MS = 2000;
 /** Ссылка на бота действует 10 минут (TELEGRAM_LOGIN_MINUTES на сервере): обновляем её чуть раньше. */
 const TELEGRAM_LINK_REFRESH_MS = 9 * 60 * 1000;
 const secondaryButtonClass = "border-white/60 bg-background/80";
+const TELEGRAM_WAITING_KEY = "matetis-telegram-waiting";
 const TELEGRAM_SECRET_KEY = "matetis-telegram-login-secret";
 let fallbackSecret: string | undefined;
 
@@ -53,6 +54,24 @@ function browserSecret(): string {
     return (fallbackSecret ??= randomSecret());
   }
 }
+// Вкладка может перезагрузиться, пока человек подтверждает вход в Telegram.
+function waitingTelegramToken(): string | null {
+  try {
+    return sessionStorage.getItem(TELEGRAM_WAITING_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function rememberTelegramToken(token: string | null) {
+  try {
+    if (token) sessionStorage.setItem(TELEGRAM_WAITING_KEY, token);
+    else sessionStorage.removeItem(TELEGRAM_WAITING_KEY);
+  } catch {
+    // Без хранилища проверка продолжится, пока экран открыт.
+  }
+}
+
 const consentText =
   "Нажимая «Получить код» или «Войти через Telegram», вы соглашаетесь с обработкой персональных данных и условиями использования";
 
@@ -153,6 +172,12 @@ export function AuthPage() {
   // Готовим ссылку на бота и обновляем её, пока человек не нажал кнопку.
   useEffect(() => {
     if (isStaticPrototype || telegramWaiting) return;
+    const savedToken = waitingTelegramToken();
+    if (savedToken) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Восстанавливаем данные вкладки после загрузки.
+      setTelegramWaiting(savedToken);
+      return;
+    }
     let cancelled = false;
     void authClient.telegram.start({ secret: browserSecret() }).then(({ data, error: startError }) => {
       if (cancelled) return;
@@ -175,18 +200,25 @@ export function AuthPage() {
     async function check() {
       if (stopped || checking) return;
       checking = true;
-      const { data } = await authClient.telegram.complete({ secret: browserSecret(), token: waitingToken });
-      checking = false;
+      const result = await authClient.telegram
+        .complete({ secret: browserSecret(), token: waitingToken })
+        .catch(() => null)
+        .finally(() => { checking = false; });
+      const data = result?.data;
       if (stopped || !data) return;
       if (data.status === "signed-in") {
         stopped = true;
+        rememberTelegramToken(null);
         await goAfterSignIn(data.user.name);
       } else if (data.status === "expired") {
         stopped = true;
+        rememberTelegramToken(null);
+        setTelegramLink(null);
         setTelegramWaiting(null);
         setError("Ссылка для входа устарела. Нажмите «Войти через Telegram» ещё раз");
       }
     }
+    void check();
     const timer = window.setInterval(() => void check(), TELEGRAM_POLL_MS);
     const onVisible = () => document.visibilityState === "visible" && void check();
     document.addEventListener("visibilitychange", onVisible);
@@ -219,6 +251,7 @@ export function AuthPage() {
           className={buttonVariants({ variant: "outline", size: "cta", className: secondaryButtonClass })}
           onClick={() => {
             setError(null);
+            rememberTelegramToken(token);
             setTelegramWaiting(token);
           }}
         >
