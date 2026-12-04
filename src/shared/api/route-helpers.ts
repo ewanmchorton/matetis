@@ -5,6 +5,8 @@ import { hasAccess } from "@/entities/access/server";
 import { getCurrentUser } from "@/shared/auth/session";
 import { AppError } from "@/shared/lib/app-error";
 
+import { publishContentChange } from "./content-events.server";
+
 type SignedInUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 
 /** Коды ошибок, на которые отвечаем 403. */
@@ -29,6 +31,15 @@ export async function withUser(handler: (user: SignedInUser) => Promise<unknown>
     }
     throw error;
   }
+}
+
+/** Сообщить об изменении контента после успешной записи на сервере. */
+export function withContentUpdate(handler: (user: SignedInUser) => Promise<unknown>) {
+  return withUser(async (user) => {
+    const result = await handler(user);
+    publishContentChange();
+    return result;
+  });
 }
 
 /**

@@ -1,10 +1,10 @@
 // Редкие практики библиотеки. Приветственное видео сохраняется отдельно, слотом welcome.
 import { deleteLibraryPractice, saveLibraryPractice } from "@/entities/library/server";
 import { assertStaff } from "@/shared/auth/assert-admin";
-import { readJsonObject, withUser } from "@/shared/api/route-helpers";
+import { readJsonObject, withContentUpdate } from "@/shared/api/route-helpers";
 
 export async function POST(request: Request) {
-  return withUser(async (user) => {
+  return withContentUpdate(async (user) => {
     await assertStaff(user.id);
     const body = request.headers.get("content-type")?.startsWith("multipart/form-data")
       ? Object.fromEntries(await request.formData())
@@ -15,5 +15,5 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   const { id } = await readJsonObject(request);
-  return withUser((user) => deleteLibraryPractice(user.id, id));
+  return withContentUpdate((user) => deleteLibraryPractice(user.id, id));
 }

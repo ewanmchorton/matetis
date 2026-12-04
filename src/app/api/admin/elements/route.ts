@@ -2,7 +2,7 @@
 // GET – все стихии. POST formData { elementId, kind: main | element | practice, file } – загрузить.
 // DELETE { id }. PUT { elementId, ids } – порядок экранов практик.
 import { AppError } from "@/shared/lib/app-error";
-import { readJsonObject, withUser } from "@/shared/api/route-helpers";
+import { readJsonObject, withContentUpdate, withUser } from "@/shared/api/route-helpers";
 import {
   deleteElementImage,
   listElementPicturesForStaff,
@@ -15,7 +15,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  return withUser(async (user) => {
+  return withContentUpdate(async (user) => {
     const form = await request.formData().catch(() => {
       throw new AppError("invalid_upload", "Не удалось прочитать файл. Выберите картинку ещё раз.");
     });
@@ -29,10 +29,10 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   const { id } = await readJsonObject(request);
-  return withUser((user) => deleteElementImage(user.id, id));
+  return withContentUpdate((user) => deleteElementImage(user.id, id));
 }
 
 export async function PUT(request: Request) {
   const { elementId, ids } = await readJsonObject(request);
-  return withUser((user) => reorderPracticeImages(user.id, elementId, ids));
+  return withContentUpdate((user) => reorderPracticeImages(user.id, elementId, ids));
 }

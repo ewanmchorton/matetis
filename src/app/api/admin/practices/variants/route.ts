@@ -1,5 +1,5 @@
 // Одна запись внутри раздела практики: добавить, изменить, удалить, поменять порядок.
-import { readJsonObject, withUser } from "@/shared/api/route-helpers";
+import { readJsonObject, withContentUpdate } from "@/shared/api/route-helpers";
 import {
   deleteSectionVariant,
   ensureSectionPractice,
@@ -9,7 +9,7 @@ import {
 
 export async function POST(request: Request) {
   const body = await readJsonObject(request);
-  return withUser(async (user) => {
+  return withContentUpdate(async (user) => {
     const practice = body.practiceId
       ? { id: body.practiceId }
       : await ensureSectionPractice(user.id, (body.practice ?? {}) as Record<string, unknown>);
@@ -19,10 +19,10 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   const { id } = await readJsonObject(request);
-  return withUser((user) => deleteSectionVariant(user.id, id));
+  return withContentUpdate((user) => deleteSectionVariant(user.id, id));
 }
 
 export async function PUT(request: Request) {
   const { practiceId, ids } = await readJsonObject(request);
-  return withUser((user) => reorderPracticeVariants(user.id, practiceId, ids));
+  return withContentUpdate((user) => reorderPracticeVariants(user.id, practiceId, ids));
 }

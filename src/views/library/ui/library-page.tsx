@@ -509,7 +509,7 @@ export function LibraryPage({ initialPictures = null, initialCatalog = null }: {
         if (!signal.aborted) setCatalog(data);
       }),
     ]);
-  }, "library", !initialPictures || !initialCatalog);
+  }, "library");
 
   const practices = catalog?.practices.length
     ? catalog.practices
