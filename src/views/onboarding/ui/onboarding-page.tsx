@@ -40,7 +40,6 @@ type Slide = {
   subtitle?: ReactNode;
   body?: ReactNode;
   /** Светлое пятно под текстом: картинка за ним пёстрая (шары стихий). */
-  textGlow?: boolean;
   /** Полоски после текста: вне пятна, у них своя подложка. */
   after?: ReactNode;
 };
@@ -141,14 +140,12 @@ const slides: Slide[] = [
   },
   {
     background: "02_1_onboard",
-    textGlow: true,
     title: `Ваш путь развития в ${APP_NAME}`,
     subtitle: "Короткий тест определит ваш психотип и поможет составить программу развития.",
   },
   {
     background: "02_2_onboard",
     title: "5 стихий – 5 сезонов",
-    textGlow: true,
     subtitle: "Стихии сменяются вместе со временем года, а с ними обновляется и ваша программа.",
     after: <ElementsList />,
   },
@@ -367,7 +364,6 @@ export function OnboardingPage() {
         variant={slide.variant ?? "hero"}
         background={slide.background}
         centered={slide.centered}
-        textGlow={slide.textGlow}
         afterHaze={slide.after}
         // Кроме первого экрана: там текст и так узкой колонкой во вратах.
         narrow={!slide.centered}

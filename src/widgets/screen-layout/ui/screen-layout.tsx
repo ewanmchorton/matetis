@@ -8,6 +8,7 @@ import { typograph } from "@/shared/lib/typograph";
 import { useIsClient } from "@/shared/lib/use-is-client";
 import { cn } from "@/shared/lib/utils";
 import { AppLogo } from "./app-logo";
+import { TextGlow } from "@/shared/ui/text-glow";
 import { StepDots } from "@/shared/ui/step-dots";
 
 /**
@@ -103,11 +104,6 @@ type ScreenLayoutProps = {
   /** Своя картинка вместо файла фона. Как картинка ляжет, по-прежнему берётся из background. */
   imageSrc?: string | null;
   /**
-   * Общая плавная светлая область под логотипом, строкой над заголовком, заголовком и подзаголовком
-   * (page): светлее всего у левого края, уходит вправо и вниз. Заменяет пятно под заголовком.
-   */
-  titleGlow?: boolean;
-  /**
    * Текст по центру, содержимое под заголовком – узкой колонкой (hero): вписано в просвет картинки,
    * например во врата на первом экране онбординга.
    */
@@ -123,16 +119,8 @@ type ScreenLayoutProps = {
   compact?: boolean;
   /** Правая часть строки с логотипом: например, «Пропустить». */
   headerAction?: ReactNode;
-  /**
-   * Текст лежит прямо на картинке, без карточек (page): под заголовком и содержимым
-   * светлая дымка, картинка за текстом приглушается.
-   */
+  /** Подложка под всю форму, чтобы поля и инструкции читались на картинке. */
   haze?: boolean;
-  /**
-   * Мягкое светлое пятно под заголовком и подзаголовком, когда картинка за текстом пёстрая.
-   * Только градиент: без размытия и масок, которые в Safari рисуются с резкими краями.
-   */
-  textGlow?: boolean;
   /** Блок после содержимого, уже без дымки: например, карточка, у которой своя подложка. */
   afterHaze?: ReactNode;
   /** Над заголовком: например, «Шаг 2 из 4» с полосой прогресса. */
@@ -224,14 +212,12 @@ export function ScreenLayout({
   variant,
   background,
   imageSrc,
-  titleGlow = false,
   compact = false,
   centered = false,
   narrow = false,
   fullImage = false,
   headerAction,
   haze = false,
-  textGlow = false,
   afterHaze,
   beforeTitle,
   title,
@@ -273,17 +259,6 @@ export function ScreenLayout({
           aria-hidden
           className="pointer-events-none fixed inset-y-0 left-1/2 -z-10 w-full max-w-[440px] -translate-x-1/2 bg-background bg-cover bg-top"
           style={pageBackgroundStyle(background, layer)}
-        />
-      )}
-
-      {background && variant === "page" && !titleGlow && (
-        // Светлое пятно под заголовком экрана, как в макетах: заголовок читается, картинка вокруг – нет.
-        <div
-          aria-hidden
-          className="pointer-events-none absolute top-[calc(var(--safe-top)+var(--header-top)+var(--header-height)+var(--page-title-gap)-30px)] left-0 -z-10 h-[100px] w-[260px] blur-xl"
-          style={{
-            background: `radial-gradient(ellipse 60% 50% at 38% 50%, ${ivory(0.92)} 0%, ${ivory(0.7)} 45%, ${ivory(0)} 100%)`,
-          }}
         />
       )}
 
@@ -357,16 +332,6 @@ export function ScreenLayout({
         )}
       >
         <div className={cn("relative", centered && "text-center")}>
-          {textGlow && (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -inset-x-(--screen-gutter) -top-6 -bottom-4 -z-10"
-              style={{
-                // Эллипс вписан в блок: к краям пятно растворяется полностью.
-                background: `radial-gradient(ellipse 70% 50% at 45% 50%, ${ivory(0.6)} 45%, ${ivory(0)} 100%)`,
-              }}
-            />
-          )}
           {haze && (
             <div
               aria-hidden
@@ -378,17 +343,6 @@ export function ScreenLayout({
             />
           )}
           <div className="relative">
-            {titleGlow && (
-              <div
-                aria-hidden
-                className="pointer-events-none absolute -inset-x-(--screen-gutter) -top-[140px] -bottom-12 -z-10"
-                style={{
-                  // Центр эллипса – посередине текста (область выше текста на 140 px, ниже на 48 px),
-                  // высота – по тексту: чем больше строк, тем выше засветление. К краям – до нуля.
-                  background: `radial-gradient(ellipse 110% 50% at 0% calc(50% + 46px), ${ivory(0.88)} 0%, ${ivory(0.8)} 55%, ${ivory(0.4)} 80%, ${ivory(0)} 100%)`,
-                }}
-              />
-            )}
             {beforeTitle && (
               <div className={cn("mb-4", variant === "page" && "mt-(--page-title-gap)")}>{beforeTitle}</div>
             )}
@@ -399,13 +353,18 @@ export function ScreenLayout({
                 className={cn(
                   compact ? "space-y-1.5" : "space-y-2",
                   variant === "page" && !beforeTitle && "mt-(--page-title-gap)",
+                  centered && "[&>div]:mx-auto",
                 )}
               >
-                <h1 className="type-title text-foreground">{typeof title === "string" ? typograph(title) : title}</h1>
+                <HeadingGlow enabled={Boolean(background) && !haze} kind="title">
+                  <h1 className="type-title text-foreground">{typeof title === "string" ? typograph(title) : title}</h1>
+                </HeadingGlow>
                 {subtitle && (
-                  <p className={cn(compact ? "type-secondary" : "type-body", "text-muted-foreground")}>
-                    {typeof subtitle === "string" ? typograph(subtitle) : subtitle}
-                  </p>
+                  <HeadingGlow enabled={Boolean(background) && !haze} kind="text">
+                    <p className={cn(compact ? "type-secondary" : "type-body", "text-muted-foreground")}>
+                      {typeof subtitle === "string" ? typograph(subtitle) : subtitle}
+                    </p>
+                  </HeadingGlow>
                 )}
               </div>
             )}
@@ -435,4 +394,8 @@ export function ScreenLayout({
       </main>
     </div>
   );
+}
+
+function HeadingGlow({ enabled, kind, children }: { enabled: boolean; kind: "title" | "text"; children: ReactNode }) {
+  return enabled ? <TextGlow kind={kind}>{children}</TextGlow> : children;
 }

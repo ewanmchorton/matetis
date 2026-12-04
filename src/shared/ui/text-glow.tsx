@@ -1,34 +1,30 @@
 import type { ReactNode } from "react";
 
-import { cn } from "@/shared/lib/utils";
+const titleGlow =
+  "radial-gradient(farthest-side, rgb(250 247 242 / 0.6) 35%, rgb(250 247 242 / 0.25) 70%, transparent)";
 
-const ivory = (alpha: number) => `rgb(250 247 242 / ${alpha})`;
+const captionGlow =
+  "linear-gradient(to right, transparent, rgb(250 247 242 / 0.22) 1px, rgb(250 247 242 / 0.6) 4px, rgb(250 247 242 / 0.6) calc(100% - 9px), rgb(250 247 242 / 0.45) calc(100% - 6px), rgb(250 247 242 / 0.13) calc(100% - 3px), transparent)";
 
-/** title – заголовок блока: дымка меньше и слабее. text – подпись: дымка ниже по высоте. Обе заканчиваются чуть за краями текста. */
-const glows = {
-  title: {
-    className: "-inset-x-4 -inset-y-3",
-    background: `radial-gradient(farthest-side, ${ivory(0.65)} 45%, ${ivory(0.35)} 75%, ${ivory(0)} 100%)`,
-  },
-  text: {
-    className: "-inset-x-4 -inset-y-[9px]",
-    background: `radial-gradient(farthest-side, ${ivory(0.8)} 65%, ${ivory(0.48)} 85%, ${ivory(0)} 100%)`,
-  },
-};
+/** Дымка под открытым текстом на картинке. Маска смягчает только вертикальные края подписи. */
+export function TextGlow({ children, kind }: { children: ReactNode; kind: "title" | "text" }) {
+  const title = kind === "title";
 
-/**
- * Текст прямо на картинке, без карточки: под ним мягкий светлый овал чуть шире текста,
- * края плавно растворяются (docs/design-guide.md, «Графика и фоны»).
- * Только градиент: размытие и маски в Safari рисуются с резкими краями.
- */
-export function TextGlow({ children, kind }: { children: ReactNode; kind: keyof typeof glows }) {
-  const glow = glows[kind];
   return (
-    <div className="relative isolate w-fit">
+    <div className="relative isolate w-fit max-w-full">
       <span
         aria-hidden
-        className={cn("pointer-events-none absolute -z-10", glow.className)}
-        style={{ background: glow.background }}
+        className={
+          title
+            ? "pointer-events-none absolute -inset-x-2.5 -inset-y-[7px] -z-10"
+            : "pointer-events-none absolute inset-y-[-3px] -right-[9px] left-0 -z-10"
+        }
+        style={{
+          background: title ? titleGlow : captionGlow,
+          maskImage: title
+            ? undefined
+            : "linear-gradient(to bottom, transparent, black 7px, black calc(100% - 7px), transparent)",
+        }}
       />
       {children}
     </div>

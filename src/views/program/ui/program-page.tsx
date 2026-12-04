@@ -253,7 +253,6 @@ export function ProgramPage() {
       variant="page"
       background="04_earth_01_program"
       imageSrc={program?.backgrounds.main}
-      titleGlow
       title={program ? greeting(program.person.name) : "Программа"}
       subtitle={
         program && element ? (

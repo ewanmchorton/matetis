@@ -33,7 +33,6 @@ export function CompanionScreen({ screen, onNext }: { screen: Screen; onNext: ()
           variant="hero"
           fullImage
           centered
-          haze={Boolean(transition)}
           background={transition ? transitionBackground(transition.to) : "07_new_period"}
           beforeTitle={
             <div className="flex flex-col items-center gap-4">

@@ -13,6 +13,7 @@ import { typograph } from "@/shared/lib/typograph";
 import { BackButton } from "@/shared/ui/back-button";
 import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
+import { TextGlow } from "@/shared/ui/text-glow";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
 type State = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; navigator: NavigatorToday | null };
@@ -176,7 +177,11 @@ export function NavigatorPage() {
     <ScreenLayout
       variant="page"
       background="04_earth_02_navigator"
-      beforeTitle={<p className="type-caption text-muted-foreground">{date}</p>}
+      beforeTitle={
+        <TextGlow kind="text">
+          <p className="type-caption text-muted-foreground">{date}</p>
+        </TextGlow>
+      }
       title="Навигатор дня"
       subtitle={navigator?.newTask ? "Прочитайте послание ещё раз и выполните новое задание" : undefined}
       actions={
@@ -187,7 +192,6 @@ export function NavigatorPage() {
           </Button>
         </>
       }
-      titleGlow
       afterHaze={content}
     />
   );
