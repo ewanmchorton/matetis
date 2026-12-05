@@ -30,8 +30,18 @@ describe("Спутник", () => {
     expect(await getMyCompanion(anna, now)).toEqual({ stage: 1, screen: null });
   });
 
+  it("знакомит со спутником один раз, начиная со второго дня программы", async () => {
+    await db.insert(programStart).values({ userId: anna, startedOn: "2026-11-09" });
+    const firstDay = new Date("2026-11-09T12:00:00+03:00");
+    expect(await getMyCompanion(anna, firstDay)).toEqual({ stage: 1, screen: null });
+    expect(await getMyCompanion(anna, now)).toEqual({ stage: 1, screen: { kind: "intro" } });
+    await markMyCompanionSeen(anna, now);
+    expect(await getMyCompanion(anna, now)).toEqual({ stage: 1, screen: null });
+  });
+
   it("растёт по дням с практикой и показывает превращение один раз", async () => {
     await db.insert(programStart).values({ userId: anna, startedOn: "2026-11-01" });
+    await markMyCompanionSeen(anna, new Date("2026-11-02T12:00:00+03:00"));
     // 1 ноября – неделя из одного дня, 2–6 ноября – полная неделя, 9–10 ноября – 2 дня из 5.
     await mark("2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-09");
     await db.insert(navigatorRead).values({ userId: anna, day: "2026-11-10" });
@@ -43,6 +53,7 @@ describe("Спутник", () => {
 
   it("снятые отметки уменьшают состояние, но экран не повторяется", async () => {
     await db.insert(programStart).values({ userId: anna, startedOn: "2026-11-01" });
+    await markMyCompanionSeen(anna, new Date("2026-11-02T12:00:00+03:00"));
     await mark("2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06");
     await markMyCompanionSeen(anna, now);
     await db.delete(practiceMark).where(eq(practiceMark.userId, anna));

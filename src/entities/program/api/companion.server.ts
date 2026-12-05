@@ -115,6 +115,7 @@ async function seenStage(userId: string, period: SeasonPeriod) {
 
 /**
  * Мой спутник и экран, который пора показать.
+ * Со второго дня программы – знакомство со спутником.
  * Человек был в программе до начала стихии и ещё не видел её экрана – «Новая стихия».
  * Спутник вырос с прошлого просмотра – превращение сразу в нынешнее состояние.
  */
@@ -132,16 +133,20 @@ export async function getMyCompanion(userId: string, now = new Date()): Promise<
   if (seen === null && startedOn && startedOn < period.firstDay) {
     return { stage, screen: { kind: "new-period", elementId: period.elementId } };
   }
+  if (seen === null && startedOn) {
+    const today = await todayFor(userId, now);
+    return { stage, screen: programDayNumber(startedOn, today) >= 2 ? { kind: "intro" } : null };
+  }
   const from = (seen ?? 1) as CompanionStage;
   return { stage, screen: stage > from ? { kind: "transition", from, to: stage as TransitionStage } : null };
 }
 
 /** Человек нажал «Дальше» на экране спутника: этот экран больше не показываем. */
 export async function markMyCompanionSeen(userId: string, now = new Date()) {
-  const { stage, screen } = await getMyCompanion(userId, now);
+  const { screen } = await getMyCompanion(userId, now);
   if (!screen) return { ok: true };
   const period = await getCurrentSeasonPeriod(now);
-  const seen = screen.kind === "new-period" ? 1 : stage;
+  const seen = screen.kind === "transition" ? screen.to : 1;
   await db
     .insert(companionSeen)
     .values({ userId, element: period.elementId, seasonYear: seasonYear(period), stage: seen })

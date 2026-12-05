@@ -6,6 +6,7 @@ import { stageNames, type CompanionStage } from "./stage";
 /** Какой экран спутника показать поверх программы. */
 export type CompanionScreen =
   | { kind: "transition"; from: CompanionStage; to: TransitionStage }
+  | { kind: "intro" }
   | { kind: "new-period"; elementId: ElementId };
 
 export type TransitionStage = Exclude<CompanionStage, 1>;
@@ -25,6 +26,12 @@ export function transitionText(stage: TransitionStage) {
     text: `Ваш спутник меняется вместе с вами. Гармония переходит в ${stageNames[stage]}.`,
   };
 }
+
+export const introText = {
+  caption: "Гармония",
+  title: "Знакомьтесь, ваш спутник",
+  text: "Гармония будет меняться вместе с вами, пока вы проходите программу.",
+};
 
 export const newPeriodText = {
   title: "Новый виток вашего пути",

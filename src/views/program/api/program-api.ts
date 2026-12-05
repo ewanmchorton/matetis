@@ -32,11 +32,11 @@ function demoCompanionScreen(): CompanionScreen | null {
   return null;
 }
 
-async function loadCompanionScreen(): Promise<CompanionScreen | null> {
+async function loadCompanionScreen(signal?: AbortSignal): Promise<CompanionScreen | null> {
   const demo = demoCompanionScreen();
   if (demo || isStaticPrototype) return demo;
   try {
-    return (await request<{ screen: CompanionScreen | null }>("/api/program/companion")).screen;
+    return (await request<{ screen: CompanionScreen | null }>("/api/program/companion", { signal })).screen;
   } catch {
     // Экран спутника не должен мешать программе: не загрузился – покажем в следующий раз.
     return null;
@@ -97,7 +97,10 @@ export function useMyProgram() {
     const savedZone = rememberedProgram()?.timeZone;
     try {
       const program = await loadMyProgram(zone === savedZone ? "" : zone, signal);
-      if (!signal.aborted) setState({ status: "ready", program });
+      if (signal.aborted) return;
+      setState({ status: "ready", program });
+      const screen = await loadCompanionScreen(signal);
+      if (!signal.aborted) setCompanionScreen(screen);
     } catch (error) {
       if (signal.aborted) return;
       setState((current) => current.status === "ready" ? current : { status: "error", message: (error as Error).message });

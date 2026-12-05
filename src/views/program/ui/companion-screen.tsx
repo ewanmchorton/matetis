@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 
 import {
   CompanionImage,
+  introText,
   newPeriodText,
   transitionBackground,
   transitionText,
@@ -15,7 +16,7 @@ import { Button } from "@/shared/ui/button";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
 /**
- * Экран спутника поверх программы: превращение в новое состояние или начало новой стихии.
+ * Экран спутника поверх программы: превращение в новое состояние, знакомство или начало новой стихии.
  * Анимация: прежний вид → вспышка свечения → новый вид, потом текст и «Дальше».
  */
 export function CompanionScreen({ screen, onNext }: { screen: Screen; onNext: () => void }) {
@@ -23,7 +24,9 @@ export function CompanionScreen({ screen, onNext }: { screen: Screen; onNext: ()
   const text =
     screen.kind === "transition"
       ? transitionText(screen.to)
-      : { ...newPeriodText, caption: `Стихия ${getElement(screen.elementId).name}` };
+      : screen.kind === "intro"
+        ? introText
+        : { ...newPeriodText, caption: `Стихия ${getElement(screen.elementId).name}` };
 
   // Поверх всего экрана, включая нижнее меню: каркас экрана – отдельный слой, из него окно не выйдет.
   return createPortal(
