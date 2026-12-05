@@ -7,7 +7,7 @@ export const routes = {
   program: "/program",
   navigator: "/navigator",
   practice: "/practice",
-  elementVideo: "/element-video",
+  libraryElement: "/library/element",
   together: "/together",
   library: "/library",
   profile: "/profile",

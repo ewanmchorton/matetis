@@ -1,6 +1,7 @@
 "use client";
 
 import { appPath } from "@/shared/config/app-path";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bookmark, BookOpen, ChevronRight, Headphones, Video } from "lucide-react";
 
@@ -8,6 +9,7 @@ import { currentElementId, getElement, getElementGuide, type ElementId } from "@
 import { formatLabel, readableBooks } from "@/entities/library/model/readable-books";
 import { request } from "@/shared/api/request";
 import { useContentRefresh } from "@/shared/lib/use-content-refresh";
+import { routes } from "@/shared/config/routes";
 import { isStaticPrototype } from "@/shared/config/env";
 import { typograph } from "@/shared/lib/typograph";
 import { cn } from "@/shared/lib/utils";
@@ -15,6 +17,7 @@ import { youTubeThumbnailUrl } from "@/shared/lib/youtube";
 import { VideoCover } from "@/shared/ui/video-cover";
 import { VideoPlayMark } from "@/shared/ui/video-play-mark";
 import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
+import { Button } from "@/shared/ui/button";
 import { BackButton } from "@/shared/ui/back-button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { ScreenLayout, backgroundSrc } from "@/widgets/screen-layout";
@@ -65,7 +68,6 @@ const homePreview = 3;
 
 type View =
   | { name: "home" }
-  | { name: "element" }
   | { name: "practices" }
   | { name: "books" }
   | { name: "bookmarks" }
@@ -247,14 +249,29 @@ function LibraryHome({
   );
 }
 
-function ElementScreen({ elementId, imageSrc, onBack, page }: {
+function ElementScreen({ elementId, imageSrc, onBack, page, fromProgram }: {
   elementId: ElementId;
   imageSrc?: string;
   onBack: () => void;
   page?: LibraryCatalog["elements"][number] | null;
+  fromProgram: boolean;
 }) {
   const element = getElement(elementId);
   const guide = getElementGuide(elementId);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function markSeen() {
+    setSaving(true);
+    setError(null);
+    try {
+      await request("/api/program/element-video", { method: "POST" });
+      onBack();
+    } catch (failure) {
+      setError((failure as Error).message);
+      setSaving(false);
+    }
+  }
   const videoUrl = page?.videoUrl;
   const videoTitle = guide?.videoTitle ?? `Видео по стихии ${element.genitive}`;
   const covers = page && (page.books.length > 0 || page.films.length > 0)
@@ -274,8 +291,16 @@ function ElementScreen({ elementId, imageSrc, onBack, page }: {
       title={`Стихия ${element.genitive}`}
       subtitle={element.period}
       clearNav
-      actions={<BackButton onClick={onBack} />}
+      actions={
+        <>
+          <BackButton onClick={onBack} />
+          {fromProgram && videoUrl && !isStaticPrototype && (
+            <Button size="cta" disabled={saving} onClick={() => void markSeen()}>Просмотрено</Button>
+          )}
+        </>
+      }
     >
+      {error && <p role="alert" className="type-secondary text-destructive">{error}</p>}
       <GlassCard className="space-y-3">
         <p className="type-caption text-muted-foreground">Видео</p>
         <FullscreenVideo videoUrl={videoUrl} title={videoTitle} />
@@ -488,10 +513,12 @@ function BookmarkScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: s
 }
 
 /** Заглавная – список. Читалка открывается из раздела «Книги». */
-export function LibraryPage({ initialPictures = null, initialCatalog = null }: {
+export function LibraryPage({ initialPictures = null, initialCatalog = null, elementFrom }: {
   initialPictures?: LibraryPictures | null;
   initialCatalog?: LibraryCatalog | null;
+  elementFrom?: "program" | "library";
 }) {
+  const router = useRouter();
   const [view, setView] = useState<View>({ name: "home" });
   const [pictures, setPictures] = useState(initialPictures);
   const [catalog, setCatalog] = useState(initialCatalog);
@@ -522,7 +549,17 @@ export function LibraryPage({ initialPictures = null, initialCatalog = null }: {
     if (!book) return null;
     return <ReaderScreen book={book} onBack={() => setView({ name: "books" })} />;
   }
-  if (view.name === "element") return <ElementScreen elementId={elementId} imageSrc={elementBackground} page={elementPage} onBack={() => setView({ name: "home" })} />;
+  if (elementFrom) {
+    return (
+      <ElementScreen
+        elementId={elementId}
+        imageSrc={elementBackground}
+        page={elementPage}
+        fromProgram={elementFrom === "program"}
+        onBack={() => router.push(elementFrom === "program" ? routes.program : routes.library)}
+      />
+    );
+  }
   if (view.name === "practices") {
     return (
       <PracticeList
@@ -582,7 +619,7 @@ export function LibraryPage({ initialPictures = null, initialCatalog = null }: {
       elementId={elementId}
       imageSrc={elementBackground}
       videoUrl={elementPage?.videoUrl}
-      onElement={() => setView({ name: "element" })}
+      onElement={() => router.push(routes.libraryElement)}
       onPractice={(id) => setView({ name: "practice", id, back: "home" })}
       onAllPractices={() => setView({ name: "practices" })}
       onBook={(id) => setView({ name: "reader", id })}

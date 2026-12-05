@@ -181,7 +181,7 @@ export function ProgramPage() {
                     title={`Видео по стихии ${element.genitive}`}
                     meta="Видео"
                     done={false}
-                    href={routes.elementVideo}
+                    href={`${routes.libraryElement}?from=program`}
                   />
                 )}
                 {program.weekly.map((practice) => (
@@ -223,7 +223,7 @@ export function ProgramPage() {
 
           {elementVideo?.seen && (
             <GlassCard className="px-5 py-1">
-              <PracticeRow title={`Видео по стихии ${element.genitive}`} meta="Видео" done href={routes.elementVideo} />
+              <PracticeRow title={`Видео по стихии ${element.genitive}`} meta="Видео" done href={`${routes.libraryElement}?from=program`} />
             </GlassCard>
           )}
 

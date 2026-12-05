@@ -4,10 +4,11 @@ import { expect, it, vi } from "vitest";
 
 import { LibraryPage } from "./library-page";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/library" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/library", useRouter: () => ({ push: vi.fn() }) }));
 
-it("кладёт фон текущей стихии и обложку ролика уже в первый HTML библиотеки", () => {
+it.each([undefined, "library", "program"] as const)("кладёт фон стихии и обложку в первый HTML, вход: %s", (elementFrom) => {
   const page = renderToStaticMarkup(createElement(LibraryPage, {
+    elementFrom,
     initialPictures: {
       elementId: "water",
       main: { url: "/api/element-image/main" },
