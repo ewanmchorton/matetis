@@ -55,7 +55,7 @@ export function ProfileFriends({
       ))}
 
       {friends.length > 0 ? (
-        <ul aria-label="Друзья" className="-mx-1 flex justify-between gap-2 overflow-x-auto px-1">
+        <ul aria-label="Друзья" className="-mx-1 flex justify-start gap-2 overflow-x-auto px-1">
           {friends.map((person) => (
             <FriendAvatar key={person.id} person={person} />
           ))}

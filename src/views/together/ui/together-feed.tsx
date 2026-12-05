@@ -100,7 +100,7 @@ export function TogetherPeople({ people, demo }: { people: SuggestedPerson[]; de
       </TextGlow>
       {people.length > 0 && (
         <GlassCard>
-          <ul aria-label="Рекомендации" className="-mx-1 flex justify-between gap-2 overflow-x-auto px-1">
+          <ul aria-label="Рекомендации" className="-mx-1 flex justify-start gap-2 overflow-x-auto px-1">
             {people.map((person) => (
               <li key={person.id} className="w-16 shrink-0">
                 <Link
