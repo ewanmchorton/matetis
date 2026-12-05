@@ -40,7 +40,7 @@ const practices: Seed[] = [
   { title: "Медитация на слабую стихию", frequency: "weekly", daypart: null, opensOnDay: 8, alternation: "second" },
   { title: "Прогулка без телефона", frequency: "weekly", daypart: null, opensOnDay: 15, spanWeeks: 1 },
   { title: "Полный цикл зарядки", frequency: "weekly", daypart: null, opensOnDay: 1 },
-  { title: "Осознание по книге «2 жизни»", frequency: "awareness", daypart: null, opensOnDay: 1 },
+  { title: "Осознания мастеров", frequency: "awareness", daypart: null, opensOnDay: 1 },
   { title: "Осознание на слабую стихию", frequency: "awareness", daypart: null, opensOnDay: 15 },
 ];
 
@@ -51,7 +51,7 @@ try {
   for (const [index, item] of practices.entries()) {
     const result = await client.query(
       `insert into practice (title, frequency, daypart, position, opens_on_day, span_weeks, alternation)
-       select $1, $2, $3, $4, $5, $6, $7 where not exists (select 1 from practice where title = $1)`,
+       select $1, $2, $3, $4, $5, $6, $7 where not exists (select 1 from practice where title = $1 or title = $8)`,
       [
         item.title,
         item.frequency,
@@ -60,6 +60,7 @@ try {
         item.opensOnDay,
         item.spanWeeks ?? null,
         item.alternation ?? null,
+        item.title === "Осознания мастеров" ? "Осознание по книге «2 жизни»" : item.title,
       ],
     );
     added += result.rowCount ?? 0;

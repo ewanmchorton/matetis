@@ -85,7 +85,7 @@ const weeklySections: Section[] = [
 
 const awarenessSections: Section[] = [
   {
-    title: "Осознание по книге «2 жизни»",
+    title: "Осознания мастеров",
     frequency: "awareness",
     groupBy: "type",
     alternation: null,
@@ -146,7 +146,9 @@ export function PracticeSections({ frequency }: { frequency: Frequency }) {
   useEffect(load, [load]);
 
   function practiceOf(section: Section) {
-    return practices?.find((item) => item.title === section.title) ?? null;
+    return practices?.find((item) => item.title === section.title)
+      ?? (section.title === "Осознания мастеров" ? practices?.find((item) => item.title === "Осознание по книге «2 жизни»") : null)
+      ?? null;
   }
 
   async function saveItem(section: Section, bucketId: string | null, event: FormEvent<HTMLFormElement>, variantId?: string) {

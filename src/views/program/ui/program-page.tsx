@@ -21,8 +21,6 @@ import { PracticeRow } from "./practice-row";
 import { WeekLetters } from "./week-letters";
 import { WelcomeVideo } from "./welcome-video";
 
-const weekdays = ["понедельник", "вторник", "среду", "четверг", "пятницу", "субботу", "воскресенье"];
-
 /** «2026-12-25» → «Пятница, 25 декабря». */
 function longDate(day: string) {
   const date = new Date(`${day}T12:00:00Z`);
@@ -30,13 +28,8 @@ function longDate(day: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Подпись под еженедельной практикой: когда сделана или что внутри. */
-function weeklyMeta(practice: ProgramPractice) {
-  if (practice.doneOn) {
-    const index = (new Date(`${practice.doneOn}T12:00:00Z`).getUTCDay() + 6) % 7;
-    return `Сделано в ${weekdays[index]}`;
-  }
-  return practiceMeta(practice);
+function hasPracticeContent(practice: ProgramPractice) {
+  return Boolean(practice.body.trim() || practice.hasAudio || practice.hasVideo);
 }
 
 function practiceMeta(practice: ProgramPractice) {
@@ -45,10 +38,21 @@ function practiceMeta(practice: ProgramPractice) {
   return undefined;
 }
 
-/** Заголовок как в макете 04_01: «Доброе утро, Ваня». */
-function greeting(name: string) {
+/**
+ * Заголовок как в макете 04_01: «Доброе утро, Ваня». По часам телефона:
+ * 3–12 – утро, 12–17 – день, 17–23 – вечер, 23–3 – ночь.
+ */
+function greeting(name: string, hour = new Date().getHours()) {
+  const words =
+    hour >= 3 && hour < 12
+      ? "Доброе утро"
+      : hour >= 12 && hour < 17
+        ? "Добрый день"
+        : hour >= 17 && hour < 23
+          ? "Добрый вечер"
+          : "Доброй ночи";
   const firstName = name.split(" ")[0];
-  return firstName ? `Доброе утро, ${firstName}` : "Доброе утро";
+  return firstName ? `${words}, ${firstName}` : words;
 }
 
 /** Заголовок блока прямо на картинке: подложка по размеру текста, чтобы он читался. */
@@ -135,8 +139,11 @@ export function ProgramPage() {
   const { state, actionError, companionScreen, markCompanionSeen, setDone, markWelcomeVideoSeen } = useMyProgram();
   const program = state.status === "ready" ? state.program : null;
   const element = program && getElement(program.season.elementId);
-  const daily = program ? [...program.morning, ...program.evening] : [];
   const elementVideo = program?.elementVideo;
+  const morning = program?.morning.filter(hasPracticeContent) ?? [];
+  const evening = program?.evening.filter(hasPracticeContent) ?? [];
+  const weekly = program?.weekly.filter(hasPracticeContent) ?? [];
+  const awareness = program?.awareness.filter(hasPracticeContent) ?? [];
 
   const content = (
       <>
@@ -154,16 +161,11 @@ export function ProgramPage() {
           <PhrasePrompt />
           {program.navigator && <NavigatorCard navigator={program.navigator} />}
 
-          <DayBlock title="Утро" practices={program.morning} onDone={(ids, done) => void setDone(ids, done)} />
-          <DayBlock title="Вечер" practices={program.evening} onDone={(ids, done) => void setDone(ids, done)} />
+          <DayBlock title="Утро" practices={morning} onDone={(ids, done) => void setDone(ids, done)} />
+          <DayBlock title="Вечер" practices={evening} onDone={(ids, done) => void setDone(ids, done)} />
 
           <GlassCard className="space-y-3" aria-label="Эта неделя">
-            <div className="flex items-center justify-between gap-3 type-caption text-muted-foreground">
-              <span>Эта неделя</span>
-              <span>
-                Сегодня {daily.filter((practice) => practice.doneOn).length} из {daily.length}
-              </span>
-            </div>
+            <p className="type-caption text-muted-foreground">Эта неделя</p>
             <WeekLetters week={program.week} today={program.today} />
             {program.programDay === 1 && (
               <p className="type-caption text-muted-foreground">
@@ -172,7 +174,7 @@ export function ProgramPage() {
             )}
           </GlassCard>
 
-          {(program.weekly.length > 0 || (elementVideo && !elementVideo.seen)) && (
+          {(weekly.length > 0 || (elementVideo && !elementVideo.seen)) && (
             <section className="space-y-3" aria-label="На стихию">
               <SectionTitle title="На стихию" />
               <GlassCard className="divide-y divide-foreground/8 px-5 py-1">
@@ -184,11 +186,11 @@ export function ProgramPage() {
                     href={`${routes.libraryElement}?from=program`}
                   />
                 )}
-                {program.weekly.map((practice) => (
+                {weekly.map((practice) => (
                   <PracticeRow
                     key={practice.id}
                     title={practice.title}
-                    meta={weeklyMeta(practice)}
+                    meta={practiceMeta(practice)}
                     href={practice.hasVideo ? `${routes.practice}/${practice.id}` : undefined}
                     done={Boolean(practice.doneOn)}
                     onDone={(done) => void setDone([practice.id], done)}
@@ -198,10 +200,10 @@ export function ProgramPage() {
             </section>
           )}
 
-          {program.awareness.length > 0 && (
+          {awareness.length > 0 && (
             <section className="space-y-3" aria-label="Осознание">
               <SectionTitle title="Осознание" note="На стихию" />
-              {program.awareness.map((practice) => (
+              {awareness.map((practice) => (
                 <Link key={practice.id} href={`${routes.practice}/${practice.id}`} className="block">
                   <GlassCard className="space-y-2">
                     <p className="flex items-center justify-between gap-3 type-caption text-muted-foreground">

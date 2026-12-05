@@ -100,19 +100,19 @@ export function previewSectionPractices() {
     },
     {
       id: "awareness-book",
-      title: "Осознание по книге «2 жизни»",
+      title: "Осознания мастеров",
       frequency: "awareness" as const,
       variants: [
         {
           id: "awareness-healer",
           position: 1,
-          title: null,
+          title: "Осознание Марка Аврелия",
           body: awareness?.body ?? "",
           videoUrl: null,
           typeIds: ["t1"],
           weakElement: null,
           seasonElement: null,
-          spanWeeks: null,
+          spanWeeks: 4,
         },
       ],
     },

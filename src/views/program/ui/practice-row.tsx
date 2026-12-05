@@ -54,12 +54,14 @@ export function PracticeRow({
       ) : (
         text
       )}
-      {audioSrc && <RowAudio key={audioSrc} src={audioSrc} title={title} />}
+      {audioSrc && (
+        <RowAudio key={audioSrc} src={audioSrc} title={title} onEnded={!done && onDone ? () => onDone(true) : undefined} />
+      )}
     </div>
   );
 }
 
-function RowAudio({ src, title }: { src: string; title: string }) {
+function RowAudio({ src, title, onEnded }: { src: string; title: string; onEnded?: () => void }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -75,7 +77,10 @@ function RowAudio({ src, title }: { src: string; title: string }) {
         preload="none"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          onEnded?.();
+        }}
         onError={() => {
           setPlaying(false);
           setFailed(true);
