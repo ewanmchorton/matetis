@@ -9,6 +9,7 @@ import { useScreenBackground } from "@/shared/lib/use-screen-background";
 import { typograph } from "@/shared/lib/typograph";
 import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
+import { TextGlow } from "@/shared/ui/text-glow";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
 import { useTogether } from "../api/together-api";
@@ -81,9 +82,11 @@ function TogetherContent({ friendId, background }: { friendId?: string; backgrou
         </GlassCard>
       )}
       {together.actionError && (
-        <p role="alert" className="type-secondary text-destructive">
-          {typograph(together.actionError)}
-        </p>
+        <TextGlow kind="text">
+          <p role="alert" className="type-secondary text-destructive">
+            {typograph(together.actionError)}
+          </p>
+        </TextGlow>
       )}
 
       {ready?.card && (
@@ -106,7 +109,11 @@ function TogetherContent({ friendId, background }: { friendId?: string; backgrou
 
       {ready?.hasFriends && (
         <div className="space-y-2">
-          {hint && <p className="type-caption text-muted-foreground">{typograph(hint)}</p>}
+          {hint && (
+            <TextGlow kind="text">
+              <p className="type-caption text-muted-foreground">{typograph(hint)}</p>
+            </TextGlow>
+          )}
           <Button size="cta" disabled={!ready.canInvite || together.pending} onClick={() => setInviteOpen(true)}>
             Предложить практику
           </Button>
