@@ -234,7 +234,7 @@ export function ProgramPage() {
           )}
 
           {program.showWelcomeVideo && program.welcomeVideo && (
-            <WelcomeVideo video={program.welcomeVideo} onSeen={() => void markWelcomeVideoSeen()} />
+            <WelcomeVideo video={program.welcomeVideo} onSeen={markWelcomeVideoSeen} />
           )}
         </>
       )}

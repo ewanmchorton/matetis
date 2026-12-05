@@ -146,6 +146,13 @@ export function useMyProgram() {
     companionScreen,
     markCompanionSeen,
     setDone,
-    markWelcomeVideoSeen: () => run(() => request("/api/program/welcome-video", { method: "POST" })),
+    markWelcomeVideoSeen: async () => {
+      await request("/api/program/welcome-video", { method: "POST" });
+      setState((current) =>
+        current.status === "ready"
+          ? { status: "ready", program: { ...current.program, showWelcomeVideo: false } }
+          : current,
+      );
+    },
   };
 }

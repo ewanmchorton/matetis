@@ -225,7 +225,7 @@ export const practiceNote = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.practiceId, table.day] })],
 );
 
-/** Человек нажал «Просмотрено» у приветственного видео – больше оно не открывается. */
+/** Человек досмотрел приветственное видео – больше оно не открывается. */
 export const welcomeVideoSeen = pgTable("welcome_video_seen", {
   userId: text("user_id")
     .primaryKey()

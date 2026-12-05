@@ -1,4 +1,4 @@
-// Человек нажал «Просмотрено» у приветственного видео.
+// Приветственное видео закончилось.
 import { markWelcomeVideoSeen } from "@/entities/program/server";
 import { withPaidUser } from "@/shared/api/route-helpers";
 

@@ -1,67 +1,16 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { youTubeEmbedUrl, youTubeThumbnailUrl } from "@/shared/lib/youtube";
 
 import { VideoCover } from "./video-cover";
 import { VideoPlayMark } from "./video-play-mark";
-
-type YouTubeApi = {
-  Player: new (
-    frame: HTMLIFrameElement,
-    options: { events: { onStateChange: (event: { data: number }) => void; onError: () => void } },
-  ) => { destroy: () => void };
-};
-
-type PlayerWindow = Window & {
-  YT?: YouTubeApi;
-  onYouTubeIframeAPIReady?: () => void;
-};
-
-let apiRequest: Promise<YouTubeApi> | undefined;
-
-function loadPlayerApi() {
-  const page: PlayerWindow = window;
-  if (page.YT?.Player) return Promise.resolve(page.YT);
-
-  apiRequest ??= new Promise<YouTubeApi>((resolve, reject) => {
-    const script = document.createElement("script");
-    const previousReady = page.onYouTubeIframeAPIReady;
-    const timeout = window.setTimeout(fail, 15000);
-
-    function cleanup() {
-      window.clearTimeout(timeout);
-      page.onYouTubeIframeAPIReady = previousReady;
-    }
-
-    function fail() {
-      cleanup();
-      script.remove();
-      apiRequest = undefined;
-      reject(new Error("Плеер недоступен"));
-    }
-
-    page.onYouTubeIframeAPIReady = () => {
-      const api = page.YT;
-      if (!api?.Player) return fail();
-      cleanup();
-      resolve(api);
-      previousReady?.();
-    };
-    script.src = "https://www.youtube.com/iframe_api";
-    script.async = true;
-    script.onerror = fail;
-    document.head.append(script);
-  });
-
-  return apiRequest;
-}
+import { YouTubePlayer } from "./youtube-player";
 
 export function FullscreenVideo({ videoUrl, title }: { videoUrl?: string | null; title: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const playerHost = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const embed = videoUrl ? youTubeEmbedUrl(videoUrl) : null;
@@ -71,57 +20,6 @@ export function FullscreenVideo({ videoUrl, title }: { videoUrl?: string | null;
     dialog.current?.close();
     setPlaying(false);
   }
-
-  useEffect(() => {
-    const host = playerHost.current;
-    const overlay = dialog.current;
-    if (!playing || !embed || !host || !overlay) return;
-
-    const url = new URL(embed);
-    url.search = new URLSearchParams({
-      autoplay: "1",
-      enablejsapi: "1",
-      fs: "0",
-      origin: window.location.origin,
-      playsinline: "1",
-      rel: "0",
-    }).toString();
-
-    const frame = document.createElement("iframe");
-    frame.src = url.href;
-    frame.title = title;
-    frame.allow = "autoplay; encrypted-media";
-    frame.className = "h-full w-full border-0";
-    host.append(frame);
-
-    let active = true;
-    let player: InstanceType<YouTubeApi["Player"]> | undefined;
-    void loadPlayerApi()
-      .then((api) => {
-        if (!active) return;
-        player = new api.Player(frame, {
-          events: {
-            onStateChange: ({ data }) => {
-              if (active && data === 0) {
-                closeVideo();
-              }
-            },
-            onError: () => {
-              if (active) setFailed(true);
-            },
-          },
-        });
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
-
-    return () => {
-      active = false;
-      player?.destroy();
-      frame.remove();
-    };
-  }, [embed, playing, title]);
 
   if (!embed) {
     return <p className="type-secondary text-muted-foreground">{videoUrl ? "Видео недоступно." : "Видео пока не добавлено."}</p>;
@@ -162,7 +60,15 @@ export function FullscreenVideo({ videoUrl, title }: { videoUrl?: string | null;
               <X aria-hidden className="size-6" />
             </button>
           </div>
-          <div ref={playerHost} className="min-h-0 flex-1" />
+          {playing && (
+            <YouTubePlayer
+              embed={embed}
+              title={title}
+              onEnded={closeVideo}
+              onError={() => setFailed(true)}
+              className="min-h-0 flex-1"
+            />
+          )}
           {failed && <p role="status" className="px-4 pb-4 text-center">Не удалось подключить плеер. Сверните видео и попробуйте ещё раз.</p>}
         </div>
       </dialog>
