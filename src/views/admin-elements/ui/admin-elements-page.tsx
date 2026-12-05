@@ -2,7 +2,7 @@
 
 import { appPath } from "@/shared/config/app-path";
 import { Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { ElementBadge, getElement, type ElementId } from "@/entities/element";
 import { request } from "@/shared/api/request";
@@ -118,6 +118,21 @@ export function AdminElementsPage() {
     );
   }
 
+  function elementSlot(group: Pictures, kind: "main" | "element") {
+    const picture = group[kind];
+    const label = kind === "main" ? "Главная" : "Библиотека";
+    return (
+      <div className="flex flex-wrap items-end gap-3">
+        {picture && <Thumb key={picture.id} picture={picture} onRemove={() => void remove(picture.id)} />}
+        <FileButton
+          label={uploading === kind ? "Загружаем…" : label}
+          disabled={uploading !== null}
+          onFiles={(files) => void upload(group.elementId, kind, files)}
+        />
+      </div>
+    );
+  }
+
   const current = getElement(calendar.elementId);
   const sorted = [calendar.elementId, ...order.filter((id) => id !== calendar.elementId)];
 
@@ -135,8 +150,6 @@ export function AdminElementsPage() {
         <span className="text-sm text-muted-foreground">{current.season}</span>
       </section>
 
-      <TabBackgrounds />
-
       {sorted.map((elementId) => {
         const element = getElement(elementId);
         const group = pictures.find((item) => item.elementId === elementId);
@@ -150,7 +163,7 @@ export function AdminElementsPage() {
               </span>
               <span className="text-xs text-muted-foreground">
                 {group?.main ? "главная есть" : "главной нет"}
-                {group?.element ? " · стихия есть" : " · стихии нет"}
+                {group?.element ? " · фон библиотеки есть" : " · фона библиотеки нет"}
                 {group?.practice.length ? ` · экранов практик ${group.practice.length}` : ""}
               </span>
             </button>
@@ -159,20 +172,13 @@ export function AdminElementsPage() {
                 {elementId === "metal" && (
                   <MetalDate year={calendar.metalYear} value={calendar.metalStartsOn} onSave={(day) => void saveMetal(day)} />
                 )}
-                {(["main", "element"] as const).map((kind) => {
-                  const picture = group[kind];
-                  const label = kind === "main" ? "Главная" : "Стихия";
-                  return (
-                    <div key={kind} className="flex flex-wrap items-end gap-3">
-                      {picture && <Thumb key={picture.id} picture={picture} onRemove={() => void remove(picture.id)} />}
-                      <FileButton
-                        label={uploading === kind ? "Загружаем…" : label}
-                        disabled={uploading !== null}
-                        onFiles={(files) => void upload(elementId, kind, files)}
-                      />
-                    </div>
-                  );
-                })}
+                {elementSlot(group, "main")}
+                <TabBackgrounds
+                  key={elementId}
+                  elementId={elementId}
+                  disabled={uploading !== null}
+                  library={elementSlot(group, "element")}
+                />
                 <div className="space-y-2">
                   <div className="flex flex-wrap gap-3">
                     {group.practice.map((picture) => (
@@ -273,23 +279,30 @@ function FileButton({ label, disabled, multiple, onFiles }: {
   );
 }
 
-function TabBackgrounds() {
+function TabBackgrounds({ elementId, disabled, library }: { elementId: ElementId; disabled: boolean; library: ReactNode }) {
   const [images, setImages] = useState<ScreenBackgroundUrls>({
-    profile: screenBackgrounds.profile.bundled,
-    together: screenBackgrounds.together.bundled,
+    profile: elementId === "water" ? screenBackgrounds.profile.bundled : null,
+    together: elementId === "water" ? screenBackgrounds.together.bundled : null,
   });
   const [saving, setSaving] = useState<ScreenBackgroundSlot | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isStaticPrototype) return;
-    request<ScreenBackgroundUrls>("/api/screen-backgrounds").then(setImages).catch((reason: Error) => setError(reason.message));
-  }, []);
+    const controller = new AbortController();
+    request<ScreenBackgroundUrls>(`/api/admin/screen-backgrounds?elementId=${elementId}`, { signal: controller.signal })
+      .then(setImages)
+      .catch((reason: Error) => {
+        if (!controller.signal.aborted) setError(reason.message);
+      });
+    return () => controller.abort();
+  }, [elementId]);
 
   async function save(slot: ScreenBackgroundSlot, file: File) {
     setError(null);
     setSaving(slot);
     const body = new FormData();
+    body.set("elementId", elementId);
     body.set("slot", slot);
     body.set("file", file);
     try {
@@ -301,23 +314,29 @@ function TabBackgrounds() {
     }
   }
 
-  return (
-    <section className="space-y-3 rounded-2xl border bg-background p-4">
-      <h2 className="font-medium">Фоны экранов</h2>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-wrap gap-5">
-        {(["profile", "together"] as const).map((slot) => (
-          <div key={slot} className="flex flex-col items-start gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element -- предпросмотр загруженного фона */}
-            <img src={appPath(images[slot])} alt="" className="h-28 w-20 rounded-xl object-cover" />
-            <FileButton
-              label={saving === slot ? "Загружаем…" : screenBackgrounds[slot].label}
-              disabled={isStaticPrototype || saving !== null}
-              onFiles={([file]) => void save(slot, file)}
-            />
-          </div>
-        ))}
+  function tabSlot(slot: ScreenBackgroundSlot) {
+    const image = images[slot];
+    return (
+      <div className="flex flex-wrap items-end gap-3">
+        {image && (
+          // eslint-disable-next-line @next/next/no-img-element -- предпросмотр загруженного фона
+          <img src={appPath(image)} alt="" className="h-28 w-20 rounded-xl object-cover" />
+        )}
+        <FileButton
+          label={saving === slot ? "Загружаем…" : screenBackgrounds[slot].label}
+          disabled={isStaticPrototype || disabled || saving !== null}
+          onFiles={([file]) => void save(slot, file)}
+        />
       </div>
-    </section>
+    );
+  }
+
+  return (
+    <>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {tabSlot("together")}
+      {library}
+      {tabSlot("profile")}
+    </>
   );
 }

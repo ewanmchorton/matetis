@@ -11,7 +11,7 @@ export function useScreenBackground(slot: ScreenBackgroundSlot) {
   const [image, setImage] = useState(screenBackgrounds[slot].bundled as string);
   useContentRefresh(async (signal) => {
     const data = await request<ScreenBackgroundUrls>("/api/screen-backgrounds", { signal });
-    if (!signal.aborted) setImage(data[slot]);
+    if (!signal.aborted) setImage(data[slot] ?? screenBackgrounds[slot].bundled);
   }, slot);
   return image;
 }

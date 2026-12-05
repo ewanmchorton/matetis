@@ -1,12 +1,12 @@
 import { getCurrentUser } from "@/shared/auth/session";
-import { readScreenBackground, screenBackgroundSlot } from "@/shared/lib/screen-backgrounds.server";
+import { readScreenBackground } from "@/entities/element/server";
 
 export async function GET(_request: Request, { params }: RouteContext<"/api/screen-backgrounds/[slot]">) {
   if (!(await getCurrentUser())) return new Response(null, { status: 401 });
   const { slot } = await params;
   let image;
   try {
-    image = await readScreenBackground(screenBackgroundSlot(slot));
+    image = await readScreenBackground(slot);
   } catch {
     return new Response(null, { status: 404 });
   }

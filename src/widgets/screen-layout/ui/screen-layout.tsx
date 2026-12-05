@@ -130,6 +130,7 @@ type ScreenLayoutProps = {
   hideHeading?: boolean;
   /** Массив подписей: дымка рассчитывается отдельно для каждой строки. */
   subtitle?: ReactNode;
+  subtitleBadge?: ReactNode;
   children?: ReactNode;
   /** Кнопки внизу экрана. В page – после содержимого, прижаты к низу экрана. */
   actions?: ReactNode;
@@ -224,6 +225,7 @@ export function ScreenLayout({
   title,
   hideHeading = false,
   subtitle,
+  subtitleBadge,
   children,
   actions,
   steps,
@@ -360,13 +362,22 @@ export function ScreenLayout({
                 <HeadingGlow enabled={Boolean(background) && !haze} kind="title">
                   <h1 className="type-title text-foreground">{typeof title === "string" ? typograph(title) : title}</h1>
                 </HeadingGlow>
-                {Children.map(subtitle, (line) => line && (
-                  <HeadingGlow enabled={Boolean(background) && !haze} kind="text">
-                    <p className={cn(compact ? "type-secondary" : "type-body", "text-muted-foreground")}>
-                      {typeof line === "string" ? typograph(line) : line}
-                    </p>
-                  </HeadingGlow>
-                ))}
+                {Children.map(subtitle, (line, index) => {
+                  if (!line) return null;
+                  const caption = (
+                    <HeadingGlow enabled={Boolean(background) && !haze} kind="text">
+                      <p className={cn(compact ? "type-secondary" : "type-body", "text-muted-foreground")}>
+                        {typeof line === "string" ? typograph(line) : line}
+                      </p>
+                    </HeadingGlow>
+                  );
+                  return index === 0 && subtitleBadge ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {caption}
+                      {subtitleBadge}
+                    </div>
+                  ) : caption;
+                })}
               </div>
             )}
           </div>

@@ -4,4 +4,4 @@ export const screenBackgrounds = {
 } as const;
 
 export type ScreenBackgroundSlot = keyof typeof screenBackgrounds;
-export type ScreenBackgroundUrls = Record<ScreenBackgroundSlot, string>;
+export type ScreenBackgroundUrls = Record<ScreenBackgroundSlot, string | null>;

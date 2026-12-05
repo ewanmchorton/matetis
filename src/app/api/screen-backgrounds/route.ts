@@ -1,6 +1,11 @@
+import { currentElementPictures, screenBackgroundUrls } from "@/entities/element/server";
 import { withUser } from "@/shared/api/route-helpers";
-import { screenBackgroundUrls } from "@/shared/lib/screen-backgrounds.server";
 
 export async function GET() {
-  return withUser(screenBackgroundUrls);
+  return withUser(async () => {
+    const pictures = await currentElementPictures();
+    const images = await screenBackgroundUrls(pictures.elementId);
+    const fallback = pictures.element?.url ?? pictures.main?.url ?? null;
+    return { profile: images.profile ?? fallback, together: images.together ?? fallback };
+  });
 }

@@ -15,3 +15,10 @@ export {
   saveElementImage,
 } from "./api/element-images.server";
 export type { ElementPictures } from "./api/element-images.server";
+export {
+  readScreenBackground,
+  saveScreenBackground,
+  screenBackgroundElement,
+  screenBackgroundSlot,
+  screenBackgroundUrls,
+} from "./api/tab-backgrounds.server";

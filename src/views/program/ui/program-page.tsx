@@ -259,15 +259,15 @@ export function ProgramPage() {
       title={program ? greeting(program.person.name) : "Программа"}
       subtitle={
         program && element ? [
-          <span key="type" className="flex flex-wrap items-center gap-2">
+          <span key="type" className="inline-flex flex-wrap items-center gap-2">
             {program.person.typeName && <span>Тип «{program.person.typeName}»</span>}
             {program.person.typeName && <span aria-hidden>·</span>}
             <span>стихия</span>
-            <ElementBadge element={element} />
           </span>,
           <span key="date">{longDate(program.today)}</span>,
         ] : undefined
       }
+      subtitleBadge={program && element ? <ElementBadge element={element} /> : undefined}
       afterHaze={content}
     />
   );

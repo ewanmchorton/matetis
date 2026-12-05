@@ -1,7 +1,14 @@
-import { withContentUpdate } from "@/shared/api/route-helpers";
+import { saveScreenBackground, screenBackgroundElement, screenBackgroundSlot, screenBackgroundUrls } from "@/entities/element/server";
+import { withContentUpdate, withUser } from "@/shared/api/route-helpers";
 import { assertStaff } from "@/shared/auth/assert-admin";
 import { AppError } from "@/shared/lib/app-error";
-import { saveScreenBackground, screenBackgroundSlot } from "@/shared/lib/screen-backgrounds.server";
+
+export async function GET(request: Request) {
+  return withUser(async (user) => {
+    await assertStaff(user.id);
+    return screenBackgroundUrls(screenBackgroundElement(new URL(request.url).searchParams.get("elementId")));
+  });
+}
 
 export async function POST(request: Request) {
   return withContentUpdate(async (user) => {
@@ -9,6 +16,10 @@ export async function POST(request: Request) {
     const form = await request.formData().catch(() => {
       throw new AppError("invalid_upload", "Не удалось прочитать файл. Выберите картинку ещё раз.");
     });
-    return saveScreenBackground(screenBackgroundSlot(form.get("slot")), form.get("file"));
+    return saveScreenBackground(
+      screenBackgroundElement(form.get("elementId")),
+      screenBackgroundSlot(form.get("slot")),
+      form.get("file"),
+    );
   });
 }
