@@ -7,20 +7,38 @@
 
 {$DOMAIN} {
 	encode zstd gzip
-	# Корень домена пока сразу открывает приложение. Позже здесь будет страница о МАТЭТИС.
-	@root path /
-	redir @root /app/ 308
+	# Публичная страница и файлы для поисковых роботов.
+	handle / {
+		rewrite * /app/site/index.html
+		reverse_proxy app:3000
+	}
+	handle /robots.txt {
+		rewrite * /app/site/robots.txt
+		reverse_proxy app:3000
+	}
+	handle /sitemap.xml {
+		rewrite * /app/site/sitemap.xml
+		reverse_proxy app:3000
+	}
+	handle /favicon.ico {
+		rewrite * /app/favicon.ico
+		reverse_proxy app:3000
+	}
 	# Старый адрес админки ведёт на https://admin.домен/ – без /app/admin в строке.
 	@admin path /app/admin /app/admin/
 	redir @admin https://admin.{$DOMAIN}/ 308
 	handle_path /app/admin/* {
 		redir https://admin.{$DOMAIN}{uri} 308
 	}
-	reverse_proxy app:3000
+	handle {
+		header X-Robots-Tag "noindex"
+		reverse_proxy app:3000
+	}
 }
 
 admin.{$DOMAIN} {
 	encode zstd gzip
+	header X-Robots-Tag "noindex"
 	# Длинный путь больше не показываем: /app/admin/matetis становится /matetis.
 	@long path /app/admin /app/admin/
 	redir @long / 308
