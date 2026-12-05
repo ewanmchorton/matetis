@@ -17,7 +17,6 @@ import { youTubeThumbnailUrl } from "@/shared/lib/youtube";
 import { VideoCover } from "@/shared/ui/video-cover";
 import { VideoPlayMark } from "@/shared/ui/video-play-mark";
 import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
-import { Button } from "@/shared/ui/button";
 import { BackButton } from "@/shared/ui/back-button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { ScreenLayout, backgroundSrc } from "@/widgets/screen-layout";
@@ -249,39 +248,33 @@ function LibraryHome({
   );
 }
 
-function ElementScreen({ elementId, imageSrc, onBack, page, fromProgram }: {
+function ElementScreen({ elementId, imageSrc, onBack, page }: {
   elementId: ElementId;
   imageSrc?: string;
   onBack: () => void;
   page?: LibraryCatalog["elements"][number] | null;
-  fromProgram: boolean;
 }) {
+  const router = useRouter();
   const element = getElement(elementId);
-  const guide = getElementGuide(elementId);
-  const [saving, setSaving] = useState(false);
+  const guide = isStaticPrototype ? getElementGuide(elementId) : null;
   const [error, setError] = useState<string | null>(null);
 
   async function markSeen() {
-    setSaving(true);
     setError(null);
     try {
       await request("/api/program/element-video", { method: "POST" });
-      onBack();
+      router.refresh();
     } catch (failure) {
       setError((failure as Error).message);
-      setSaving(false);
     }
   }
+
   const videoUrl = page?.videoUrl;
   const videoTitle = guide?.videoTitle ?? `Видео по стихии ${element.genitive}`;
-  const covers = page && (page.books.length > 0 || page.films.length > 0)
-    ? {
-        books: page.books.map((book) => ({ title: book.title, author: book.author ?? "", imageSrc: book.coverUrl })),
-        films: page.films.map((film) => ({ title: film.title, imageSrc: film.coverUrl })),
-      }
-    : elementId === "water"
-      ? waterRecommendations
-      : { books: [], films: [] };
+  const body = page?.body ?? guide?.text;
+  const demoRecommendations = isStaticPrototype && elementId === "water" ? waterRecommendations : null;
+  const books = page?.books ?? demoRecommendations?.books ?? [];
+  const films = page?.films ?? demoRecommendations?.films ?? [];
 
   return (
     <ScreenLayout
@@ -291,49 +284,48 @@ function ElementScreen({ elementId, imageSrc, onBack, page, fromProgram }: {
       title={`Стихия ${element.genitive}`}
       subtitle={element.period}
       clearNav
-      actions={
-        <>
-          <BackButton onClick={onBack} />
-          {fromProgram && videoUrl && !isStaticPrototype && (
-            <Button size="cta" disabled={saving} onClick={() => void markSeen()}>Просмотрено</Button>
-          )}
-        </>
-      }
+      actions={<BackButton onClick={onBack} />}
     >
       {error && <p role="alert" className="type-secondary text-destructive">{error}</p>}
-      <GlassCard className="space-y-3">
-        <p className="type-caption text-muted-foreground">Видео</p>
-        <FullscreenVideo videoUrl={videoUrl} title={videoTitle} />
-      </GlassCard>
-      <GlassCard>
-        {page?.body ? (
-          <Prose text={page.body} />
-        ) : guide ? (
-          <Prose text={guide.text} />
-        ) : (
-          <p className="type-body text-muted-foreground">Описание появится, когда его добавят.</p>
-        )}
-      </GlassCard>
-      <section className="space-y-3" aria-label="Книги">
-        <h2 className="type-section text-foreground">Книги</h2>
-        <ul className="grid grid-cols-2 gap-4">
-          {covers.books.map((book) => (
-            <li key={book.title}>
-              <Cover title={book.title} note={book.author} imageSrc={book.imageSrc} />
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section className="space-y-3" aria-label="Фильмы">
-        <h2 className="type-section text-foreground">Фильмы</h2>
-        <ul className="grid grid-cols-2 gap-4">
-          {covers.films.map((film) => (
-            <li key={film.title}>
-              <Cover title={film.title} imageSrc={film.imageSrc} />
-            </li>
-          ))}
-        </ul>
-      </section>
+      {(videoUrl || isStaticPrototype) && (
+        <GlassCard className="space-y-3">
+          <p className="type-caption text-muted-foreground">Видео</p>
+          <FullscreenVideo
+            videoUrl={videoUrl}
+            title={videoTitle}
+            onEnded={isStaticPrototype ? undefined : () => void markSeen()}
+          />
+        </GlassCard>
+      )}
+      {body?.trim() && (
+        <GlassCard>
+          <Prose text={body} />
+        </GlassCard>
+      )}
+      {books.length > 0 && (
+        <section className="space-y-3" aria-label="Книги">
+          <h2 className="type-section text-foreground">Книги</h2>
+          <ul className="grid grid-cols-2 gap-4">
+            {books.map((book) => (
+              <li key={book.title}>
+                <Cover title={book.title} note={book.author ?? ""} imageSrc={"coverUrl" in book ? book.coverUrl : book.imageSrc} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {films.length > 0 && (
+        <section className="space-y-3" aria-label="Фильмы">
+          <h2 className="type-section text-foreground">Фильмы</h2>
+          <ul className="grid grid-cols-2 gap-4">
+            {films.map((film) => (
+              <li key={film.title}>
+                <Cover title={film.title} imageSrc={"coverUrl" in film ? film.coverUrl : film.imageSrc} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </ScreenLayout>
   );
 }
@@ -555,7 +547,6 @@ export function LibraryPage({ initialPictures = null, initialCatalog = null, ele
         elementId={elementId}
         imageSrc={elementBackground}
         page={elementPage}
-        fromProgram={elementFrom === "program"}
         onBack={() => router.push(elementFrom === "program" ? routes.program : routes.library)}
       />
     );

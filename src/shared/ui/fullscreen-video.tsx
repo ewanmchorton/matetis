@@ -9,7 +9,15 @@ import { VideoCover } from "./video-cover";
 import { VideoPlayMark } from "./video-play-mark";
 import { YouTubePlayer } from "./youtube-player";
 
-export function FullscreenVideo({ videoUrl, title }: { videoUrl?: string | null; title: string }) {
+export function FullscreenVideo({
+  videoUrl,
+  title,
+  onEnded,
+}: {
+  videoUrl?: string | null;
+  title: string;
+  onEnded?: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -64,7 +72,10 @@ export function FullscreenVideo({ videoUrl, title }: { videoUrl?: string | null;
             <YouTubePlayer
               embed={embed}
               title={title}
-              onEnded={closeVideo}
+              onEnded={() => {
+                closeVideo();
+                onEnded?.();
+              }}
               onError={() => setFailed(true)}
               className="min-h-0 flex-1"
             />
