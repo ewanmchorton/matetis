@@ -122,6 +122,25 @@ export async function listFeed(viewerId: string): Promise<FeedItem[]> {
   });
 }
 
+/** Последние реакции на события самого человека. */
+export async function listReceivedSupport(viewerId: string) {
+  return db
+    .select({
+      eventId: feedEvent.id,
+      kind: feedEvent.kind,
+      supporterId: user.id,
+      supporterName: user.name,
+    })
+    .from(feedEvent)
+    .innerJoin(feedReaction, eq(feedReaction.eventId, feedEvent.id))
+    .innerJoin(user, eq(user.id, feedReaction.userId))
+    .where(eq(feedEvent.userId, viewerId))
+    .orderBy(desc(feedReaction.createdAt), feedEvent.id, user.id)
+    .limit(FEED_LIMIT);
+}
+
+export type ReceivedSupport = Awaited<ReturnType<typeof listReceivedSupport>>[number];
+
 /** «Поддержать» событие друга или снять поддержку. Чужое событие, которое мне не видно, – не найдено. */
 export async function supportEvent(viewerId: string, eventId: unknown, on: boolean) {
   const notFound = new AppError("not_found", "Событие не найдено");

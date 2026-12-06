@@ -14,6 +14,7 @@ import { ScreenLayout } from "@/widgets/screen-layout";
 
 import { useTogether } from "../api/together-api";
 import { JointCardView } from "./joint-card";
+import { MySupport } from "./my-support";
 import { TogetherFeed, TogetherPeople } from "./together-feed";
 
 /** Почему сейчас нельзя предложить новую практику. */
@@ -102,6 +103,8 @@ function TogetherContent({ friendId, background }: { friendId?: string; backgrou
           onAddFriend={() => void together.addFriend(ready.card!.partner.id)}
         />
       )}
+
+      {ready && <MySupport entries={ready.receivedSupport} />}
 
       {ready?.hasFriends && (
         <TogetherFeed feed={ready.feed} pending={together.pending} onSupport={(id, on) => void together.support(id, on)} />

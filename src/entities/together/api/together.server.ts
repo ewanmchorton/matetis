@@ -1,7 +1,7 @@
 // Данные вкладки «Вместе» и что делать после отметки практики. Только серверный код.
 import { listFriends } from "@/entities/friendship/server";
 
-import { listFeed, recordPracticeEvents, suggestPeople, type FeedItem, type SuggestedPerson } from "./feed.server";
+import { listFeed, listReceivedSupport, recordPracticeEvents, suggestPeople, type FeedItem, type ReceivedSupport, type SuggestedPerson } from "./feed.server";
 import { completeJointIfDone, getMyJointCard, markJoint, type JointCard } from "./joint.server";
 
 export type Together = {
@@ -10,16 +10,22 @@ export type Together = {
   canInvite: boolean;
   hasFriends: boolean;
   feed: FeedItem[];
+  receivedSupport: ReceivedSupport[];
   /** «Люди в МАТЭТИС» – всегда: без друзей вместо ленты, с друзьями под ней. */
   people: SuggestedPerson[];
 };
 
 export async function getTogether(userId: string, now = new Date()): Promise<Together> {
   const card = await getMyJointCard(userId, now);
-  const [friends, feed, people] = await Promise.all([listFriends(userId), listFeed(userId), suggestPeople(userId, now)]);
+  const [friends, feed, people, receivedSupport] = await Promise.all([
+    listFriends(userId),
+    listFeed(userId),
+    suggestPeople(userId, now),
+    listReceivedSupport(userId),
+  ]);
   const hasFriends = friends.length > 0;
   const open = card !== null && card.kind !== "completed";
-  return { card, canInvite: hasFriends && !open, hasFriends, feed, people };
+  return { card, canInvite: hasFriends && !open, hasFriends, feed, people, receivedSupport };
 }
 
 /** Вызывать после того, как человек отметил практику: события ленты и завершение совместной. */

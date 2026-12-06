@@ -243,6 +243,24 @@ describe("Лента событий друзей", () => {
     await expect(supportEvent(olga, event.id, true)).rejects.toMatchObject({ code: "not_found" });
   });
 
+  it("имя поддержавшего видно только автору события", async () => {
+    await befriend(olga, boris);
+    await mark(boris, smile, nov2);
+    const [event] = (await getTogether(anna, nov2)).feed;
+    await supportEvent(anna, event.id, true);
+
+    expect((await getTogether(boris, nov2)).receivedSupport).toEqual([
+      { eventId: event.id, kind: "first_practice", supporterId: anna, supporterName: "Анна" },
+    ]);
+    expect((await getTogether(anna, nov2)).receivedSupport).toEqual([]);
+    const observer = await getTogether(olga, nov2);
+    expect(observer.receivedSupport).toEqual([]);
+    expect(observer.feed[0]).toEqual(event);
+
+    await supportEvent(anna, event.id, false);
+    expect((await getTogether(boris, nov2)).receivedSupport).toEqual([]);
+  });
+
   it("совместную практику двух друзей общий друг видит один раз", async () => {
     await befriend(olga, anna);
     await befriend(olga, boris);
