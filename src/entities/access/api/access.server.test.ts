@@ -1,8 +1,9 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { getStudentForAdmin } from "@/entities/student/server";
 import { saveMyTypeTest } from "@/entities/type-test-attempt/server";
-import { accessSettings, db } from "@/shared/db";
+import { accessPeriod, accessSettings, db, user } from "@/shared/db";
 
 import { clearDatabase, createPerson, createTelegramPerson } from "../../../../tests/people";
 import {
@@ -294,15 +295,25 @@ describe("Как писать человеку", () => {
 });
 
 describe("Статистика", () => {
-  it("первый доступ – новый, следующий – продление; граница месяца по Минску", async () => {
-    await extendAccess(admin, anna.email, { months: 1 }, new Date("2026-01-31T22:00:00Z"));
-    await extendAccess(admin, anna.email, { months: 1 }, new Date("2026-02-15T10:00:00Z"));
-    await extendAccess(admin, "boris@example.ru", { months: 1 }, new Date("2026-02-02T10:00:00Z"));
-    const stats = await accessMonthlyStats(admin, new Date("2026-03-01T00:00:00Z"));
+  it("декабрь 2026 – ноябрь 2027 по Минску, без доступов администраторов", async () => {
+    await extendAccess(admin, anna.email, { months: 1 }, new Date("2026-11-30T22:00:00Z"));
+    await extendAccess(admin, anna.email, { months: 1 }, new Date("2026-12-15T10:00:00Z"));
+    await extendAccess(admin, "boris@example.ru", { months: 1 }, new Date("2026-11-30T20:00:00Z"));
+    await extendAccess(admin, "boris@example.ru", { months: 1 }, new Date("2026-12-02T10:00:00Z"));
+    await extendAccess(admin, "clara@example.ru", { months: 1 }, new Date("2027-11-30T22:00:00Z"));
+
+    await db.update(user).set({ email: "stats-admin@example.ru", telegramUsername: "stats_admin", telegramId: "123" })
+      .where(eq(user.id, admin));
+    const date = new Date("2026-12-05T10:00:00Z");
+    await db.insert(accessPeriod).values([
+      "stats-admin@example.ru", "@stats_admin", "tg:123", "@stats_admin",
+    ].map((contact) => ({ contact, startsAt: date, endsAt: date, createdAt: date })));
+
+    const stats = await accessMonthlyStats(admin);
     expect(stats).toHaveLength(12);
-    expect(stats.at(-1)?.month).toBe("2026-03");
-    expect(stats.find((item) => item.month === "2026-02")).toEqual({ month: "2026-02", newcomers: 2, renewals: 1 });
-    expect(stats.find((item) => item.month === "2026-01")).toEqual({ month: "2026-01", newcomers: 0, renewals: 0 });
+    expect(stats[0]).toEqual({ month: "2026-12", newcomers: 1, renewals: 2 });
+    expect(stats.at(-1)?.month).toBe("2027-11");
+    expect(stats.slice(1).every(({ newcomers, renewals }) => newcomers === 0 && renewals === 0)).toBe(true);
   });
 });
 

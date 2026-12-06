@@ -11,7 +11,7 @@ import { staffRole } from "@/shared/auth/staff-roles";
 import { accessPeriod, accessSettings, db, personReach, removedMatetisContact, typeTestAttempt, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
-import { minskMonthKey, recentMinskMonths } from "../model/months";
+import { accessStatsMonths, minskMonthKey } from "../model/months";
 import { notifyAccessOpened } from "./access-opened.server";
 import { rememberTelegramReach } from "./telegram-reach";
 
@@ -470,14 +470,24 @@ export type AccessMonthStat = {
   renewals: number;
 };
 
-/** Сколько новых и продливших за последние 12 месяцев. Считается из периодов доступа, отдельно не хранится. */
-export async function accessMonthlyStats(adminId: string, now = new Date()): Promise<AccessMonthStat[]> {
+/** Сколько новых и продливших за период графика. Считается из периодов доступа, отдельно не хранится. */
+export async function accessMonthlyStats(adminId: string): Promise<AccessMonthStat[]> {
   await assertAdmin(adminId);
-  const rows = await db
-    .select({ contact: accessPeriod.contact, createdAt: accessPeriod.createdAt })
-    .from(accessPeriod);
+  const [rows, admins] = await Promise.all([
+    db.select({ contact: accessPeriod.contact, createdAt: accessPeriod.createdAt }).from(accessPeriod),
+    db
+      .select({ email: user.email, telegramUsername: user.telegramUsername, telegramId: user.telegramId })
+      .from(user)
+      .where(eq(user.role, "admin")),
+  ]);
+  const adminContacts = new Set(admins.flatMap(({ email, telegramUsername, telegramId }) => [
+    contactOf({ email }),
+    contactOf({ telegramUsername }),
+    contactOf({ telegramId }),
+  ]));
   const byContact = new Map<string, Date[]>();
   for (const row of rows) {
+    if (adminContacts.has(row.contact)) continue;
     const dates = byContact.get(row.contact) ?? [];
     dates.push(row.createdAt);
     byContact.set(row.contact, dates);
@@ -494,7 +504,7 @@ export async function accessMonthlyStats(adminId: string, now = new Date()): Pro
       bucket.set(month, people);
     });
   }
-  return recentMinskMonths(now, 12).map((month) => ({
+  return accessStatsMonths().map((month) => ({
     month,
     newcomers: newcomers.get(month)?.size ?? 0,
     renewals: renewals.get(month)?.size ?? 0,

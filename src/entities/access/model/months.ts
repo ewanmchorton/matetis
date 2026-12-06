@@ -24,6 +24,11 @@ export function recentMinskMonths(now: Date, count: number): string[] {
   return keys;
 }
 
+/** Период графика: декабрь 2026 – ноябрь 2027 включительно. */
+export function accessStatsMonths(): string[] {
+  return recentMinskMonths(new Date("2027-11-01T00:00:00Z"), 12);
+}
+
 /** Короткая подпись месяца. Год – у первого столбца и у января, чтобы два года не сливались. */
 export function monthLabel(key: string, first: boolean): string {
   const [year, month] = key.split("-");
