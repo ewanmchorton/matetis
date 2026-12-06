@@ -100,7 +100,7 @@ describe("Доступ по нику в Telegram", () => {
     expect((await getAccessCardForAdmin(admin, "oleg_tg", jan10)).name).toBe("Олег");
   });
 
-  it("карточка по нику показывает ученика и его тест, если тот же ник записан у сотрудника", async () => {
+  it("карточка по нику показывает матэтиса и его тест, если тот же ник записан у сотрудника", async () => {
     await db.update(user).set({ email: "editor@example.ru", telegramUsername: "oleg_tg" }).where(eq(user.id, manager));
     expect((await getAccessCardForAdmin(admin, "@oleg_tg")).userId).toBeNull();
 
@@ -328,7 +328,7 @@ describe("Отложенный доступ", () => {
     expect((await getMyProgram(person.id, new Date("2026-12-28T12:00:00+03:00"))).programDay).toBe(2);
   });
 
-  it("ученику с активным доступом можно запланировать следующий период после окончания текущего", async () => {
+  it("матэтису с активным доступом можно запланировать следующий период после окончания текущего", async () => {
     const now = new Date("2026-12-10T12:00:00+03:00");
     const expiry = new Date("2026-12-24T00:00:00+03:00");
     const person = await registerAnna();
@@ -343,7 +343,7 @@ describe("Отложенный доступ", () => {
   it("сотруднику нельзя запланировать доступ по дате", async () => {
     await db.update(user).set({ email: "editor@example.ru" }).where(eq(user.id, manager));
     await expect(extendAccess(admin, "editor@example.ru", { months: 1, startsOn: "2026-12-25" }, jan10))
-      .rejects.toThrow("только для учеников");
+      .rejects.toThrow("только для матэтисов");
   });
 
   it("отмена запланированного доступа возвращает заявку и сохраняет историю", async () => {
@@ -383,7 +383,7 @@ describe("Статистика", () => {
 });
 
 describe("Роли", () => {
-  it("контент-менеджер не видит доступы, настройки и учеников", async () => {
+  it("контент-менеджер не видит доступы, настройки и матэтисов", async () => {
     const message = "Доступно только администратору";
     await expect(listAccessForAdmin(manager)).rejects.toThrow(message);
     await expect(getAccessCardForAdmin(manager, anna.email)).rejects.toThrow(message);

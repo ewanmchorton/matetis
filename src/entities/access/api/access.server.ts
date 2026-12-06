@@ -192,7 +192,7 @@ function statusTime(status: AccessStatus): number {
 }
 
 /**
- * Все ученики для раздела «Матэтисы»: зарегистрированные (кроме команды) и контакты, добавленные заранее.
+ * Все матэтисы для раздела «Матэтисы»: зарегистрированные (кроме команды) и контакты, добавленные заранее.
  * search – часть почты, ника или имени.
  */
 export async function listAccessForAdmin(adminId: string, search = "", now = new Date()): Promise<AccessListItem[]> {
@@ -307,7 +307,7 @@ async function cardOf(contact: string, now: Date): Promise<AccessCard> {
     reachOf(contact),
   ]);
   // Роль из списка команды видна сразу, ещё до первого входа. Уже выданная роль сотрудника важнее.
-  // Статус доступа при этом тот же, что у ученика: карточка не меняет вид из-за роли.
+  // Статус доступа при этом тот же, что у матэтиса: карточка не меняет вид из-за роли.
   const role = isStaff(person?.role) ? person.role : (roleAssignedTo(contact) ?? person?.role ?? null);
   let status = statusFromPeriods(periods, now);
   if (person && status.kind === "none" && (await hasTakenTest(person.id))) status = { kind: "request" };
@@ -426,7 +426,7 @@ export async function extendAccess(adminId: string, rawContact: unknown, input: 
   let startsAt = card.status.kind === "active" ? card.status.until : now;
   const scheduled = input.startsOn !== undefined;
   if (scheduled) {
-    if (isStaff(card.role)) throw new AppError("staff_access", "Дата открытия доступна только для учеников");
+    if (isStaff(card.role)) throw new AppError("staff_access", "Дата открытия доступна только для матэтисов");
     const day = input.startsOn;
     const start = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day)
       ? parseDate(`${day}T00:00:00Z`)

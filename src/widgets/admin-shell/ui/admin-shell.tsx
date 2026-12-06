@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Compass, ExternalLink, Image, Library, ListChecks, LockKeyhole, Users } from "lucide-react";
 
-import type { PersonRole } from "@/shared/auth/roles";
+import { personRoleLabels, type PersonRole } from "@/shared/auth/roles";
 import { APP_NAME } from "@/shared/config/brand";
 import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/utils";
@@ -20,12 +20,6 @@ const allNav = [
   { href: routes.adminPractices, label: "Практики", icon: ListChecks },
   { href: routes.adminLibrary, label: "Библиотека", icon: Library },
 ];
-
-const roleLabels: Record<PersonRole, string> = {
-  admin: "Администратор",
-  content_manager: "Контент-менеджер",
-  user: "Ученик",
-};
 
 /** На admin.домен в адресе нет /admin: «Матэтисы» – это корень, остальные разделы сразу под ним. */
 function visiblePath(path: string, home: string, onAdminHost: boolean) {
@@ -142,7 +136,7 @@ export function AdminShell({
               </SectionLink>
             ))}
           </nav>
-          <span className="ml-auto hidden text-sm sm:inline">{roleLabels[role]}</span>
+          <span className="ml-auto hidden text-sm sm:inline">{personRoleLabels[role]}</span>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-6 lg:p-8">{children}</main>
       </div>

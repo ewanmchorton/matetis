@@ -3,16 +3,15 @@
 import { useState } from "react";
 
 import { request } from "@/shared/api/request";
+import { personRoleLabels, personRoles, type PersonRole } from "@/shared/auth/roles";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { NativeSelect } from "@/shared/ui/native-select";
 
-type Role = "user" | "content_manager" | "admin";
-
 /**
  * Роль в команде внизу карточки. Вид карточки от роли не меняется.
- * Ученика можно сделать контент-менеджером или админом – с паролем для входа в админку.
+ * Матэтиса можно сделать контент-менеджером или админом – с паролем для входа в админку.
  * Если человек входил только через Telegram, здесь же задаётся почта для этого входа.
  */
 export function TeamBlock({
@@ -25,10 +24,10 @@ export function TeamBlock({
   contact: string;
   userId: string | null;
   loginEmail: string | null;
-  role: Role;
+  role: PersonRole;
   onChanged: () => void;
 }) {
-  const [nextRole, setNextRole] = useState<Role>(role);
+  const [nextRole, setNextRole] = useState<PersonRole>(role);
   const [email, setEmail] = useState(loginEmail ?? "");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
@@ -70,11 +69,11 @@ export function TeamBlock({
           id="team-role"
           className="h-11"
           value={nextRole}
-          onChange={(event) => setNextRole(event.target.value as Role)}
+          onChange={(event) => setNextRole(event.target.value as PersonRole)}
         >
-          <option value="user">Ученик</option>
-          <option value="content_manager">Контент-менеджер</option>
-          <option value="admin">Администратор</option>
+          {personRoles.map((value) => (
+            <option key={value} value={value}>{personRoleLabels[value]}</option>
+          ))}
         </NativeSelect>
       </div>
       {needsEmail && (
