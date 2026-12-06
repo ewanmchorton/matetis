@@ -10,8 +10,8 @@ import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
 
-/** Карточка, которая ждёт действия: лёгкий зелёный фон. docs/design-guide.md, «Карточки». */
-const attention = "border-primary/10 bg-primary/8";
+const surface = "space-y-4 bg-background/86";
+const attention = "border-primary/20";
 
 const inMonth = [
   "январе",
@@ -106,7 +106,7 @@ export function JointCardView({
 
   if (card.kind === "incoming") {
     return (
-      <GlassCard className={cn("space-y-4", attention)} aria-label="Приглашение">
+      <GlassCard className={cn(surface, attention)} aria-label="Приглашение">
         <Label>Вас пригласили</Label>
         <div className="flex items-center gap-3">
           <CompanionAvatar name={card.partner.name} typeId={card.partner.typeId} className="size-11" />
@@ -134,7 +134,7 @@ export function JointCardView({
 
   if (card.kind === "outgoing") {
     return (
-      <GlassCard className="space-y-4" aria-label="Ждём ответа">
+      <GlassCard className={surface} aria-label="Ждём ответа">
         <Label>Ждём ответа</Label>
         <h2 className="type-section">{typograph(card.practice.title)}</h2>
         <p className="type-secondary text-muted-foreground">
@@ -149,7 +149,7 @@ export function JointCardView({
 
   if (card.kind === "monthly") {
     return (
-      <GlassCard className={cn("space-y-4", !card.iAccepted && attention)} aria-label="Предложение месяца">
+      <GlassCard className={cn(surface, !card.iAccepted && attention)} aria-label="Предложение месяца">
         <Label>Предложение месяца</Label>
         <div className="flex items-center gap-3">
           <CompanionAvatar name={card.partner.name} typeId={card.partner.typeId} className="size-11" />
@@ -180,7 +180,7 @@ export function JointCardView({
 
   if (card.kind === "completed") {
     return (
-      <GlassCard className={cn("space-y-4", attention)} aria-label="Практика завершена">
+      <GlassCard className={cn(surface, attention)} aria-label="Практика завершена">
         <Label>Завершили</Label>
         <h2 className="type-section">{typograph(card.practice.title)}</h2>
         <p className="type-secondary text-muted-foreground">{typograph(`Вы и ${name} прошли практику вместе.`)}</p>
@@ -192,7 +192,7 @@ export function JointCardView({
   }
 
   return (
-    <GlassCard className={cn("space-y-4", !card.myDone && attention)} aria-label="Идёт практика">
+    <GlassCard className={cn(surface, !card.myDone && attention)} aria-label="Идёт практика">
       <Label>Идёт практика</Label>
       <div className="space-y-1">
         <h2 className="type-section">{typograph(card.practice.title)}</h2>
