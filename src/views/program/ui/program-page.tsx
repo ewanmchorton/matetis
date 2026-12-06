@@ -256,7 +256,7 @@ export function ProgramPage() {
   return (
     <ScreenLayout
       variant="page"
-      background="04_earth_01_program"
+      background={program ? "04_earth_01_program" : undefined}
       imageSrc={program?.backgrounds.main}
       title={program ? greeting(program.person.name) : "Программа"}
       subtitle={

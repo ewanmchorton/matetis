@@ -2,9 +2,8 @@ self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
-// Картинки оформления (фоны, спутник, значки) хранятся на телефоне: экран открывается сразу,
-// а свежая версия картинки докачивается в фоне и видна при следующем открытии.
-// Если картинки поменялись целиком, номер в названии увеличивают – старое хранилище удалится.
+// Картинки с неизменным адресом сначала проверяем на сервере.
+// Сохранённая копия нужна только при отсутствии связи.
 const IMAGE_CACHE = "matetis-images-v1";
 const IMAGE_FOLDERS = ["backgrounds", "character", "nav", "onboarding"];
 
@@ -62,23 +61,22 @@ function isDesignImage(request) {
   return IMAGE_FOLDERS.some((folder) => url.pathname.startsWith(`${scopePath}${folder}/`));
 }
 
-async function savedImageThenRefresh(event) {
+async function freshImageOrOffline(event) {
   const cache = await caches.open(IMAGE_CACHE);
-  const saved = await cache.match(event.request);
-  const fresh = fetch(event.request).then((response) => {
-    if (response.ok) cache.put(event.request, response.clone());
-    return response;
+  const response = await fetch(event.request, { cache: "no-cache" }).catch(async (error) => {
+    const saved = await cache.match(event.request);
+    if (!saved) throw error;
+    return saved;
   });
-  if (!saved) return fresh;
-  event.waitUntil(fresh.catch(() => {}));
-  return saved;
+  if (response.ok) event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
+  return response;
 }
 
 // Обработчик нужен ещё и для того, чтобы сайт можно было поставить на экран «Домой».
 // Страницы и запросы к серверу не перехватываем: иначе в разработке админка зависает на «Загружаем…»,
 // потому что служебный сценарий встаёт между страницей и сервером.
 self.addEventListener("fetch", (event) => {
-  if (isDesignImage(event.request)) event.respondWith(savedImageThenRefresh(event));
+  if (isDesignImage(event.request)) event.respondWith(freshImageOrOffline(event));
   else if (isAppScript(event.request)) event.respondWith(savedScriptOrFetch(event));
 });
 

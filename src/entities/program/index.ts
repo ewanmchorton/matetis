@@ -1,5 +1,5 @@
 // Для кода в браузере. Серверный код – в ./server.
-export { loadMyProgram, programAudioSrc, programDeviceTimeZone, rememberedPractice, rememberedProgram, seedProgram } from "./api/my-program";
+export { loadMyProgram, programAudioSrc, programDeviceTimeZone } from "./api/my-program";
 export { demoProgram } from "./model/demo-program";
 export {
   awarenessPreview,

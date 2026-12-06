@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { people } from "@/entities/social";
 import { request, type RequestError } from "@/shared/api/request";
@@ -32,28 +32,17 @@ export type ProfileState =
   | { status: "error"; message: string }
   | { status: "ready"; data: ProfileData; demo: boolean };
 
-/** Последний ответ сервера: повторный заход в профиль показывает его сразу, свежий докачивается. */
-let remembered: ProfileData | null = null;
 let rememberedDemo = demoProfile;
 
 /** Данные профиля и действия с ними. */
 export function useProfile() {
   const initial = useInitialProfile()?.profile ?? null;
-  const [state, setState] = useState<ProfileState>({ status: "loading" });
+  const [state, setState] = useState<ProfileState>(() => initial ? { status: "ready", data: initial, demo: false } : { status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
   const loadVersion = useRef(0);
 
-  useLayoutEffect(() => {
-    const data = initial && initial.me.contact !== remembered?.me.contact ? initial : remembered ?? initial;
-    if (!data) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState((current) => current.status === "loading" ? { status: "ready", data, demo: false } : current);
-  }, [initial]);
-
   useEffect(() => {
-    if (state.status !== "ready") return;
-    if (state.demo) rememberedDemo = state.data;
-    else remembered = state.data;
+    if (state.status === "ready" && state.demo) rememberedDemo = state.data;
   }, [state]);
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -67,7 +56,6 @@ export function useProfile() {
       if (!isCurrent()) return;
       const { status, message } = error as RequestError;
       if (status === 401) {
-        remembered = null;
         // При разработке экран открывается и без входа – через меню «Экраны».
         setState(isDevelopment ? { status: "ready", data: rememberedDemo, demo: true } : { status: "signed-out" });
       } else {
@@ -77,12 +65,12 @@ export function useProfile() {
   }, []);
 
   useEffect(() => {
-    // При возврате эффекты запускаются снова. Начальные данные могли устареть.
+    if (initial) return;
     const controller = new AbortController();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [initial, load]);
 
   const demo = state.status === "ready" && state.demo;
 

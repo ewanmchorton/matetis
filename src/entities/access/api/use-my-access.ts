@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
@@ -24,14 +24,6 @@ function demoAccess(): MyAccess {
 
 export type MyAccessState = { status: "loading" } | { status: "signed-out" } | { status: "ready"; access: MyAccess };
 
-/** Уже узнанный доступ. Новый экран не ждёт повторный запрос и не мигает пустым кадром. */
-let remembered: MyAccessState | null = null;
-
-function remember(next: MyAccessState) {
-  remembered = next;
-  return next;
-}
-
 /**
  * Свой доступ с сервера (GET /api/access).
  * initial – доступ, уже узнанный сервером вместе со страницей: тогда запроса нет.
@@ -41,30 +33,26 @@ export function useMyAccess(initial: MyAccess | null = null): MyAccessState {
     initial ? { status: "ready", access: initial } : { status: "loading" },
   );
 
-  useLayoutEffect(() => {
-    if (initial || !remembered) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState(remembered);
-  }, [initial]);
-
   useEffect(() => {
-    if (initial) {
-      remember({ status: "ready", access: initial });
-      return;
-    }
+    if (initial) return;
     if (isStaticPrototype) {
       // Адрес страницы известен только в браузере, поэтому демо выбираем здесь.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setState(remember({ status: "ready", access: demoAccess() }));
+      setState({ status: "ready", access: demoAccess() });
       return;
     }
-    request<MyAccess>("/api/access")
-      .then((access) => setState(remember({ status: "ready", access })))
+    const controller = new AbortController();
+    request<MyAccess>("/api/access", { signal: controller.signal })
+      .then((access) => {
+        if (!controller.signal.aborted) setState({ status: "ready", access });
+      })
       .catch((error: RequestError) => {
-        if (error.status === 401 && isDevelopment) return setState(remember({ status: "ready", access: demoAccess() }));
+        if (controller.signal.aborted) return;
+        if (error.status === 401 && isDevelopment) return setState({ status: "ready", access: demoAccess() });
         // Ошибка сети или не вошёл: экраны сами отправят на вход, доступ не открываем.
-        setState(remember({ status: "signed-out" }));
+        setState({ status: "signed-out" });
       });
+    return () => controller.abort();
   }, [initial]);
 
   return state;

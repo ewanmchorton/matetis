@@ -521,23 +521,20 @@ export function LibraryPage({ initialPictures = null, initialCatalog = null, ele
 }) {
   const router = useRouter();
   const [view, setView] = useState<View>({ name: "home" });
-  const [pictures, setPictures] = useState(initialPictures);
-  const [catalog, setCatalog] = useState(initialCatalog);
+  const [content, setContent] = useState({ pictures: initialPictures, catalog: initialCatalog });
 
   useContentRefresh(async (signal) => {
-    await Promise.allSettled([
-      request<LibraryPictures>("/api/element-images", { signal }).then((data) => {
-        if (!signal.aborted) setPictures(data);
-      }),
-      request<LibraryCatalog>("/api/library/catalog", { signal }).then((data) => {
-        if (!signal.aborted) setCatalog(data);
-      }),
+    const [pictures, catalog] = await Promise.all([
+      request<LibraryPictures>("/api/element-images", { signal }),
+      request<LibraryCatalog>("/api/library/catalog", { signal }),
     ]);
+    if (!signal.aborted) setContent({ pictures, catalog });
   }, "library");
 
-  const practices = catalog?.practices.length
-    ? catalog.practices
-    : libraryPractices.map((practice) => ({ ...practice, body: "", videoUrl: null, imageUrl: undefined, hasAudio: false, audioVersion: undefined }));
+  const { pictures, catalog } = content;
+  const practices = catalog?.practices ?? libraryPractices.map((practice) => ({
+    ...practice, body: "", videoUrl: null, imageUrl: undefined, hasAudio: false, audioVersion: undefined,
+  }));
   const elementId = pictures?.elementId ?? currentElementId;
   const elementPage = catalog?.elements.find((item) => item.id === elementId) ?? null;
   const elementBackground = pictures?.element?.url ?? pictures?.main?.url;

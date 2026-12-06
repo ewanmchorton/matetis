@@ -9,5 +9,5 @@ export const generateStaticParams = isStaticPrototype
 
 export default async function Page({ params }: PageProps<"/people/[id]">) {
   const { id } = await params;
-  return <PersonPage personId={id} />;
+  return <PersonPage key={id} personId={id} />;
 }

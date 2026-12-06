@@ -2,7 +2,7 @@
 
 import { TextGlow } from "@/shared/ui/text-glow";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   isAudioPractice,
@@ -11,7 +11,7 @@ import {
   loadMyProgram,
   numberedSteps,
   programAudioSrc,
-  rememberedPractice,
+  demoProgram,
 } from "@/entities/program";
 import type { ProgramPractice } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
@@ -43,32 +43,21 @@ const PLACEHOLDER_AUDIO_SECONDS = 5 * 60;
  */
 export function PracticePage({ practiceId }: { practiceId: string }) {
   const router = useRouter();
-  const [state, setState] = useState<State>({ status: "loading" });
+  const [state, setState] = useState<State>(() => {
+    if (!isStaticPrototype) return { status: "loading" };
+    const practice = findPractice(demoProgram(), practiceId).practice;
+    return practice ? { status: "ready", practice, imageSrc: null } : { status: "error", message: "Практика не найдена" };
+  });
   const [note, setNote] = useState("");
   const [savedNote, setSavedNote] = useState("");
   const [pending, setPending] = useState(false);
   const notePath = `/api/program/notes/${encodeURIComponent(practiceId)}`;
 
-  useLayoutEffect(() => {
-    const practice = rememberedPractice(practiceId);
-    if (!practice) {
-      if (isStaticPrototype) void loadMyProgram().then(() => {
-        const demo = rememberedPractice(practiceId);
-        if (demo) setState({ status: "ready", practice: demo, imageSrc: null });
-        else setState({ status: "error", message: "Практика не найдена" });
-      });
-      return;
-    }
-    setState({ status: "ready", practice, imageSrc: null });
-  }, [practiceId]);
-
   useContentRefresh(async (signal) => {
     try {
       const program = await loadMyProgram("", signal);
       if (signal.aborted) return;
-      const practices = [...program.morning, ...program.evening, ...program.weekly, ...program.awareness];
-      const position = practices.findIndex((item) => item.id === practiceId);
-      const practice = practices[position];
+      const { practice, position } = findPractice(program, practiceId);
       if (!practice) {
         setState({ status: "error", message: "Практика сейчас недоступна" });
         return;
@@ -97,9 +86,6 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   const reading = practice ? isAwarenessPractice(practice) : false;
   const practiceImage = state.status === "ready" ? state.imageSrc : null;
 
-  // Пока практики нет, не рисуем экран: иначе на миг вспыхивает чужой фон и заголовок «Практика».
-  if (state.status === "loading") return null;
-
   async function saveNote() {
     if (withAudio) return;
     if (note.trim() !== savedNote) await request(notePath, { method: "PUT", body: JSON.stringify({ text: note }) });
@@ -126,7 +112,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   return (
     <ScreenLayout
       variant="page"
-      background={reading || withAudio ? "04_earth_04_practice" : "04_earth_03_lizard"}
+      background={practice ? (reading || withAudio ? "04_earth_04_practice" : "04_earth_03_lizard") : undefined}
       imageSrc={practiceImage}
       beforeTitle={
         practice?.daypart && (
@@ -150,6 +136,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
         )
       }
     >
+      {state.status === "loading" && <GlassCard aria-hidden className="h-40 animate-pulse" />}
       {state.status === "error" && (
         <GlassCard>
           <p role="alert" className="type-secondary text-destructive">
@@ -202,6 +189,12 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       )}
     </ScreenLayout>
   );
+}
+
+function findPractice(program: Awaited<ReturnType<typeof loadMyProgram>>, practiceId: string) {
+  const practices = [...program.morning, ...program.evening, ...program.weekly, ...program.awareness];
+  const position = practices.findIndex((practice) => practice.id === practiceId);
+  return { practice: practices[position], position };
 }
 
 /** Пронумерованные шаги – списком с отступом под номером, остальное – абзацем. */

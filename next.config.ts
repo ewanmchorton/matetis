@@ -32,13 +32,11 @@ const nextConfig: NextConfig = {
         // Не убирать слэш у /app/. Иначе Android считает запуск чужой страницей
         // и каждый раз открывает начало, вместо уже открытых практик.
         skipTrailingSlashRedirect: true,
-        // Картинки оформления браузер хранит сутки без вопросов к серверу, ещё неделю показывает
-        // сохранённую и тихо обновляет. Имена файлов постоянные, поэтому дольше нельзя:
-        // новый фон под тем же именем дошёл бы до людей слишком поздно.
+        // Адрес картинки может остаться прежним после замены: браузер сверяет её с сервером.
         async headers() {
           return ["backgrounds", "character", "nav", "onboarding"].map((folder) => ({
             source: `/${folder}/:file*`,
-            headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+            headers: [{ key: "Cache-Control", value: "public, no-cache" }],
           }));
         },
       }

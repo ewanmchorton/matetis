@@ -12,7 +12,7 @@ export default async function Page({ params }: PageProps<"/practice/[id]">) {
   const { id } = await params;
   return (
     <AccessGate initial={null}>
-      <PracticePage practiceId={id} />
+      <PracticePage key={id} practiceId={id} />
     </AccessGate>
   );
 }

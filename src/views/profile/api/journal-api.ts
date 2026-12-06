@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
@@ -14,20 +14,10 @@ export type JournalState =
   | { status: "error"; message: string }
   | { status: "ready"; notes: JournalNote[] };
 
-/** Последние заметки с сервера: повторный заход показывает их сразу, свежие докачиваются. */
-let remembered: JournalNote[] | null = null;
-
 /** Свои заметки журнала. На GitHub Pages и без входа при разработке – тестовые записи. */
 export function useJournal() {
   const initial = useInitialProfile()?.journal ?? null;
-  const [state, setState] = useState<JournalState>({ status: "loading" });
-
-  useLayoutEffect(() => {
-    if (initial) remembered = initial;
-    if (!remembered) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState({ status: "ready", notes: remembered });
-  }, [initial]);
+  const [state, setState] = useState<JournalState>(() => initial ? { status: "ready", notes: initial } : { status: "loading" });
 
   useEffect(() => {
     // Сервер уже прислал заметки вместе со страницей.
@@ -38,18 +28,20 @@ export function useJournal() {
       setState({ status: "ready", notes: demoJournal });
       return;
     }
-    request<{ notes: JournalNote[] }>("/api/profile/journal")
+    const controller = new AbortController();
+    request<{ notes: JournalNote[] }>("/api/profile/journal", { signal: controller.signal })
       .then((data) => {
-        remembered = data.notes;
-        setState({ status: "ready", notes: data.notes });
+        if (!controller.signal.aborted) setState({ status: "ready", notes: data.notes });
       })
       .catch((error: RequestError) => {
+        if (controller.signal.aborted) return;
         if (error.status === 401) {
           setState(isDevelopment ? { status: "ready", notes: demoJournal } : { status: "signed-out" });
         } else {
           setState({ status: "error", message: error.message });
         }
       });
+    return () => controller.abort();
   }, [initial]);
 
   return state;

@@ -3,18 +3,16 @@ import { redirect } from "next/navigation";
 import type { MyAccess } from "@/entities/access";
 import { getMyAccess } from "@/entities/access/server";
 import { getCurrentUser } from "@/shared/auth/session";
-import { isDevelopment } from "@/shared/config/env";
+import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 import { routes } from "@/shared/config/routes";
 import { asJson } from "@/shared/lib/as-json";
-import { firstLoad } from "@/shared/lib/first-load";
 
 /**
  * Доступ к платным экранам узнаём на сервере, до отправки страницы: телефон не ждёт отдельного запроса,
- * а без доступа сразу уходит куда нужно. null – решает браузер: переход внутри приложения,
- * GitHub Pages, разработка без входа.
+ * а без доступа сразу уходит куда нужно. На GitHub Pages и в локальном демо доступ задаёт браузер.
  */
 export async function tabAccess(): Promise<MyAccess | null> {
-  if (!(await firstLoad())) return null;
+  if (isStaticPrototype) return null;
   const user = await getCurrentUser();
   if (!user) {
     if (isDevelopment) return null;

@@ -12,7 +12,7 @@ import {
 } from "react";
 
 import type { CompanionScreen } from "@/entities/companion";
-import { loadMyProgram, programDeviceTimeZone, rememberedProgram, seedProgram } from "@/entities/program";
+import { loadMyProgram, programDeviceTimeZone } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
@@ -62,11 +62,9 @@ export function useMyProgram() {
   // Данные сервера показываем после загрузки кода, а не в самой странице:
   // приветствие зависит от часов телефона, а сервер их не знает.
   useLayoutEffect(() => {
-    if (initial) seedProgram(initial.program);
-    const program = rememberedProgram();
-    if (!program) return;
-    setState({ status: "ready", program });
-    if (initial) setCompanionScreen(initial.companionScreen);
+    if (!initial || initial.program.timeZone !== programDeviceTimeZone()) return;
+    setState({ status: "ready", program: initial.program });
+    setCompanionScreen(initial.companionScreen);
   }, [initial]);
 
   const reload = useCallback(async () => {
@@ -87,14 +85,14 @@ export function useMyProgram() {
   };
 
   useEffect(() => {
-    if (initial) return;
+    if (!isStaticPrototype) return;
     void loadCompanionScreen().then(setCompanionScreen);
-    if (isStaticPrototype) void loadMyProgram().then((program) => setState({ status: "ready", program }));
-  }, [initial]);
+    void loadMyProgram().then((program) => setState({ status: "ready", program }));
+  }, []);
 
   useContentRefresh(async (signal) => {
     const zone = programDeviceTimeZone();
-    const savedZone = rememberedProgram()?.timeZone;
+    const savedZone = state.status === "ready" ? state.program.timeZone : initial?.program.timeZone;
     try {
       const program = await loadMyProgram(zone === savedZone ? "" : zone, signal);
       if (signal.aborted) return;
