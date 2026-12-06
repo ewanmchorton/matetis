@@ -19,6 +19,7 @@ import { VideoPlayMark } from "@/shared/ui/video-play-mark";
 import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
 import { BackButton } from "@/shared/ui/back-button";
 import { GlassCard } from "@/shared/ui/glass-card";
+import { TextGlow } from "@/shared/ui/text-glow";
 import { ScreenLayout, backgroundSrc } from "@/widgets/screen-layout";
 import { AudioPlayer } from "@/views/practice/ui/audio-player";
 
@@ -118,17 +119,9 @@ function Cover({ title, note, imageSrc }: { title: string; note?: string; imageS
 /** Заголовок раздела прямо на картинке: мягкий светлый овал, чтобы строка читалась. */
 function PictureHeading({ children }: { children: string }) {
   return (
-    <h2 className="relative z-0 w-fit type-section text-foreground">
-      <span
-        aria-hidden
-        className="absolute top-1/2 left-1/2 -z-10 h-[160%] w-[calc(100%+32px)] -translate-x-1/2 -translate-y-1/2 rounded-[50%]"
-        style={{
-          background:
-            "radial-gradient(ellipse at center, rgb(250 247 242 / 0.65) 0%, rgb(250 247 242 / 0) 72%)",
-        }}
-      />
-      {children}
-    </h2>
+    <TextGlow kind="title">
+      <h2 className="type-section text-foreground">{children}</h2>
+    </TextGlow>
   );
 }
 
