@@ -1,15 +1,13 @@
 // Фразы дня: загрузка в админке и отправка человеку уведомлением. Только серверный код.
 // Раз в день, в случайный момент внутри промежутка, который человек выбрал в профиле, по часам его телефона.
-import { and, asc, desc, eq, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { hasAccess } from "@/entities/access/server";
-import { getPersonTypes } from "@/entities/person-type";
-import { getMyCurrentType } from "@/entities/type-test-attempt/server";
 import { assertStaff } from "@/shared/auth/assert-admin";
 import type { ContactPerson } from "@/shared/auth/contact";
 import { APP_NAME } from "@/shared/config/brand";
 import { routes } from "@/shared/config/routes";
-import { dailyPhrase, dailyPhraseDelivery, dailyPhraseType, db, personSettings, pushSubscription, user } from "@/shared/db";
+import { dailyPhrase, dailyPhraseDelivery, db, personSettings, pushSubscription, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 import { sendPushToUser } from "@/shared/push/subscriptions.server";
 
@@ -19,7 +17,7 @@ import { DEFAULT_TIME_ZONE, localDay, localHourToMoment } from "../model/zoned-t
 export type DailyPhrase = {
   id: string;
   text: string;
-  /** Каким типам подходит. Пусто – всем. */
+  /** Поле для совместимости. Общий список возвращает пустой массив. */
   typeIds: string[];
   createdAt: Date;
 };
@@ -27,17 +25,11 @@ export type DailyPhrase = {
 /** Все фразы, новые сверху. Для админа и контент-менеджера. */
 export async function listPhrasesForStaff(viewerId: string): Promise<DailyPhrase[]> {
   await assertStaff(viewerId);
-  const [phrases, types] = await Promise.all([
-    db.select().from(dailyPhrase).orderBy(desc(dailyPhrase.createdAt), desc(dailyPhrase.id)),
-    db.select().from(dailyPhraseType),
-  ]);
-  return phrases.map((phrase) => ({
-    ...phrase,
-    typeIds: types.filter((type) => type.phraseId === phrase.id).map((type) => type.typeId),
-  }));
+  const phrases = await db.select().from(dailyPhrase).orderBy(desc(dailyPhrase.createdAt), desc(dailyPhrase.id));
+  return phrases.map((phrase) => ({ ...phrase, typeIds: [] }));
 }
 
-/** Добавить фразу. typeIds – каким типам подходит; пусто – всем. */
+/** Добавить фразу в общий список. */
 export async function addPhrase(viewerId: string, input: { text?: unknown; typeIds?: unknown }) {
   await assertStaff(viewerId);
   const text = typeof input.text === "string" ? input.text.trim() : "";
@@ -45,14 +37,8 @@ export async function addPhrase(viewerId: string, input: { text?: unknown; typeI
   if (text.length > PHRASE_MAX_LENGTH) {
     throw new AppError("long_phrase", `Фраза длиннее ${PHRASE_MAX_LENGTH} знаков – в уведомлении она не поместится`);
   }
-  const known = new Set(getPersonTypes().map((type) => type.id));
-  const typeIds = Array.isArray(input.typeIds) ? [...new Set(input.typeIds.filter((id) => known.has(id)))] : [];
-
-  return db.transaction(async (tx) => {
-    const [phrase] = await tx.insert(dailyPhrase).values({ text }).returning();
-    if (typeIds.length) await tx.insert(dailyPhraseType).values(typeIds.map((typeId) => ({ phraseId: phrase.id, typeId })));
-    return { ...phrase, typeIds } satisfies DailyPhrase;
-  });
+  const [phrase] = await db.insert(dailyPhrase).values({ text }).returning();
+  return { ...phrase, typeIds: [] } satisfies DailyPhrase;
 }
 
 /** Удалить фразу. Уже отправленные остаются в истории без текста. */
@@ -63,20 +49,12 @@ export async function deletePhrase(viewerId: string, phraseId: unknown) {
   return { ok: true };
 }
 
-/**
- * Фраза для человека: из подходящих его типу (или всем) – та, что приходила ему реже всего,
- * среди равных – случайная. Так фразы не повторяются, пока не придут все.
- */
-async function pickPhrase(userId: string, typeId: string | null, random: () => number) {
-  const fitsEveryone = notExists(db.select().from(dailyPhraseType).where(eq(dailyPhraseType.phraseId, dailyPhrase.id)));
-  const fitsType = typeId
-    ? sql`exists (select 1 from ${dailyPhraseType} where ${dailyPhraseType.phraseId} = ${dailyPhrase.id} and ${dailyPhraseType.typeId} = ${typeId})`
-    : undefined;
+/** Среди фраз, которые приходили человеку реже всего, выбираем случайную. */
+async function pickPhrase(userId: string, random: () => number) {
   const timesSent = sql<number>`(select count(*) from ${dailyPhraseDelivery} where ${dailyPhraseDelivery.userId} = ${userId} and ${dailyPhraseDelivery.phraseId} = ${dailyPhrase.id})::int`;
   const candidates = await db
     .select({ id: dailyPhrase.id, text: dailyPhrase.text, timesSent })
     .from(dailyPhrase)
-    .where(fitsType ? or(fitsEveryone, fitsType) : fitsEveryone)
     .orderBy(asc(timesSent));
   if (candidates.length === 0) return null;
   const least = candidates.filter((phrase) => phrase.timesSent === candidates[0].timesSent);
@@ -157,8 +135,7 @@ async function sendPhraseTo(person: Recipient, now: Date, random: () => number):
   if (sendAt > now) return false;
 
   if (!(await hasAccess(person, now))) return false;
-  const type = await getMyCurrentType(person.id);
-  const phrase = await pickPhrase(person.id, type?.id ?? null, random);
+  const phrase = await pickPhrase(person.id, random);
   if (!phrase) return false;
 
   const delivered = await sendPushToUser(person.id, {

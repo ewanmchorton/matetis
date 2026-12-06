@@ -4,7 +4,7 @@ export { DEFAULT_TIME_ZONE, localDay, localHourToMoment } from "./model/zoned-ti
 export type DailyPhraseDto = {
   id: string;
   text: string;
-  /** Каким типам подходит. Пусто – всем. */
+  /** Поле для совместимости. Общий список возвращает пустой массив. */
   typeIds: string[];
   createdAt: string;
 };

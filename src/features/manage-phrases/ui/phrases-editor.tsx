@@ -4,25 +4,13 @@ import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { PHRASE_MAX_LENGTH, type DailyPhraseDto } from "@/entities/daily-phrase";
-import { getPersonTypes, numberedTypeName } from "@/entities/person-type";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { previewPhrases } from "@/shared/demo/admin-preview";
-import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Textarea } from "@/shared/ui/textarea";
 
 type ListState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; phrases: DailyPhraseDto[] };
-
-const types = getPersonTypes();
-
-function typeNames(typeIds: string[]) {
-  if (typeIds.length === 0) return "Всем типам";
-  return types
-    .filter((type) => typeIds.includes(type.id))
-    .map(numberedTypeName)
-    .join(", ");
-}
 
 /** Фразы дня: короткие цитаты, которые раз в день приходят людям уведомлением. Вкладка раздела «Практики». */
 export function PhrasesEditor() {
@@ -30,7 +18,6 @@ export function PhrasesEditor() {
     isStaticPrototype ? { status: "ready", phrases: previewPhrases() } : { status: "loading" },
   );
   const [text, setText] = useState("");
-  const [typeIds, setTypeIds] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,18 +30,13 @@ export function PhrasesEditor() {
 
   useEffect(load, [load]);
 
-  function toggleType(id: string) {
-    setTypeIds((current) => (current.includes(id) ? current.filter((typeId) => typeId !== id) : [...current, id]));
-  }
-
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPending(true);
     setError(null);
     try {
-      await request("/api/admin/phrases", { method: "POST", body: JSON.stringify({ text, typeIds }) });
+      await request("/api/admin/phrases", { method: "POST", body: JSON.stringify({ text }) });
       setText("");
-      setTypeIds([]);
       load();
     } catch (addError) {
       setError((addError as Error).message);
@@ -78,7 +60,7 @@ export function PhrasesEditor() {
       <div className="space-y-1">
         <p className="text-sm text-muted-foreground">
           Раз в день в случайное время фраза приходит человеку уведомлением – в промежутке, который он выбрал в профиле.
-          В приложении фразы не показываются.
+          Фразы выбираются из общего списка в случайном порядке. Когда человек получит все фразы, начинается новый круг.
         </p>
       </div>
 
@@ -91,27 +73,6 @@ export function PhrasesEditor() {
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
-        <fieldset className="space-y-2">
-          <legend className="text-sm text-muted-foreground">Каким типам подходит. Не отмечено ничего – всем.</legend>
-          <div className="flex flex-wrap gap-2">
-            {types.map((type) => (
-              <button
-                key={type.id}
-                type="button"
-                aria-pressed={typeIds.includes(type.id)}
-                onClick={() => toggleType(type.id)}
-                className={cn(
-                  "min-h-9 rounded-full border px-3 text-sm",
-                  typeIds.includes(type.id)
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "bg-background text-muted-foreground",
-                )}
-              >
-                {numberedTypeName(type)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -138,7 +99,6 @@ export function PhrasesEditor() {
               <li key={phrase.id} className="flex items-start gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <p>{phrase.text}</p>
-                  <p className="text-xs text-muted-foreground">{typeNames(phrase.typeIds)}</p>
                 </div>
                 <Button
                   variant="ghost"

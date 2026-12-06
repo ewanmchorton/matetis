@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { extendAccess } from "@/entities/access/server";
 import { rememberAppOpen, updateMySettings } from "@/entities/person-settings/server";
 import { saveMyTypeTest } from "@/entities/type-test-attempt/server";
+import { dailyPhraseType, db } from "@/shared/db";
 import { savePushSubscription } from "@/shared/push/subscriptions.server";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
@@ -53,11 +54,11 @@ beforeEach(async () => {
 });
 
 describe("Фразы дня в админке", () => {
-  it("контент-менеджер добавляет фразу и отмечает, каким типам она подходит", async () => {
+  it("контент-менеджер сохраняет фразу в общий список", async () => {
     await addPhrase(manager, { text: `  ${PLATO_1}  `, typeIds: [HEALER, "неизвестный"] });
     const [phrase] = await listPhrasesForStaff(admin);
     expect(phrase.text).toBe(PLATO_1);
-    expect(phrase.typeIds).toEqual([HEALER]);
+    expect(phrase.typeIds).toEqual([]);
   });
 
   it("обычный человек не может ни увидеть, ни добавить фразы", async () => {
@@ -142,13 +143,12 @@ describe("Отправка фразы дня", () => {
     expect(sent.messages.map((message) => message.endpoint)).not.toContain("https://push.example/oleg");
   });
 
-  it("фраза для другого типа не приходит, общая – приходит", async () => {
+  it("старые привязки к типам не ограничивают общий список", async () => {
     await clearPhrases();
-    await addPhrase(admin, { text: PLATO_2, typeIds: [IDEALIST] });
-    expect(await sendDailyPhrases(middle, first)).toBe(0);
-    await addPhrase(admin, { text: PLATO_1, typeIds: [HEALER, IDEALIST] });
+    const phrase = await addPhrase(admin, { text: PLATO_2 });
+    await db.insert(dailyPhraseType).values({ phraseId: phrase.id, typeId: IDEALIST });
     expect(await sendDailyPhrases(middle, first)).toBe(1);
-    expect(sent.messages[0].body).toBe(PLATO_1);
+    expect(sent.messages[0].body).toBe(PLATO_2);
   });
 
   it("фразы не повторяются, пока не придут все", async () => {
