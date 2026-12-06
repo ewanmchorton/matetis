@@ -66,7 +66,7 @@ describe("Назначение сотрудников", () => {
     expect(await canSignInWithPassword("nobody@example.ru")).toBe(true);
   });
 
-  it("вошедшего через Telegram добавляют по нику и задают почту для админки", async () => {
+  it("для участника Telegram создаётся отдельный служебный аккаунт по почте", async () => {
     await createTelegramPerson("Татьяна", "100", "vernojit");
     await setStaffRole(admin, {
       email: "@vernojit",
@@ -75,8 +75,9 @@ describe("Назначение сотрудников", () => {
       loginEmail: "tanya@example.ru",
     });
     const card = await getAccessCardForAdmin(admin, "@vernojit");
-    expect(card.role).toBe("content_manager");
-    expect(card.loginEmail).toBe("tanya@example.ru");
+    expect(card.role).toBe("user");
+    expect(card.loginEmail).toBeNull();
+    expect((await getAccessCardForAdmin(admin, "tanya@example.ru")).role).toBe("content_manager");
     expect(card.status.kind).not.toBe("staff");
     expect(await canSignInWithPassword("tanya@example.ru")).toBe(true);
   });
@@ -93,17 +94,14 @@ describe("Назначение сотрудников", () => {
     process.env.STAFF_ROLES = "@editor:content_manager";
     try {
       const staff = await listStaffForAdmin(admin);
-      expect(staff.find((member) => member.email === "@editor")).toMatchObject({
-        role: "content_manager",
-        name: "",
-      });
+      expect(staff.some((member) => member.email === "@editor")).toBe(false);
       const card = await getAccessCardForAdmin(admin, "@editor");
-      expect(card.role).toBe("content_manager");
+      expect(card.role).toBeNull();
       expect(card.status.kind).toBe("none");
 
       await removeMatetisContact(admin, "@EDITOR");
       expect((await listStaffForAdmin(admin)).some((member) => member.email === "@editor")).toBe(false);
-      expect((await getAccessCardForAdmin(admin, "@editor")).role).toBe("content_manager");
+      expect((await getAccessCardForAdmin(admin, "@editor")).role).toBeNull();
       const editor = await createTelegramPerson("", "101", "editor");
       await db.update(user).set({ role: "content_manager" }).where(eq(user.id, editor));
       expect((await listStaffForAdmin(admin)).some((member) => member.email === "@editor")).toBe(false);

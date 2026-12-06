@@ -150,7 +150,9 @@ export const auth = betterAuth({
             .from(user)
             .where(eq(user.id, session.userId));
           if (!person) return;
-          const assigned = isOwner(person) ? "admin" : staffRole(person);
+          // Права команды назначаются только отдельной учётной записи по почте.
+          const staffContact = { email: person.telegramId ? null : person.email };
+          const assigned = isOwner(staffContact) ? "admin" : staffRole(staffContact);
           if (assigned) {
             await db.update(user).set({ role: assigned }).where(and(eq(user.id, session.userId), ne(user.role, assigned)));
             return;

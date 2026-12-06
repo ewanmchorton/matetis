@@ -292,8 +292,7 @@ async function reachOf(contact: string): Promise<PersonReach> {
 
 /** Роль, назначенная контакту заранее. null – в списке команды его нет. */
 function roleAssignedTo(contact: string) {
-  if (contact.startsWith("@")) return staffRole({ telegramUsername: contact.slice(1) });
-  if (contact.startsWith("tg:")) return null;
+  if (contact.startsWith("@") || contact.startsWith("tg:")) return null;
   return staffRole({ email: contact });
 }
 

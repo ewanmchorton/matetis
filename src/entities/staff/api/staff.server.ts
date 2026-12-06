@@ -32,7 +32,7 @@ async function findByContact(raw: unknown) {
       ? eq(user.telegramUsername, contact.slice(1))
       : eq(user.email, contact);
   const [person] = await db
-    .select({ id: user.id, email: user.email, role: user.role })
+    .select({ id: user.id, email: user.email, telegramId: user.telegramId, role: user.role })
     .from(user)
     .where(where)
     .limit(1);
@@ -111,7 +111,7 @@ export async function listStaffForAdmin(adminId: string): Promise<StaffMember[]>
   // Назначенные заранее видны сразу, даже если ещё ни разу не входили.
   const removed = new Set((await db.select().from(removedMatetisContact)).map(({ contact }) => contact));
   const assigned = [...parseStaffRoles(process.env.STAFF_ROLES).entries()]
-    .filter(([contact]) => !present.has(contact))
+    .filter(([contact]) => !contact.startsWith("@") && !contact.startsWith("tg:") && !present.has(contact))
     .map(([contact, role]) => ({ id: contact, name: "", email: contact, role, hasPassword: false }));
   return [...registered, ...assigned].filter(({ email }) => !removed.has(email));
 }
@@ -131,7 +131,12 @@ export async function setStaffRole(
   if (role !== "admin" && role !== "content_manager" && role !== "user") {
     throw new AppError("invalid_role", "Выберите роль");
   }
-  const { contact, person } = await findByContact(input.email);
+  const original = await findByContact(input.email);
+  const telegramContact = original.contact.startsWith("@") || original.contact.startsWith("tg:");
+  const target = role !== "user" && telegramContact
+    ? await findByContact(loginEmailFor(original.contact, null, input.loginEmail))
+    : original;
+  const { contact, person } = target;
   if (role === "user") {
     if (!person) throw new AppError("not_found", "Человек ещё не зарегистрирован");
     if (person.id === adminId) throw new AppError("own_role", "Свою роль администратора снять нельзя");
@@ -140,6 +145,9 @@ export async function setStaffRole(
     return { ok: true };
   }
 
+  if (person?.telegramId) {
+    throw new AppError("separate_staff_account", "Для админки укажите отдельную почту");
+  }
   const loginEmail = loginEmailFor(contact, person?.email ?? null, input.loginEmail);
   const [emailOwner] = await db.select({ id: user.id }).from(user).where(eq(user.email, loginEmail)).limit(1);
   if (emailOwner && emailOwner.id !== person?.id) throw new AppError("email_taken", "Эта почта уже занята");
@@ -157,8 +165,6 @@ export async function setStaffRole(
       email: loginEmail,
       role,
       consentedAt: new Date(),
-      telegramUsername: contact.startsWith("@") ? contact.slice(1) : null,
-      telegramId: contact.startsWith("tg:") ? contact.slice(3) : null,
     });
   } else if (person?.id === adminId && role !== "admin") {
     throw new AppError("own_role", "Свою роль администратора снять нельзя");
