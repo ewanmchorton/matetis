@@ -426,15 +426,19 @@ export async function extendAccess(adminId: string, rawContact: unknown, input: 
   let startsAt = card.status.kind === "active" ? card.status.until : now;
   const scheduled = input.startsOn !== undefined;
   if (scheduled) {
+    if (isStaff(card.role)) throw new AppError("staff_access", "Дата открытия доступна только для учеников");
     const day = input.startsOn;
     const start = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day)
       ? parseDate(`${day}T00:00:00Z`)
       : null;
-    if (!start || start.toISOString().slice(0, 10) !== day || card.status.kind === "active") {
-      throw new AppError("invalid_start", "Выберите дату открытия для нового доступа");
+    if (!start || start.toISOString().slice(0, 10) !== day) {
+      throw new AppError("invalid_start", "Укажите дату открытия");
     }
     startsAt = new Date(start.getTime() - minskOffset);
     if (startsAt <= now) throw new AppError("invalid_start", "Выберите будущую дату открытия");
+    if (card.status.kind === "active" && startsAt < card.status.until) {
+      throw new AppError("invalid_start", "Выберите дату после окончания текущего доступа");
+    }
   }
 
   let endsAt: Date;
@@ -452,6 +456,10 @@ export async function extendAccess(adminId: string, rawContact: unknown, input: 
     endsAt = scheduled
       ? new Date(addMonths(new Date(startsAt.getTime() + minskOffset), term).getTime() - minskOffset)
       : addMonths(startsAt, term);
+  }
+
+  if (card.periods.some((period) => period.startsAt < endsAt && period.endsAt > startsAt && period.endsAt > period.startsAt)) {
+    throw new AppError("access_overlap", "Выбранный срок пересекается с уже записанным периодом доступа");
   }
 
   let amountCents: number | null = term ? card.suggestedAmounts[term] : null;

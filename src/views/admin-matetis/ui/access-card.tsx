@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { formatDay, formatEuro, type AccessCardDto, type PreferredChannel } from "@/entities/access";
 import { request } from "@/shared/api/request";
+import { isStaff } from "@/shared/auth/roles";
 import { APP_NAME } from "@/shared/config/brand";
 import { isStaticPrototype } from "@/shared/config/env";
 import { previewAccessCard } from "@/shared/demo/admin-preview";
@@ -347,11 +348,11 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
 
           {status.kind !== "scheduled" && (
             <div className="space-y-3">
-              {status.kind !== "active" && status.kind !== "staff" && (
+              {!isStaff(card.role) && (
                 <div className="space-y-1.5">
                   <Label htmlFor="access-start">Открыть с</Label>
                   <Input id="access-start" type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} />
-                  <p className="text-xs text-muted-foreground">Пустая дата – открыть сразу.</p>
+                  <p className="text-xs text-muted-foreground">{status.kind === "active" ? "Пустая дата – продлить с конца текущего доступа." : "Пустая дата – открыть сразу."}</p>
                 </div>
               )}
               {term === "until" ? (

@@ -328,6 +328,24 @@ describe("Отложенный доступ", () => {
     expect((await getMyProgram(person.id, new Date("2026-12-28T12:00:00+03:00"))).programDay).toBe(2);
   });
 
+  it("ученику с активным доступом можно запланировать следующий период после окончания текущего", async () => {
+    const now = new Date("2026-12-10T12:00:00+03:00");
+    const expiry = new Date("2026-12-24T00:00:00+03:00");
+    const person = await registerAnna();
+    await extendAccess(admin, anna.email, { until: expiry }, now);
+    await expect(extendAccess(admin, anna.email, { months: 1, startsOn: "2026-12-23" }, now)).rejects.toThrow("после окончания");
+    const card = await extendAccess(admin, anna.email, { months: 1, startsOn: "2026-12-25" }, now);
+    expect(card.status).toMatchObject({ kind: "active", until: expiry });
+    expect((await getMyAccess(person, expiry)).status).toMatchObject({ kind: "scheduled" });
+    expect(await hasAccess(person, new Date("2026-12-25T00:00:00+03:00"))).toBe(true);
+  });
+
+  it("сотруднику нельзя запланировать доступ по дате", async () => {
+    await db.update(user).set({ email: "editor@example.ru" }).where(eq(user.id, manager));
+    await expect(extendAccess(admin, "editor@example.ru", { months: 1, startsOn: "2026-12-25" }, jan10))
+      .rejects.toThrow("только для учеников");
+  });
+
   it("отмена запланированного доступа возвращает заявку и сохраняет историю", async () => {
     const now = new Date("2026-12-10T12:00:00+03:00");
     const person = await registerAnna();
