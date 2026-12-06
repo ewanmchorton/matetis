@@ -11,6 +11,7 @@ import { routes } from "@/shared/config/routes";
 import { BackButton } from "@/shared/ui/back-button";
 import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
+import { TextGlow } from "@/shared/ui/text-glow";
 import { TextField } from "@/shared/ui/text-field";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
@@ -190,6 +191,7 @@ export function TypeTestFlow({ test }: { test: TypeTest }) {
         }
       >
         <TextField
+          onPicture
           id="name"
           label="Имя"
           autoComplete="given-name"
@@ -221,9 +223,11 @@ export function TypeTestFlow({ test }: { test: TypeTest }) {
       }
     >
       <div className="grid gap-1">
-        <label htmlFor="birth-date" className="type-secondary leading-tight text-muted-foreground">
-          Дата рождения
-        </label>
+        <TextGlow kind="text">
+          <label htmlFor="birth-date" className="type-secondary leading-tight text-muted-foreground">
+            Дата рождения
+          </label>
+        </TextGlow>
         <BirthDateInput
           id="birth-date"
           value={birthDate}
@@ -235,9 +239,11 @@ export function TypeTestFlow({ test }: { test: TypeTest }) {
         />
       </div>
       {error && (
-        <p role="alert" className="-mt-3 type-secondary text-destructive">
-          {error}
-        </p>
+        <TextGlow kind="text">
+          <p role="alert" className="-mt-3 type-secondary text-destructive">
+            {error}
+          </p>
+        </TextGlow>
       )}
     </ScreenLayout>
   );

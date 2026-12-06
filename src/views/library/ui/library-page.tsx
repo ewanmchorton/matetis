@@ -110,8 +110,16 @@ function Cover({ title, note, imageSrc }: { title: string; note?: string; imageS
           <span className="type-caption text-foreground">{typograph(title)}</span>
         )}
       </div>
-      {imageSrc && <p className="type-caption text-foreground">{typograph(title)}</p>}
-      {note && <p className="type-caption text-muted-foreground">{note}</p>}
+      {imageSrc && (
+        <TextGlow kind="text">
+          <p className="type-caption text-foreground">{typograph(title)}</p>
+        </TextGlow>
+      )}
+      {note && (
+        <TextGlow kind="text">
+          <p className="type-caption text-muted-foreground">{note}</p>
+        </TextGlow>
+      )}
     </div>
   );
 }
@@ -279,7 +287,11 @@ function ElementScreen({ elementId, imageSrc, onBack, page }: {
       clearNav
       actions={<BackButton onClick={onBack} />}
     >
-      {error && <p role="alert" className="type-secondary text-destructive">{error}</p>}
+      {error && (
+        <TextGlow kind="text">
+          <p role="alert" className="type-secondary text-destructive">{error}</p>
+        </TextGlow>
+      )}
       {(videoUrl || isStaticPrototype) && (
         <GlassCard className="space-y-3">
           <p className="type-caption text-muted-foreground">Видео</p>
@@ -297,7 +309,7 @@ function ElementScreen({ elementId, imageSrc, onBack, page }: {
       )}
       {books.length > 0 && (
         <section className="space-y-3" aria-label="Книги">
-          <h2 className="type-section text-foreground">Книги</h2>
+          <PictureHeading>Книги</PictureHeading>
           <ul className="grid grid-cols-2 gap-4">
             {books.map((book) => (
               <li key={book.title}>
@@ -309,7 +321,7 @@ function ElementScreen({ elementId, imageSrc, onBack, page }: {
       )}
       {films.length > 0 && (
         <section className="space-y-3" aria-label="Фильмы">
-          <h2 className="type-section text-foreground">Фильмы</h2>
+          <PictureHeading>Фильмы</PictureHeading>
           <ul className="grid grid-cols-2 gap-4">
             {films.map((film) => (
               <li key={film.title}>
@@ -347,7 +359,11 @@ function PracticeScreen({
       variant="page"
       background={practiceBackground}
       imageSrc={backgroundUrl}
-      beforeTitle={<p className="type-caption text-muted-foreground">{kindLabel[kind]}</p>}
+      beforeTitle={
+        <TextGlow kind="text">
+          <p className="type-caption text-muted-foreground">{kindLabel[kind]}</p>
+        </TextGlow>
+      }
       title={title}
       clearNav
       actions={<BackButton onClick={onBack} />}

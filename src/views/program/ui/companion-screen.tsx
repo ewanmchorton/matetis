@@ -1,5 +1,6 @@
 "use client";
 
+import { TextGlow } from "@/shared/ui/text-glow";
 import { createPortal } from "react-dom";
 
 import {
@@ -55,15 +56,17 @@ export function CompanionScreen({ screen, onNext }: { screen: Screen; onNext: ()
                   }}
                 />
               </div>
-              <p
-                className={
-                  transition
-                    ? "companion-reveal type-caption tracking-[0.12em] text-muted-foreground uppercase"
-                    : "companion-reveal type-secondary text-primary"
-                }
-              >
-                {text.caption}
-              </p>
+              <TextGlow kind="text">
+                <p
+                  className={
+                    transition
+                      ? "companion-reveal type-caption tracking-[0.12em] text-muted-foreground uppercase"
+                      : "companion-reveal type-secondary text-primary"
+                  }
+                >
+                  {text.caption}
+                </p>
+              </TextGlow>
             </div>
           }
           title={<span className="companion-reveal block text-balance">{typograph(text.title)}</span>}

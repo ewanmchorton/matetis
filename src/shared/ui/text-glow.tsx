@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 const glow =
-  "radial-gradient(farthest-side, rgb(250 247 242 / 0.6) 40%, rgb(250 247 242 / 0.30) 75%, transparent)";
-const textShadow = "0 0 3px rgb(250 247 242 / 0.95), 0 0 8px rgb(250 247 242 / 0.85)";
+  "radial-gradient(farthest-side, rgb(250 247 242 / 0.6) 40%, rgb(250 247 242 / 0.30) 87%, transparent)";
+const textShadow = "0 0 4px rgb(250 247 242 / 0.95), 0 0 8px rgb(250 247 242 / 0.85)";
 
 /** Мягкая дымка под открытым текстом на картинке. */
 export function TextGlow({ children, kind }: { children: ReactNode; kind: "title" | "text" }) {

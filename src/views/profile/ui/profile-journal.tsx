@@ -1,5 +1,6 @@
 "use client";
 
+import { TextGlow } from "@/shared/ui/text-glow";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
@@ -30,7 +31,9 @@ export function ProfileJournal({ state }: { state: JournalState }) {
 
   return (
     <section className="space-y-3" aria-label="Журнал">
-      <h2 className="type-section text-foreground">Журнал</h2>
+      <TextGlow kind="title">
+        <h2 className="type-section text-foreground">Журнал</h2>
+      </TextGlow>
       <GlassCard className="divide-y divide-foreground/10 p-0">
         {preview.length === 0 ? (
           <p className="px-5 py-4 type-secondary text-muted-foreground">Записей пока нет.</p>

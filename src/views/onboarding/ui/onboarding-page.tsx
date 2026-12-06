@@ -1,5 +1,6 @@
 "use client";
 
+import { TextGlow } from "@/shared/ui/text-glow";
 import { appPath } from "@/shared/config/app-path";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode, type TouchEvent } from "react";
@@ -125,16 +126,20 @@ const slides: Slide[] = [
     title: "Дорогой Матэтис",
     body: (
       <div className="type-secondary space-y-3 text-foreground">
-        <p>
-          {typograph(
-            "Только это слово может наиболее чётко описать весь смысл не просто ученика или последователя. Оно несёт смысл мыслителя, постигающего идеал точного знания.",
-          )}
-        </p>
-        <p>
-          {typograph(
-            "Матэтис – тот, кто обладает таким способом мышления, который может делить всё сложное на простые элементы, классифицировать их, выстраивая в чёткую схему, а затем синтезировать.",
-          )}
-        </p>
+        <TextGlow kind="text">
+          <p>
+            {typograph(
+              "Только это слово может наиболее чётко описать весь смысл не просто ученика или последователя. Оно несёт смысл мыслителя, постигающего идеал точного знания.",
+            )}
+          </p>
+        </TextGlow>
+        <TextGlow kind="text">
+          <p>
+            {typograph(
+              "Матэтис – тот, кто обладает таким способом мышления, который может делить всё сложное на простые элементы, классифицировать их, выстраивая в чёткую схему, а затем синтезировать.",
+            )}
+          </p>
+        </TextGlow>
       </div>
     ),
   },
@@ -368,9 +373,11 @@ export function OnboardingPage() {
         // Кроме первого экрана: там текст и так узкой колонкой во вратах.
         narrow={!slide.centered}
         headerAction={
-          <button type="button" onClick={finish} className="type-secondary -mr-2 min-h-11 px-2 text-muted-foreground">
-            Пропустить
-          </button>
+          <TextGlow kind="text">
+            <button type="button" onClick={finish} className="type-secondary -mr-2 min-h-11 px-2 text-muted-foreground">
+              Пропустить
+            </button>
+          </TextGlow>
         }
         title={slide.title}
         subtitle={slide.subtitle}

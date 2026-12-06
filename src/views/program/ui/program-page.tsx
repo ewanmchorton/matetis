@@ -230,9 +230,11 @@ export function ProgramPage() {
           )}
 
           {actionError && (
-            <p role="alert" className="type-caption text-destructive">
-              {typograph(actionError)}
-            </p>
+            <TextGlow kind="text">
+              <p role="alert" className="type-caption text-destructive">
+                {typograph(actionError)}
+              </p>
+            </TextGlow>
           )}
 
           {program.showWelcomeVideo && program.welcomeVideo && (

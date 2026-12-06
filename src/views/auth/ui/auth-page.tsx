@@ -10,6 +10,7 @@ import { routes } from "@/shared/config/routes";
 import { typograph } from "@/shared/lib/typograph";
 import { BackButton } from "@/shared/ui/back-button";
 import { Button, buttonVariants } from "@/shared/ui/button";
+import { TextGlow } from "@/shared/ui/text-glow";
 import { TextField } from "@/shared/ui/text-field";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
@@ -298,6 +299,7 @@ export function AuthPage() {
       >
         <form id="code-form" className="grid gap-1.5" onSubmit={submitCode} noValidate>
           <TextField
+            onPicture
             id="code"
             name="code"
             label="Код из письма"
@@ -325,9 +327,11 @@ export function AuthPage() {
           </Button>
         </form>
         {error && (
-          <p role="alert" className="type-secondary -mt-3 text-destructive">
-            {typograph(error)}
-          </p>
+          <TextGlow kind="text">
+            <p role="alert" className="type-secondary -mt-3 text-destructive">
+              {typograph(error)}
+            </p>
+          </TextGlow>
         )}
       </ScreenLayout>
     );
@@ -346,12 +350,15 @@ export function AuthPage() {
             Получить код
           </Button>
           {telegramButton()}
-          <p className="type-caption text-center font-normal text-muted-foreground">{typograph(consentText)}</p>
+          <TextGlow kind="text">
+            <p className="type-caption text-center font-normal text-muted-foreground">{typograph(consentText)}</p>
+          </TextGlow>
         </div>
       }
     >
       <form id="email-form" className="grid gap-1.5" onSubmit={submitEmail} noValidate>
         <TextField
+          onPicture
           id="email"
           name="email"
           type="email"
@@ -367,9 +374,11 @@ export function AuthPage() {
         />
       </form>
       {error && (
-        <p role="alert" className="type-secondary -mt-3 text-destructive">
-          {typograph(error)}
-        </p>
+        <TextGlow kind="text">
+          <p role="alert" className="type-secondary -mt-3 text-destructive">
+            {typograph(error)}
+          </p>
+        </TextGlow>
       )}
     </ScreenLayout>
   );

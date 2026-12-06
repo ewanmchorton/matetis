@@ -1,5 +1,6 @@
 "use client";
 
+import { TextGlow } from "@/shared/ui/text-glow";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useState } from "react";
 
@@ -129,7 +130,9 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       imageSrc={practiceImage}
       beforeTitle={
         practice?.daypart && (
-          <p className="type-caption text-muted-foreground">{daypartNames[practice.daypart]} · каждый день</p>
+          <TextGlow kind="text">
+            <p className="type-caption text-muted-foreground">{daypartNames[practice.daypart]} · каждый день</p>
+          </TextGlow>
         )
       }
       title={practice?.title ?? "Практика"}
@@ -184,7 +187,9 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       )}
       {withNotes && (
         <>
-          <label htmlFor="practice-note" className="block type-secondary text-muted-foreground">Заметки для себя</label>
+          <TextGlow kind="text">
+            <label htmlFor="practice-note" className="block type-secondary text-muted-foreground">Заметки для себя</label>
+          </TextGlow>
           <textarea
             id="practice-note"
             className="min-h-40 w-full resize-none rounded-3xl border border-white/60 bg-background/70 p-5 type-body text-foreground backdrop-blur-[6px] outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
