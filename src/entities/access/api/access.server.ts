@@ -143,7 +143,7 @@ async function readSettings(): Promise<AccessSettings> {
 
 type Viewer = ContactPerson & { id: string; role?: string | null };
 
-async function statusOf(viewer: Viewer, now: Date): Promise<AccessStatus> {
+export async function accessStatusOf(viewer: Viewer, now: Date): Promise<AccessStatus> {
   if (isStaff(viewer.role)) return { kind: "staff" };
   const status = statusFromPeriods(await periodsOf(contactOf(viewer)), now);
   if (status.kind === "none" && (await hasTakenTest(viewer.id))) return { kind: "request" };
@@ -152,13 +152,13 @@ async function statusOf(viewer: Viewer, now: Date): Promise<AccessStatus> {
 
 /** Есть ли у человека доступ к платной части приложения. */
 export async function hasAccess(viewer: Viewer, now = new Date()): Promise<boolean> {
-  const status = await statusOf(viewer, now);
+  const status = await accessStatusOf(viewer, now);
   return status.kind === "staff" || status.kind === "active";
 }
 
 /** Свой статус, свой контакт (почта или ник в Telegram) и контакт администратора – для экранов без доступа и готового сообщения. */
 export async function getMyAccess(viewer: Viewer, now = new Date()) {
-  const [status, settings] = await Promise.all([statusOf(viewer, now), readSettings()]);
+  const [status, settings] = await Promise.all([accessStatusOf(viewer, now), readSettings()]);
   return {
     status,
     contact: contactOf(viewer),

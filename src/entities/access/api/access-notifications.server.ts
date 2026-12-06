@@ -11,7 +11,7 @@ import { accessExpiryReminder, db, pushSubscription, user } from "@/shared/db";
 import { sendPush, type PushMessage } from "@/shared/push/send-push";
 import { removePushSubscription, savePushSubscription, type SubscriptionInput } from "@/shared/push/subscriptions.server";
 
-import { EXPIRING_DAYS, hasAccess, listAccessItems } from "./access.server";
+import { accessStatusOf, EXPIRING_DAYS, listAccessItems } from "./access.server";
 
 /** Час сводки по Минску. */
 export const DIGEST_HOUR = 10;
@@ -51,7 +51,8 @@ async function notifyAdmins(message: PushMessage) {
 
 /** Человек прошёл тест: если доступа нет – это заявка, сразу сообщаем администратору. */
 export async function notifyNewRequest(person: ContactPerson & { id: string; name: string; role?: string | null }) {
-  if (await hasAccess(person)) return;
+  const { kind } = await accessStatusOf(person, new Date());
+  if (kind === "active" || kind === "staff" || kind === "scheduled") return;
   await notifyAdmins({
     title: APP_NAME,
     body: `Новая заявка: ${person.name || contactOf(person)}`,

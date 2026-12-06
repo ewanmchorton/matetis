@@ -47,6 +47,13 @@ describe("Уведомление о заявке", () => {
     expect(sent.messages).toEqual([]);
   });
 
+  it("запланированный доступ не создаёт уведомление о новой заявке", async () => {
+    await extendAccess(admin, "olga@example.ru", { months: 1, startsOn: "2099-12-25" });
+    const id = await createPerson("Ольга", "user", "olga@example.ru");
+    await notifyNewRequest({ id, email: "olga@example.ru", name: "Ольга", role: "user" });
+    expect(sent.messages).toEqual([]);
+  });
+
   it("контент-менеджер уведомлений о доступах не получает и включить их не может", async () => {
     const manager = await createPerson("Контент", "content_manager");
     await expect(saveMyPushSubscription(manager, subscription("https://push.example/manager"))).rejects.toThrow(
