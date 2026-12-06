@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 
+import { BirthDateInput } from "@/entities/birth-reading";
 import { typograph } from "@/shared/lib/typograph";
 import { Button } from "@/shared/ui/button";
 
@@ -69,17 +70,21 @@ export function EditableSetting({
       <dt className="type-secondary text-muted-foreground"><label htmlFor={id}>{label}</label></dt>
       <dd>
         <form className="space-y-3" onSubmit={(event) => void submit(event)}>
-          <input
-            id={id}
-            type={type}
-            autoFocus={type === "text"}
-            required
-            disabled={saving}
-            aria-describedby={hint ? `${id}-hint` : undefined}
-            className="block h-(--field-height) w-full min-w-0 max-w-full appearance-none rounded-2xl border border-input bg-background/70 px-4 py-0 text-left type-body leading-[calc(var(--field-height)-2px)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-date-and-time-value]:m-0 [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:leading-[calc(var(--field-height)-2px)]"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-          />
+          {type === "date" ? (
+            <BirthDateInput id={id} value={draft} disabled={saving} onChange={setDraft} />
+          ) : (
+            <input
+              id={id}
+              type="text"
+              autoFocus
+              required
+              disabled={saving}
+              aria-describedby={hint ? `${id}-hint` : undefined}
+              className="block h-(--field-height) w-full min-w-0 rounded-2xl border border-input bg-background/70 px-4 type-body outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          )}
           {hint && <p id={`${id}-hint`} className="type-secondary text-muted-foreground">{typograph(hint)}</p>}
           {error && <p role="alert" className="type-secondary text-destructive">{typograph(error)}</p>}
           <div className="flex gap-3">

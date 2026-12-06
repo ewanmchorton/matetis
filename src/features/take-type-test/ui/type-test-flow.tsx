@@ -4,15 +4,13 @@ import { ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { BirthDateInput } from "@/entities/birth-reading";
 import type { TypeTest } from "@/entities/type-test";
 import type { RequestError } from "@/shared/api/request";
 import { routes } from "@/shared/config/routes";
-import { toDateKey } from "@/shared/lib/date";
-import { cn } from "@/shared/lib/utils";
 import { BackButton } from "@/shared/ui/back-button";
 import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
-import { Input } from "@/shared/ui/input";
 import { TextField } from "@/shared/ui/text-field";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
@@ -66,7 +64,6 @@ export function TypeTestFlow({ test }: { test: TypeTest }) {
   const totalSteps = test.groups.length + 3;
   const group = step >= 1 && step <= test.groups.length ? test.groups[step - 1] : undefined;
   const nameStep = test.groups.length + 1;
-  const today = toDateKey(new Date());
 
   function goTo(next: number) {
     setError(null);
@@ -223,36 +220,19 @@ export function TypeTestFlow({ test }: { test: TypeTest }) {
         </>
       }
     >
-      {/* Календарь телефона. Пустое поле на iPhone ничего не показывает, поэтому подсказку рисуем сами. */}
       <div className="grid gap-1">
         <label htmlFor="birth-date" className="type-secondary leading-tight text-muted-foreground">
           Дата рождения
         </label>
-        <div className="relative">
-          <Input
-            id="birth-date"
-            type="date"
-            min="1900-01-01"
-            max={today}
-            value={birthDate}
-            onChange={(event) => {
-              setError(null);
-              setBirthDate(event.target.value);
-            }}
-            className={cn(
-              "peer h-(--field-height) appearance-none rounded-2xl border-input bg-background/70 px-4 text-left type-body backdrop-blur-sm md:text-[17px]",
-              !birthDate && "text-transparent focus:text-foreground",
-            )}
-          />
-          {!birthDate && (
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-y-0 left-4 flex items-center type-body text-muted-foreground/70 peer-focus:hidden"
-            >
-              ДД.ММ.ГГГГ
-            </span>
-          )}
-        </div>
+        <BirthDateInput
+          id="birth-date"
+          value={birthDate}
+          disabled={pending}
+          onChange={(value) => {
+            setError(null);
+            setBirthDate(value);
+          }}
+        />
       </div>
       {error && (
         <p role="alert" className="-mt-3 type-secondary text-destructive">
