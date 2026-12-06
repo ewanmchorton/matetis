@@ -44,7 +44,7 @@ export function TogetherFeed({
 }) {
   return (
     <section className="space-y-3" aria-labelledby="feed-title">
-      <TextGlow kind="title">
+      <TextGlow kind="section">
         <h2 id="feed-title" className="type-section">
           События
         </h2>
@@ -113,7 +113,7 @@ export function TogetherFeed({
 export function TogetherPeople({ people, demo }: { people: SuggestedPerson[]; demo: boolean }) {
   return (
     <section className="space-y-3" aria-labelledby="people-title">
-      <TextGlow kind="title">
+      <TextGlow kind="section">
         <h2 id="people-title" className="type-section">
           Люди в МАТЭТИС
         </h2>

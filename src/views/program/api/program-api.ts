@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  createElement,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useState,
-} from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import type { CompanionScreen } from "@/entities/companion";
 import { loadMyProgram, programDeviceTimeZone } from "@/entities/program";
@@ -43,29 +34,11 @@ async function loadCompanionScreen(signal?: AbortSignal): Promise<CompanionScree
   }
 }
 
-export type InitialProgram = { program: MyProgram; companionScreen: CompanionScreen | null };
-
-const InitialProgramContext = createContext<InitialProgram | null>(null);
-
-/** Программа, посчитанная сервером вместе со страницей: экран не ждёт отдельного запроса. */
-export function ProgramSeed({ value, children }: { value: InitialProgram | null; children: ReactNode }) {
-  return createElement(InitialProgramContext, { value }, children);
-}
-
 /** Программа на сегодня и действия с ней: отметки практик, просмотр видео, экран спутника. */
 export function useMyProgram() {
-  const initial = useContext(InitialProgramContext);
   const [state, setState] = useState<ProgramState>({ status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
   const [companionScreen, setCompanionScreen] = useState<CompanionScreen | null>(null);
-
-  // Данные сервера показываем после загрузки кода, а не в самой странице:
-  // приветствие зависит от часов телефона, а сервер их не знает.
-  useLayoutEffect(() => {
-    if (!initial || initial.program.timeZone !== programDeviceTimeZone()) return;
-    setState({ status: "ready", program: initial.program });
-    setCompanionScreen(initial.companionScreen);
-  }, [initial]);
 
   const reload = useCallback(async () => {
     const companion = loadCompanionScreen().then(setCompanionScreen);
@@ -92,7 +65,7 @@ export function useMyProgram() {
 
   useContentRefresh(async (signal) => {
     const zone = programDeviceTimeZone();
-    const savedZone = state.status === "ready" ? state.program.timeZone : initial?.program.timeZone;
+    const savedZone = state.status === "ready" ? state.program.timeZone : undefined;
     try {
       const program = await loadMyProgram(zone === savedZone ? "" : zone, signal);
       if (signal.aborted) return;

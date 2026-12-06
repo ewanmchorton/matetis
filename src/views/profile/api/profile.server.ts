@@ -1,15 +1,11 @@
-import { hasAccess } from "@/entities/access/server";
 import { getMyBirthReading } from "@/entities/birth-reading/server";
 import { listFriends, listIncomingRequests } from "@/entities/friendship/server";
 import { getMySettings } from "@/entities/person-settings/server";
-import { getCompanionStage, listMyJournal } from "@/entities/program/server";
+import { getCompanionStage } from "@/entities/program/server";
 import { getCurrentTypeIds, getMyCurrentType } from "@/entities/type-test-attempt/server";
 import { getCurrentUser } from "@/shared/auth/session";
 import { contactOf } from "@/shared/auth/contact";
-import { isStaticPrototype } from "@/shared/config/env";
-import { asJson } from "@/shared/lib/as-json";
 
-import type { JournalNote } from "../model/journal";
 import type { ProfileData } from "../model/types";
 
 type SignedInUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
@@ -39,15 +35,4 @@ export async function getMyProfile(user: SignedInUser): Promise<ProfileData> {
     friends: friends.map(({ id, name }) => ({ id, name, typeId: typeIds.get(id) ?? null })),
     incoming: incoming.map(({ id, name }) => ({ id, name })),
   };
-}
-
-export type InitialProfile = { profile: ProfileData; journal: JournalNote[] };
-
-/** Профиль и журнал для страницы. null – экран загрузит их сам (нет входа, нет доступа, Pages). */
-export async function initialProfile(): Promise<InitialProfile | null> {
-  if (isStaticPrototype) return null;
-  const user = await getCurrentUser();
-  if (!user || !(await hasAccess(user))) return null;
-  const [profile, journal] = await Promise.all([getMyProfile(user), listMyJournal(user.id)]);
-  return asJson<InitialProfile>({ profile, journal });
 }

@@ -7,7 +7,6 @@ import { request, type RequestError } from "@/shared/api/request";
 import { authClient } from "@/shared/auth/client";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 
-import { useInitialProfile } from "./profile-seed";
 
 import type { ProfileData } from "../model/types";
 
@@ -36,8 +35,7 @@ let rememberedDemo = demoProfile;
 
 /** Данные профиля и действия с ними. */
 export function useProfile() {
-  const initial = useInitialProfile()?.profile ?? null;
-  const [state, setState] = useState<ProfileState>(() => initial ? { status: "ready", data: initial, demo: false } : { status: "loading" });
+  const [state, setState] = useState<ProfileState>({ status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
   const loadVersion = useRef(0);
 
@@ -65,12 +63,11 @@ export function useProfile() {
   }, []);
 
   useEffect(() => {
-    if (initial) return;
     const controller = new AbortController();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(controller.signal);
     return () => controller.abort();
-  }, [initial, load]);
+  }, [load]);
 
   const demo = state.status === "ready" && state.demo;
 

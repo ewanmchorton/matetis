@@ -1,7 +1,7 @@
 import { isStaticPrototype } from "@/shared/config/env";
-import { LibraryEntry } from "../library-entry";
+import { LibraryPage } from "@/views/library";
 
 export default async function Page({ searchParams }: PageProps<"/library/element">) {
   const from = isStaticPrototype ? undefined : (await searchParams).from;
-  return <LibraryEntry elementFrom={from === "program" ? "program" : "library"} />;
+  return <LibraryPage elementFrom={from === "program" ? "program" : "library"} />;
 }

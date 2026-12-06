@@ -7,10 +7,10 @@ import { Bookmark, BookOpen, ChevronRight, Headphones, Video } from "lucide-reac
 
 import { currentElementId, getElement, getElementGuide, type ElementId } from "@/entities/element";
 import { formatLabel, readableBooks } from "@/entities/library/model/readable-books";
-import { request } from "@/shared/api/request";
+import { request, type RequestError } from "@/shared/api/request";
 import { useContentRefresh } from "@/shared/lib/use-content-refresh";
 import { routes } from "@/shared/config/routes";
-import { isStaticPrototype } from "@/shared/config/env";
+import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 import { typograph } from "@/shared/lib/typograph";
 import { cn } from "@/shared/lib/utils";
 import { youTubeThumbnailUrl } from "@/shared/lib/youtube";
@@ -127,7 +127,7 @@ function Cover({ title, note, imageSrc }: { title: string; note?: string; imageS
 /** Заголовок раздела прямо на картинке: мягкий светлый овал, чтобы строка читалась. */
 function PictureHeading({ children }: { children: string }) {
   return (
-    <TextGlow kind="title">
+    <TextGlow kind="section">
       <h2 className="type-section text-foreground">{children}</h2>
     </TextGlow>
   );
@@ -514,24 +514,55 @@ function BookmarkScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: s
 }
 
 /** Заглавная – список. Читалка открывается из раздела «Книги». */
-export function LibraryPage({ initialPictures = null, initialCatalog = null, elementFrom }: {
-  initialPictures?: LibraryPictures | null;
-  initialCatalog?: LibraryCatalog | null;
+type LibraryState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; pictures: LibraryPictures | null; catalog: LibraryCatalog | null };
+
+const demoLibrary = { status: "ready", pictures: null, catalog: null } as const;
+
+export function LibraryPage({ elementFrom }: { elementFrom?: "program" | "library" }) {
+  const [state, setState] = useState<LibraryState>(isStaticPrototype ? demoLibrary : { status: "loading" });
+
+  useContentRefresh(async (signal) => {
+    try {
+      const [pictures, catalog] = await Promise.all([
+        request<LibraryPictures>("/api/element-images", { signal }),
+        request<LibraryCatalog>("/api/library/catalog", { signal }),
+      ]);
+      if (!signal.aborted) setState({ status: "ready", pictures, catalog });
+    } catch (error) {
+      if (signal.aborted) return;
+      const { status, message } = error as RequestError;
+      setState((current) => {
+        if (current.status === "ready") return current;
+        if (isDevelopment && status === 401) return demoLibrary;
+        return { status: "error", message };
+      });
+    }
+  }, "library");
+
+  if (state.status !== "ready") {
+    return (
+      <ScreenLayout variant="page" title={elementFrom ? "Стихия" : "Библиотека"}>
+        {state.status === "loading" ? (
+          <GlassCard aria-hidden className="h-72 animate-pulse" />
+        ) : (
+          <GlassCard><p role="alert" className="type-secondary text-destructive">{typograph(state.message)}</p></GlassCard>
+        )}
+      </ScreenLayout>
+    );
+  }
+  return <LibraryContent pictures={state.pictures} catalog={state.catalog} elementFrom={elementFrom} />;
+}
+
+export function LibraryContent({ pictures, catalog, elementFrom }: {
+  pictures: LibraryPictures | null;
+  catalog: LibraryCatalog | null;
   elementFrom?: "program" | "library";
 }) {
   const router = useRouter();
   const [view, setView] = useState<View>({ name: "home" });
-  const [content, setContent] = useState({ pictures: initialPictures, catalog: initialCatalog });
-
-  useContentRefresh(async (signal) => {
-    const [pictures, catalog] = await Promise.all([
-      request<LibraryPictures>("/api/element-images", { signal }),
-      request<LibraryCatalog>("/api/library/catalog", { signal }),
-    ]);
-    if (!signal.aborted) setContent({ pictures, catalog });
-  }, "library");
-
-  const { pictures, catalog } = content;
   const practices = catalog?.practices ?? libraryPractices.map((practice) => ({
     ...practice, body: "", videoUrl: null, imageUrl: undefined, hasAudio: false, audioVersion: undefined,
   }));

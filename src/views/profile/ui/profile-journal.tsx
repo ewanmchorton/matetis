@@ -31,7 +31,7 @@ export function ProfileJournal({ state }: { state: JournalState }) {
 
   return (
     <section className="space-y-3" aria-label="Журнал">
-      <TextGlow kind="title">
+      <TextGlow kind="section">
         <h2 className="type-section text-foreground">Журнал</h2>
       </TextGlow>
       <GlassCard className="divide-y divide-foreground/10 p-0">

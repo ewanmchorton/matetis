@@ -28,9 +28,9 @@ import { ProfileJournal } from "./profile-journal";
 
 const checkboxClass = "size-6 rounded-md border-primary/40 bg-background/70 [&_svg]:size-4!";
 
-export function ProfilePage({ initialBackground }: { initialBackground?: string | null }) {
+export function ProfilePage() {
   const router = useRouter();
-  const background = useScreenBackground("profile", initialBackground);
+  const background = useScreenBackground("profile");
   const { state, actionError, setActionError, setPhraseSettings, setName, setBirthDate, answerRequest } = useProfile();
   const journal = useJournal();
 
@@ -43,8 +43,16 @@ export function ProfilePage({ initialBackground }: { initialBackground?: string 
     router.push(routes.auth);
   }
 
+  if (state.status === "loading" || journal.status === "loading" || background === undefined) {
+    return (
+      <ScreenLayout variant="page" title="Профиль">
+        <GlassCard aria-hidden className="h-96 animate-pulse" />
+      </ScreenLayout>
+    );
+  }
+
   return (
-    <ScreenLayout variant="page" background="09_profile" imageSrc={background} title="Профиль">
+    <ScreenLayout variant="page" background={background ? "09_profile" : undefined} imageSrc={background} title="Профиль">
       {state.status === "error" && (
         <GlassCard>
           <p role="alert" className="type-secondary text-destructive">
@@ -74,15 +82,13 @@ export function ProfilePage({ initialBackground }: { initialBackground?: string 
             </p>
           )}
         </GlassCard>
-      ) : (
-        state.status === "loading" && <GlassCard aria-hidden className="h-96 animate-pulse" />
-      )}
+      ) : null}
 
       {state.status === "ready" && <PersonTypeCard typeId={state.data.me.typeId} name={state.data.me.name} />}
 
       <ProfileJournal state={journal} />
 
-      {state.status === "ready" ? (
+      {state.status === "ready" && (
         <Reminders
           morning={state.data.settings.morningReminder}
           evening={state.data.settings.eveningReminder}
@@ -100,8 +106,6 @@ export function ProfilePage({ initialBackground }: { initialBackground?: string 
         >
           <PhraseSettings value={state.data.settings} demo={state.demo} onChange={setPhraseSettings} />
         </Reminders>
-      ) : (
-        <Reminders morning={true} evening={false} />
       )}
 
       {state.status === "ready" && (

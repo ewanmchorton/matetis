@@ -1,10 +1,5 @@
-import { ProgramPage, ProgramSeed } from "@/views/program";
-import { initialProgram } from "@/views/program/server";
+import { ProgramPage } from "@/views/program";
 
-export default async function Program() {
-  return (
-    <ProgramSeed value={await initialProgram()}>
-      <ProgramPage />
-    </ProgramSeed>
-  );
+export default function Program() {
+  return <ProgramPage />;
 }

@@ -60,7 +60,7 @@ function SectionTitle({ title, note, action }: { title: string; note?: string; a
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="space-y-1">
-        <TextGlow kind="title">
+        <TextGlow kind="section">
           <h2 className="type-section text-foreground">{title}</h2>
         </TextGlow>
         {note && (

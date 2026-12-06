@@ -6,7 +6,6 @@ import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 
 import { demoJournal, type JournalNote } from "../model/journal";
-import { useInitialProfile } from "./profile-seed";
 
 export type JournalState =
   | { status: "loading" }
@@ -16,12 +15,9 @@ export type JournalState =
 
 /** Свои заметки журнала. На GitHub Pages и без входа при разработке – тестовые записи. */
 export function useJournal() {
-  const initial = useInitialProfile()?.journal ?? null;
-  const [state, setState] = useState<JournalState>(() => initial ? { status: "ready", notes: initial } : { status: "loading" });
+  const [state, setState] = useState<JournalState>({ status: "loading" });
 
   useEffect(() => {
-    // Сервер уже прислал заметки вместе со страницей.
-    if (initial) return;
     // На GitHub Pages сервера нет: записи заданы заранее.
     if (isStaticPrototype) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -42,7 +38,7 @@ export function useJournal() {
         }
       });
     return () => controller.abort();
-  }, [initial]);
+  }, []);
 
   return state;
 }

@@ -2,20 +2,20 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
-import { LibraryPage } from "./library-page";
+import { LibraryContent, LibraryPage } from "./library-page";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/library", useRouter: () => ({ push: vi.fn() }) }));
 
-it.each([undefined, "library", "program"] as const)("кладёт фон стихии и обложку в первый HTML, вход: %s", (elementFrom) => {
-  const page = renderToStaticMarkup(createElement(LibraryPage, {
+it.each([undefined, "library", "program"] as const)("рисует фон стихии и обложку из полученного ответа, вход: %s", (elementFrom) => {
+  const page = renderToStaticMarkup(createElement(LibraryContent, {
     elementFrom,
-    initialPictures: {
+    pictures: {
       elementId: "water",
       main: { url: "/api/element-image/main" },
       element: { url: "/api/element-image/water" },
       practice: [],
     },
-    initialCatalog: {
+    catalog: {
       elements: [{ id: "water", videoUrl: "https://youtu.be/abcd1234_ef", body: "", books: [], films: [] }],
       practices: [],
       books: [],
@@ -35,10 +35,10 @@ it.each([undefined, "library", "program"] as const)("кладёт фон сти�
 });
 
 it("показывает только заполненные в админке блоки страницы стихии", () => {
-  const page = renderToStaticMarkup(createElement(LibraryPage, {
+  const page = renderToStaticMarkup(createElement(LibraryContent, {
     elementFrom: "program",
-    initialPictures: { elementId: "water", main: null, element: null, practice: [] },
-    initialCatalog: {
+    pictures: { elementId: "water", main: null, element: null, practice: [] },
+    catalog: {
       elements: [{
         id: "water",
         videoUrl: null,
@@ -56,4 +56,12 @@ it("показывает только заполненные в админке �
   expect(normalizedPage).toContain("Книга из админки");
   expect(page).not.toContain('aria-label="Фильмы"');
   expect(page).not.toContain("Видео пока не добавлено");
+});
+
+it("не показывает демо-стихию и её фон, пока данные библиотеки загружаются", () => {
+  const page = renderToStaticMarkup(createElement(LibraryPage, {}));
+
+  expect(page).toContain("animate-pulse");
+  expect(page).not.toContain("11_water");
+  expect(page).not.toContain("Золотая подушечка");
 });

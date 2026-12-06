@@ -1,5 +1,5 @@
-import { LibraryEntry } from "./library-entry";
+import { LibraryPage } from "@/views/library";
 
 export default function Page() {
-  return <LibraryEntry />;
+  return <LibraryPage />;
 }
