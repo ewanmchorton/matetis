@@ -1,7 +1,7 @@
 // Доступ по подписке: статус человека, продление, закрытие и настройки. Только серверный код.
 // Периоды и настройки видит и меняет только администратор. Сам человек видит свой статус.
 // Проверку входа делает вызывающий код.
-import { and, asc, desc, eq, gt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 
 import { getPersonTypeByCode } from "@/entities/person-type";
 import { assertAdmin } from "@/shared/auth/assert-admin";
@@ -9,6 +9,7 @@ import { contactOf, normalizeContact, normalizeTelegramUsername, type ContactPer
 import { isStaff } from "@/shared/auth/roles";
 import { staffRole } from "@/shared/auth/staff-roles";
 import { accessPeriod, accessSettings, db, personReach, removedMatetisContact, typeTestAttempt, user } from "@/shared/db";
+import { personByContact } from "@/shared/db/person-by-contact";
 import { AppError } from "@/shared/lib/app-error";
 
 import { accessStatsMonths, minskMonthKey } from "../model/months";
@@ -273,13 +274,6 @@ export type AccessCard = AccessListItem & {
   suggestedAmounts: SuggestedAmounts;
   reach: PersonReach;
 };
-
-/** Условие поиска человека по контакту: почта, ник или номер в Telegram. */
-function personByContact(contact: string): SQL {
-  if (contact.startsWith("tg:")) return eq(user.telegramId, contact.slice(3));
-  if (contact.startsWith("@")) return eq(user.telegramUsername, contact.slice(1));
-  return sql`lower(${user.email}) = ${contact}`;
-}
 
 async function reachOf(contact: string): Promise<PersonReach> {
   const [row] = await db

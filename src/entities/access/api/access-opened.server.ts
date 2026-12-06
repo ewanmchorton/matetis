@@ -2,10 +2,10 @@
 // Вход через Telegram – пишет бот. Вход по почте – письмо. Продление уже идущего доступа молчит.
 import { appPath } from "@/shared/config/app-path";
 import { routes } from "@/shared/config/routes";
-import { eq, sql } from "drizzle-orm";
 
 import { APP_NAME } from "@/shared/config/brand";
 import { db, user } from "@/shared/db";
+import { personByContact } from "@/shared/db/person-by-contact";
 import { sendEmail } from "@/shared/email/send-email";
 import { sendTelegramMessage } from "@/shared/telegram/bot-api";
 
@@ -22,19 +22,7 @@ export function accessOpenedText() {
 
 async function registeredPerson(contact: string) {
   const columns = { email: user.email, telegramId: user.telegramId };
-  if (contact.startsWith("tg:")) {
-    const [row] = await db.select(columns).from(user).where(eq(user.telegramId, contact.slice(3))).limit(1);
-    return row ?? null;
-  }
-  if (contact.startsWith("@")) {
-    const [row] = await db.select(columns).from(user).where(eq(user.telegramUsername, contact.slice(1))).limit(1);
-    return row ?? null;
-  }
-  const [row] = await db
-    .select(columns)
-    .from(user)
-    .where(sql`lower(${user.email}) = ${contact}`)
-    .limit(1);
+  const [row] = await db.select(columns).from(user).where(personByContact(contact)).limit(1);
   return row ?? null;
 }
 

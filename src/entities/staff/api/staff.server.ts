@@ -11,6 +11,7 @@ import { contactOf, normalizeContact } from "@/shared/auth/contact";
 import { isStaff, type PersonRole } from "@/shared/auth/roles";
 import { parseStaffRoles } from "@/shared/auth/staff-roles";
 import { account, db, removedMatetisContact, user } from "@/shared/db";
+import { personByContact } from "@/shared/db/person-by-contact";
 import { AppError } from "@/shared/lib/app-error";
 
 /** Пароль сотрудника хранится как у Better Auth: учётная запись «credential». */
@@ -26,15 +27,10 @@ function normalizedEmail(value: unknown): string {
 /** Человек по контакту карточки: почта, @ник или номер в Telegram. */
 async function findByContact(raw: unknown) {
   const contact = normalizeContact(raw);
-  const where = contact.startsWith("tg:")
-    ? eq(user.telegramId, contact.slice(3))
-    : contact.startsWith("@")
-      ? eq(user.telegramUsername, contact.slice(1))
-      : eq(user.email, contact);
   const [person] = await db
     .select({ id: user.id, email: user.email, telegramId: user.telegramId, role: user.role })
     .from(user)
-    .where(where)
+    .where(personByContact(contact))
     .limit(1);
   return { contact, person: person ?? null };
 }

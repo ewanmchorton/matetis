@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { getMyProgram } from "@/entities/program/server";
 import { getStudentForAdmin } from "@/entities/student/server";
-import { saveMyTypeTest } from "@/entities/type-test-attempt/server";
+import { getTypeTestHistoryForAdmin, saveMyTypeTest } from "@/entities/type-test-attempt/server";
 import { accessPeriod, accessSettings, db, user } from "@/shared/db";
 
 import { clearDatabase, createPerson, createTelegramPerson } from "../../../../tests/people";
@@ -98,6 +98,22 @@ describe("Доступ по нику в Telegram", () => {
     const oleg = await registerByTelegram("111", "oleg_tg");
     expect(await hasAccess(oleg, later(jan10, 1))).toBe(true);
     expect((await getAccessCardForAdmin(admin, "oleg_tg", jan10)).name).toBe("Олег");
+  });
+
+  it("карточка по нику показывает ученика и его тест, если тот же ник записан у сотрудника", async () => {
+    await db.update(user).set({ email: "editor@example.ru", telegramUsername: "oleg_tg" }).where(eq(user.id, manager));
+    expect((await getAccessCardForAdmin(admin, "@oleg_tg")).userId).toBeNull();
+
+    const oleg = await registerByTelegram("111", "oleg_tg");
+    await saveMyTypeTest(oleg.id, { group1: "С", group2: "2" });
+
+    const card = await getAccessCardForAdmin(admin, "@oleg_tg");
+    expect(card).toMatchObject({ userId: oleg.id, name: "Олег", role: "user", loginEmail: null });
+    expect((await getTypeTestHistoryForAdmin(admin, oleg.id))[0]?.type.name).toBe("Перфекционист");
+    expect(await getAccessCardForAdmin(admin, "editor@example.ru")).toMatchObject({
+      userId: manager,
+      role: "content_manager",
+    });
   });
 
   it("свой контакт у вошедшего через Telegram – ник с @", async () => {
