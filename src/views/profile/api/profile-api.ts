@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
 import { people } from "@/entities/social";
 import { request, type RequestError } from "@/shared/api/request";
+import { authClient } from "@/shared/auth/client";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 
 import { useInitialProfile } from "./profile-seed";
@@ -99,18 +100,20 @@ export function useProfile() {
     }
   }
 
-  /** Новая дата рождения: сервер пересчитывает квадрат Пифагора, от него зависят практики на слабую стихию. */
-  async function setBirthDate(birthDate: string) {
-    setActionError(null);
-    const before = state.status === "ready" ? state.data.me.birthDate : null;
-    update((data) => ({ ...data, me: { ...data.me, birthDate } }));
-    if (demo) return;
-    try {
-      await request("/api/birth-reading", { method: "POST", body: JSON.stringify({ birthDate }) });
-    } catch (error) {
-      update((data) => ({ ...data, me: { ...data.me, birthDate: before } }));
-      setActionError((error as Error).message);
+  async function setName(name: string) {
+    if (!demo) {
+      const { error } = await authClient.updateUser({ name });
+      if (error) throw new Error(error.message || "Не удалось сохранить имя.");
     }
+    update((data) => ({ ...data, me: { ...data.me, name } }));
+  }
+
+  /** Сервер пересчитывает квадрат Пифагора после изменения даты. */
+  async function setBirthDate(birthDate: string) {
+    if (!demo) {
+      await request("/api/birth-reading", { method: "POST", body: JSON.stringify({ birthDate }) });
+    }
+    update((data) => ({ ...data, me: { ...data.me, birthDate } }));
   }
 
   async function answerRequest(personId: string, action: "accept" | "decline") {
@@ -136,5 +139,5 @@ export function useProfile() {
     }
   }
 
-  return { state, actionError, setActionError, setPhraseSettings, setBirthDate, answerRequest };
+  return { state, actionError, setActionError, setPhraseSettings, setName, setBirthDate, answerRequest };
 }

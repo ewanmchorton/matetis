@@ -22,6 +22,7 @@ import { ScreenLayout } from "@/widgets/screen-layout";
 
 import { useJournal } from "../api/journal-api";
 import { useProfile } from "../api/profile-api";
+import { EditableSetting } from "./editable-setting";
 import { ProfileFriends } from "./profile-friends";
 import { ProfileJournal } from "./profile-journal";
 
@@ -30,7 +31,7 @@ const checkboxClass = "size-6 rounded-md border-primary/40 bg-background/70 [&_s
 export function ProfilePage({ initialBackground }: { initialBackground?: string | null }) {
   const router = useRouter();
   const background = useScreenBackground("profile", initialBackground);
-  const { state, actionError, setActionError, setPhraseSettings, setBirthDate, answerRequest } = useProfile();
+  const { state, actionError, setActionError, setPhraseSettings, setName, setBirthDate, answerRequest } = useProfile();
   const journal = useJournal();
 
   useEffect(() => {
@@ -109,13 +110,18 @@ export function ProfilePage({ initialBackground }: { initialBackground?: string 
             Настройки профиля
           </h2>
           <dl className="divide-y divide-border/70">
-            <SettingRow label="Имя" value={state.data.me.name} />
+            <EditableSetting
+              label="Имя"
+              value={state.data.me.name}
+              hint="С фамилией или инициалом друзьям проще вас найти."
+              onSave={setName}
+            />
             <SettingRow
               label={state.data.me.contact && isTelegramContact(state.data.me.contact) ? "Telegram" : "E-mail"}
               value={state.data.me.contact ?? ""}
             />
+            <EditableSetting label="Дата рождения" type="date" value={state.data.me.birthDate ?? ""} onSave={setBirthDate} />
           </dl>
-          <BirthDateField value={state.data.me.birthDate} onChange={(value) => void setBirthDate(value)} />
           <Button variant="ghost" size="cta" className="text-primary" onClick={() => void signOut()}>
             Выйти из аккаунта
           </Button>
@@ -201,25 +207,5 @@ function Reminders({
       </label>
       {children}
     </GlassCard>
-  );
-}
-
-/** Календарь телефона. Пустое значение не сохраняем: дату рождения можно поменять, но не стереть. */
-function BirthDateField({ value, onChange }: { value: string | null; onChange: (value: string) => void }) {
-  return (
-    <div className="grid gap-1.5">
-      <label htmlFor="birth-date" className="type-secondary text-muted-foreground">
-        Дата рождения
-      </label>
-      <input
-        id="birth-date"
-        type="date"
-        className="block h-(--field-height) w-full min-w-0 max-w-full appearance-none rounded-2xl border border-input bg-background/70 px-4 py-0 text-left type-body leading-[calc(var(--field-height)-2px)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-date-and-time-value]:m-0 [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:leading-[calc(var(--field-height)-2px)]"
-        value={value ?? ""}
-        onChange={(event) => {
-          if (event.target.value) onChange(event.target.value);
-        }}
-      />
-    </div>
   );
 }
