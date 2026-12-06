@@ -92,6 +92,20 @@ describe("Публичный профиль", () => {
   });
 });
 
+it("скрывает служебный профиль даже после дружбы и по старой ссылке", async () => {
+  const code = await getMyInviteCode(boris);
+  await sendFriendRequest(anna, boris);
+  await acceptFriendRequest(boris, anna);
+  await sendFriendRequest(boris, vera);
+  await db.update(user).set({ role: "admin" }).where(eq(user.id, boris));
+
+  expect(await listFriends(anna)).toEqual([]);
+  expect(await listIncomingRequests(vera)).toEqual([]);
+  expect(await getPublicProfile(anna, boris)).toBeNull();
+  await expect(acceptInvite(vera, code)).rejects.toThrow("Приглашение не найдено");
+  await expect(sendFriendRequest(vera, boris)).rejects.toThrow("Человек не найден");
+});
+
 describe("Запрос в друзья", () => {
   it("после принятия запроса оба видят друг друга в списке друзей", async () => {
     await sendFriendRequest(anna, boris);

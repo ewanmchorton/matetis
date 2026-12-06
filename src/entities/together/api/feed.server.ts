@@ -88,7 +88,7 @@ export async function listFeed(viewerId: string): Promise<FeedItem[]> {
           .select({ jointId: jointPracticeMember.jointId, id: user.id, name: user.name })
           .from(jointPracticeMember)
           .innerJoin(user, eq(user.id, jointPracticeMember.userId))
-          .where(inArray(jointPracticeMember.jointId, jointIds)),
+          .where(and(inArray(jointPracticeMember.jointId, jointIds), eq(user.role, "user"))),
     db
       .select({ eventId: feedReaction.eventId })
       .from(feedReaction)
@@ -137,7 +137,7 @@ async function listMySupport(viewerId: string, eventIds: string[]) {
     .from(feedReaction)
     .innerJoin(feedEvent, eq(feedEvent.id, feedReaction.eventId))
     .innerJoin(user, eq(user.id, feedReaction.userId))
-    .where(and(eq(feedEvent.userId, viewerId), inArray(feedReaction.eventId, eventIds)))
+    .where(and(eq(feedEvent.userId, viewerId), inArray(feedReaction.eventId, eventIds), eq(user.role, "user")))
     .orderBy(feedReaction.eventId, desc(feedReaction.createdAt), user.id);
   return new Map(rows.map(({ eventId, latestName, others }) => [eventId, { latestName, others }]));
 }

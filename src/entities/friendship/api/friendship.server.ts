@@ -47,8 +47,12 @@ async function findPairRequest(a: string, b: string) {
   return row ?? null;
 }
 
-async function personExists(id: string) {
-  const [row] = await db.select({ id: user.id }).from(user).where(eq(user.id, id)).limit(1);
+async function isParticipant(id: string) {
+  const [row] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.id, id), eq(user.role, "user")))
+    .limit(1);
   return Boolean(row);
 }
 
@@ -76,7 +80,7 @@ export async function getPublicProfile(
   const [person] = await db
     .select(publicPersonColumns)
     .from(user)
-    .where(eq(user.id, personId))
+    .where(and(eq(user.id, personId), eq(user.role, "user")))
     .limit(1);
   if (!person) return null;
 
@@ -101,7 +105,7 @@ export async function sendFriendRequest(viewerId: string, personId: string): Pro
   if (viewerId === personId) {
     throw new AppError("self_request", "Нельзя отправить запрос в друзья самому себе");
   }
-  if (!(await personExists(personId))) {
+  if (!(await isParticipant(viewerId)) || !(await isParticipant(personId))) {
     throw new AppError("person_not_found", "Человек не найден");
   }
 
@@ -142,7 +146,10 @@ async function answerFriendRequest(
   personId: string,
   status: "accepted" | "declined",
 ) {
-  // Ответить может только получатель запроса.
+  // Ответить может только получатель запроса между участниками.
+  if (!(await isParticipant(viewerId)) || !(await isParticipant(personId))) {
+    throw new AppError("request_not_found", "Запрос в друзья не найден");
+  }
   const updated = await db
     .update(friendRequest)
     .set({ status, respondedAt: new Date() })
@@ -209,7 +216,7 @@ export async function listFriends(viewerId: string): Promise<PublicPerson[]> {
         and(eq(friendRequest.toUserId, viewerId), eq(user.id, friendRequest.fromUserId)),
       ),
     )
-    .where(eq(friendRequest.status, "accepted"))
+    .where(and(eq(friendRequest.status, "accepted"), eq(user.role, "user")))
     .orderBy(asc(user.name));
 }
 
@@ -242,8 +249,9 @@ export async function acceptInvite(viewerId: string, code: unknown): Promise<{ f
   const [invite] = await db
     .select({ userId: friendInvite.userId })
     .from(friendInvite)
-    .where(eq(friendInvite.code, code.trim().toLowerCase()));
-  if (!invite) throw new AppError("invite_not_found", "Приглашение не найдено");
+    .innerJoin(user, eq(user.id, friendInvite.userId))
+    .where(and(eq(friendInvite.code, code.trim().toLowerCase()), eq(user.role, "user")));
+  if (!invite || !(await isParticipant(viewerId))) throw new AppError("invite_not_found", "Приглашение не найдено");
   if (invite.userId === viewerId) return { friend: null };
 
   const existing = await findPairRequest(viewerId, invite.userId);
@@ -266,6 +274,6 @@ export async function listIncomingRequests(viewerId: string): Promise<PublicPers
     .select(publicPersonColumns)
     .from(friendRequest)
     .innerJoin(user, eq(user.id, friendRequest.fromUserId))
-    .where(and(eq(friendRequest.toUserId, viewerId), eq(friendRequest.status, "pending")))
+    .where(and(eq(friendRequest.toUserId, viewerId), eq(friendRequest.status, "pending"), eq(user.role, "user")))
     .orderBy(asc(friendRequest.createdAt));
 }
