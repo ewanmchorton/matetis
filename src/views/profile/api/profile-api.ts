@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { people } from "@/entities/social";
 import { request, type RequestError } from "@/shared/api/request";
@@ -34,33 +34,42 @@ export type ProfileState =
 
 /** Последний ответ сервера: повторный заход в профиль показывает его сразу, свежий докачивается. */
 let remembered: ProfileData | null = null;
+let rememberedDemo = demoProfile;
 
 /** Данные профиля и действия с ними. */
 export function useProfile() {
   const initial = useInitialProfile()?.profile ?? null;
   const [state, setState] = useState<ProfileState>({ status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
+  const loadVersion = useRef(0);
 
   useLayoutEffect(() => {
-    const data = initial ?? remembered;
+    const data = initial && initial.me.contact !== remembered?.me.contact ? initial : remembered ?? initial;
     if (!data) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState({ status: "ready", data, demo: false });
+    setState((current) => current.status === "loading" ? { status: "ready", data, demo: false } : current);
   }, [initial]);
 
   useEffect(() => {
-    if (state.status === "ready" && !state.demo) remembered = state.data;
+    if (state.status !== "ready") return;
+    if (state.demo) rememberedDemo = state.data;
+    else remembered = state.data;
   }, [state]);
 
-  const load = useCallback(async () => {
-    if (isStaticPrototype) return setState({ status: "ready", data: demoProfile, demo: true });
+  const load = useCallback(async (signal?: AbortSignal) => {
+    if (isStaticPrototype) return setState({ status: "ready", data: rememberedDemo, demo: true });
+    const version = ++loadVersion.current;
+    const isCurrent = () => !signal?.aborted && version === loadVersion.current;
     try {
-      setState({ status: "ready", data: await request<ProfileData>("/api/profile"), demo: false });
+      const data = await request<ProfileData>("/api/profile", { signal });
+      if (isCurrent()) setState({ status: "ready", data, demo: false });
     } catch (error) {
+      if (!isCurrent()) return;
       const { status, message } = error as RequestError;
       if (status === 401) {
+        remembered = null;
         // При разработке экран открывается и без входа – через меню «Экраны».
-        setState(isDevelopment ? { status: "ready", data: demoProfile, demo: true } : { status: "signed-out" });
+        setState(isDevelopment ? { status: "ready", data: rememberedDemo, demo: true } : { status: "signed-out" });
       } else {
         setState({ status: "error", message });
       }
@@ -68,12 +77,12 @@ export function useProfile() {
   }, []);
 
   useEffect(() => {
-    // Сервер уже прислал профиль вместе со страницей.
-    if (initial) return;
-    // Загрузка с сервера при открытии экрана.
+    // При возврате эффекты запускаются снова. Начальные данные могли устареть.
+    const controller = new AbortController();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-  }, [initial, load]);
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
   const demo = state.status === "ready" && state.demo;
 
@@ -133,6 +142,7 @@ export function useProfile() {
         method: "POST",
         body: JSON.stringify({ action }),
       });
+      update((data) => ({ ...data, incoming: data.incoming.filter((person) => person.id !== personId) }));
       await load();
     } catch (error) {
       setActionError((error as Error).message);
