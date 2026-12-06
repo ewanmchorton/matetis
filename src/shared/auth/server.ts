@@ -7,10 +7,11 @@ import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins";
 import { and, desc, eq, gt, ne } from "drizzle-orm";
 
+import { contactOf } from "@/shared/auth/contact";
 import { isStaff, personRoles } from "@/shared/auth/roles";
 import { db } from "@/shared/db";
 import * as schema from "@/shared/db/schema";
-import { user, verification } from "@/shared/db/schema";
+import { removedMatetisContact, user, verification } from "@/shared/db/schema";
 import { APP_NAME } from "@/shared/config/brand";
 import { sendEmail } from "@/shared/email/send-email";
 import { signInCodeHtml, signInCodeText } from "@/shared/email/sign-in-code-email";
@@ -140,13 +141,23 @@ export const auth = betterAuth({
         // Владелец (OWNER_ADMINS, см. owners.ts) при каждом входе становится администратором.
         before: async (session) => {
           const [person] = await db
-            .select({ email: user.email, telegramUsername: user.telegramUsername })
+            .select({
+              email: user.email,
+              telegramId: user.telegramId,
+              telegramUsername: user.telegramUsername,
+              role: user.role,
+            })
             .from(user)
             .where(eq(user.id, session.userId));
           if (!person) return;
           const assigned = isOwner(person) ? "admin" : staffRole(person);
-          if (!assigned) return;
-          await db.update(user).set({ role: assigned }).where(and(eq(user.id, session.userId), ne(user.role, assigned)));
+          if (assigned) {
+            await db.update(user).set({ role: assigned }).where(and(eq(user.id, session.userId), ne(user.role, assigned)));
+            return;
+          }
+          // Вход участника возвращает карточку, которую администратор скрыл из списка.
+          const contact = person.role === "user" ? contactOf(person) : null;
+          if (contact) await db.delete(removedMatetisContact).where(eq(removedMatetisContact.contact, contact));
         },
       },
     },

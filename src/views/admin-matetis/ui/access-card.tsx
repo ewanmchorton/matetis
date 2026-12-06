@@ -131,7 +131,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
   }
 
   async function removeContact() {
-    if (!card || !window.confirm(`Удалить ${card.contact} из списка «Матэтисы»?`)) return;
+    if (!card || !window.confirm(`Скрыть ${card.contact} из списка «Матэтисы»? Учётная запись сохранится.`)) return;
     setPending(true);
     setError(null);
     try {
@@ -428,7 +428,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
           />
           {!isStaticPrototype && card.periods.length === 0 && (
             <Button variant="ghost" className="w-full text-destructive" disabled={pending} onClick={removeContact}>
-              Удалить контакт
+              Скрыть контакт
             </Button>
           )}
         </>
