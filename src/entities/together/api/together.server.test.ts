@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { acceptFriendRequest, sendFriendRequest } from "@/entities/friendship/server";
 import { updateMySettings } from "@/entities/person-settings/server";
 import { savePractice, setPracticeDone } from "@/entities/program/server";
-import { accessPeriod, db, feedEvent, jointPractice, jointPracticeMember, practiceMark, programStart, user } from "@/shared/db";
+import { accessPeriod, db, feedEvent, feedReaction, jointPractice, jointPracticeMember, practiceMark, programStart, user } from "@/shared/db";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
 import {
@@ -249,16 +249,20 @@ describe("Лента событий друзей", () => {
     const [event] = (await getTogether(anna, nov2)).feed;
     await supportEvent(anna, event.id, true);
 
-    expect((await getTogether(boris, nov2)).receivedSupport).toEqual([
-      { eventId: event.id, kind: "first_practice", supporterId: anna, supporterName: "Анна" },
-    ]);
-    expect((await getTogether(anna, nov2)).receivedSupport).toEqual([]);
-    const observer = await getTogether(olga, nov2);
-    expect(observer.receivedSupport).toEqual([]);
-    expect(observer.feed[0]).toEqual(event);
+    expect((await getTogether(boris, nov2)).feed[0]).toMatchObject({
+      id: event.id,
+      mySupport: { latestName: "Анна", others: 0 },
+    });
+    expect((await getTogether(anna, nov2)).feed[0]).not.toHaveProperty("mySupport");
+    expect((await getTogether(olga, nov2)).feed[0]).toEqual(event);
 
+    await supportEvent(olga, event.id, true);
+    await db.update(feedReaction).set({ createdAt: day("2026-11-02") }).where(eq(feedReaction.userId, anna));
+    expect((await getTogether(boris, nov2)).feed[0].mySupport).toEqual({ latestName: "Ольга", others: 1 });
+    await supportEvent(olga, event.id, false);
+    expect((await getTogether(boris, nov2)).feed[0].mySupport).toEqual({ latestName: "Анна", others: 0 });
     await supportEvent(anna, event.id, false);
-    expect((await getTogether(boris, nov2)).receivedSupport).toEqual([]);
+    expect((await getTogether(boris, nov2)).feed[0].mySupport).toBeNull();
   });
 
   it("совместную практику двух друзей общий друг видит один раз", async () => {
@@ -271,8 +275,9 @@ describe("Лента событий друзей", () => {
     const together = (await getTogether(olga, nov2)).feed.filter((item) => item.kind === "joint_completed");
     expect(together).toHaveLength(1);
     expect([together[0].author.id, together[0].partner?.id].sort()).toEqual([anna, boris].sort());
-    // Сами участники свою совместную практику в ленте друзей не видят.
-    expect((await getTogether(anna, nov2)).feed.filter((item) => item.kind === "joint_completed")).toEqual([]);
+    expect((await getTogether(anna, nov2)).feed.filter((item) => item.kind === "joint_completed")).toMatchObject([
+      { author: { id: anna }, mySupport: null },
+    ]);
   });
 
   it("«Люди в МАТЭТИС» – только кто занимался последние 7 дней", async () => {

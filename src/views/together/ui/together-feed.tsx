@@ -26,6 +26,12 @@ function eventCopy(item: FeedItem) {
   };
 }
 
+function supportCopy({ latestName, others }: NonNullable<FeedItem["mySupport"]>) {
+  if (others === 0) return `Поддержали: ${latestName}`;
+  const few = new Intl.PluralRules("ru").select(others) === "few";
+  return `Поддержали ${latestName} и ещё ${others} ${few ? "человека" : "человек"}`;
+}
+
 /** События друзей: кто что сделал, метка вида и кнопка «Поддержать». */
 export function TogetherFeed({
   feed,
@@ -40,7 +46,7 @@ export function TogetherFeed({
     <section className="space-y-3" aria-labelledby="feed-title">
       <TextGlow kind="title">
         <h2 id="feed-title" className="type-section">
-          События друзей
+          События
         </h2>
       </TextGlow>
       {feed.length === 0 ? (
@@ -53,13 +59,19 @@ export function TogetherFeed({
         <ul className="space-y-3">
           {feed.map((item) => {
             const copy = eventCopy(item);
+            const own = item.mySupport !== undefined;
+            const avatar = <CompanionAvatar name={item.author.name} typeId={item.author.typeId} className="size-11" />;
             return (
               <li key={item.id}>
                 <GlassCard className="space-y-3">
                   <div className="flex items-start gap-3">
-                    <Link href={`${routes.person}/${item.author.id}`} aria-label={item.author.name} className="shrink-0">
-                      <CompanionAvatar name={item.author.name} typeId={item.author.typeId} className="size-11" />
-                    </Link>
+                    {own ? (
+                      <span className="shrink-0">{avatar}</span>
+                    ) : (
+                      <Link href={`${routes.person}/${item.author.id}`} aria-label={item.author.name} className="shrink-0">
+                        {avatar}
+                      </Link>
+                    )}
                     <div className="min-w-0 space-y-2">
                       <p className="type-body">
                         <span className="font-semibold">{copy.who}</span> {typograph(copy.text)}
@@ -69,16 +81,24 @@ export function TogetherFeed({
                       </span>
                     </div>
                   </div>
-                  <Button
-                    size="cta-sm"
-                    variant="outline"
-                    aria-pressed={item.supported}
-                    disabled={pending}
-                    className={cn(item.supported && "border-primary/30 bg-primary/8 text-primary")}
-                    onClick={() => onSupport(item.id, !item.supported)}
-                  >
-                    {item.supported ? "Вы поддержали" : "Поддержать"}
-                  </Button>
+                  {own ? (
+                    item.mySupport && (
+                      <p className="type-caption text-muted-foreground">
+                        {typograph(supportCopy(item.mySupport))}
+                      </p>
+                    )
+                  ) : (
+                    <Button
+                      size="cta-sm"
+                      variant="outline"
+                      aria-pressed={item.supported}
+                      disabled={pending}
+                      className={cn(item.supported && "border-primary/30 bg-primary/8 text-primary")}
+                      onClick={() => onSupport(item.id, !item.supported)}
+                    >
+                      {item.supported ? "Вы поддержали" : "Поддержать"}
+                    </Button>
+                  )}
                 </GlassCard>
               </li>
             );

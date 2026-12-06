@@ -63,14 +63,22 @@ const strangers: SuggestedPerson[] = [{ id: "pavel", name: "Павел", typeId:
 export function demoTogether(kind: DemoKind = "invite"): Together {
   const withFeed = {
     hasFriends: true,
-    feed,
-    people: strangers,
-    receivedSupport: [
-      { eventId: "demo-my-first", kind: "first_practice" as const, supporterId: marina.id, supporterName: marina.name },
+    feed: [
+      {
+        id: "demo-my-first",
+        kind: "first_practice" as const,
+        createdAt: "2026-11-18T12:00:00.000Z",
+        author: { id: "demo-me", name: "Ваня", typeId: null },
+        partner: null,
+        supported: false,
+        mySupport: { latestName: marina.name, others: 2 },
+      },
+      ...feed,
     ],
+    people: strangers,
   };
   if (kind === "quiet") return { card: null, canInvite: true, ...withFeed };
-  if (kind === "people") return { card: null, canInvite: false, hasFriends: false, feed: [], people, receivedSupport: [] };
+  if (kind === "people") return { card: null, canInvite: false, hasFriends: false, feed: [], people };
   if (kind === "active") {
     return {
       ...withFeed,
