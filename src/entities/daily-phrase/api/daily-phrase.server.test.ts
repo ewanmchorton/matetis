@@ -7,7 +7,7 @@ import { dailyPhraseType, db } from "@/shared/db";
 import { savePushSubscription } from "@/shared/push/subscriptions.server";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
-import { addPhrase, deletePhrase, listPhrasesForStaff, sendDailyPhrases } from "./daily-phrase.server";
+import { addPhrase, deletePhrase, listPhrasesForStaff, sendDailyPhrases, updatePhrase } from "./daily-phrase.server";
 
 // Настоящие уведомления не отправляем: запоминаем, что ушло бы и кому.
 const sent = vi.hoisted(() => ({ messages: [] as { endpoint: string; body: string; url: string }[] }));
@@ -59,6 +59,14 @@ describe("Фразы дня в админке", () => {
     const [phrase] = await listPhrasesForStaff(admin);
     expect(phrase.text).toBe(PLATO_1);
     expect(phrase.typeIds).toEqual([]);
+  });
+
+  it("сохраняет автора с новой строки и при правке оставляет прежний id", async () => {
+    const phrase = await addPhrase(manager, { text: "Наша жизнь есть то, что мы думаем о ней.", author: "Аврелий" });
+    expect(phrase.text).toBe("Наша жизнь есть то, что мы думаем о ней.\nАврелий");
+    const updated = await updatePhrase(manager, { id: phrase.id, text: "Наша жизнь есть то, что мы думаем о ней.", author: "Марк Аврелий" });
+    expect(updated).toMatchObject({ id: phrase.id, text: "Наша жизнь есть то, что мы думаем о ней.\nМарк Аврелий" });
+    await expect(updatePhrase(anna, { id: phrase.id, text: "Другая фраза", author: "Автор" })).rejects.toThrow("Доступно только сотрудникам");
   });
 
   it("обычный человек не может ни увидеть, ни добавить фразы", async () => {

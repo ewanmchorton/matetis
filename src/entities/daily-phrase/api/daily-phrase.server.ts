@@ -29,15 +29,34 @@ export async function listPhrasesForStaff(viewerId: string): Promise<DailyPhrase
   return phrases.map((phrase) => ({ ...phrase, typeIds: [] }));
 }
 
-/** Добавить фразу в общий список. */
-export async function addPhrase(viewerId: string, input: { text?: unknown; typeIds?: unknown }) {
-  await assertStaff(viewerId);
-  const text = typeof input.text === "string" ? input.text.trim() : "";
-  if (!text) throw new AppError("empty_phrase", "Напишите фразу");
-  if (text.length > PHRASE_MAX_LENGTH) {
-    throw new AppError("long_phrase", `Фраза длиннее ${PHRASE_MAX_LENGTH} знаков – в уведомлении она не поместится`);
+function phraseText(input: { text?: unknown; author?: unknown }) {
+  const quote = typeof input.text === "string" ? input.text.trim() : "";
+  if (!quote) throw new AppError("empty_phrase", "Напишите фразу");
+  const author = typeof input.author === "string" ? input.author.trim() : "";
+  if (input.author !== undefined && (!author || /[\r\n]/.test(author))) {
+    throw new AppError("invalid_author", "Укажите автора в одну строку");
   }
-  const [phrase] = await db.insert(dailyPhrase).values({ text }).returning();
+  const text = author ? `${quote}\n${author}` : quote;
+  if (text.length > PHRASE_MAX_LENGTH) {
+    throw new AppError("long_phrase", `Фраза с автором длиннее ${PHRASE_MAX_LENGTH} знаков – в уведомлении она не поместится`);
+  }
+  return text;
+}
+
+export async function addPhrase(viewerId: string, input: { text?: unknown; author?: unknown; typeIds?: unknown }) {
+  await assertStaff(viewerId);
+  const [phrase] = await db.insert(dailyPhrase).values({ text: phraseText(input) }).returning();
+  return { ...phrase, typeIds: [] } satisfies DailyPhrase;
+}
+
+export async function updatePhrase(viewerId: string, input: { id?: unknown; text?: unknown; author?: unknown }) {
+  await assertStaff(viewerId);
+  if (typeof input.id !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(input.id)) {
+    throw new AppError("phrase_not_found", "Фраза не найдена");
+  }
+  const text = phraseText({ ...input, author: input.author ?? "" });
+  const [phrase] = await db.update(dailyPhrase).set({ text }).where(eq(dailyPhrase.id, input.id)).returning();
+  if (!phrase) throw new AppError("phrase_not_found", "Фраза не найдена");
   return { ...phrase, typeIds: [] } satisfies DailyPhrase;
 }
 
