@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { hasAccessNow, useMyAccess } from "@/entities/access";
+import { formatDay, hasAccessNow, useMyAccess } from "@/entities/access";
 import { getCurrentElement } from "@/entities/element";
 import { getPersonType, getPersonTypes, type PersonType } from "@/entities/person-type";
 import { useProgress } from "@/entities/progress";
@@ -60,6 +60,7 @@ export function TypeResultPage() {
   const access = accessState.status === "ready" ? accessState.access : null;
   // Без доступа вместо кнопки – контакт администратора в карточке программы.
   const withAccess = access ? hasAccessNow(access.status) : null;
+  const scheduled = access?.status.kind === "scheduled" ? access.status : null;
 
   return (
     <ScreenLayout
@@ -101,13 +102,15 @@ export function TypeResultPage() {
             </h2>
             <p className="type-secondary text-muted-foreground">
               Мы подобрали практики для типа «{state.type.name}» на стихию {element.genitive}.{" "}
-              {access && !withAccess ? (
+              {scheduled ? (
+                `Ваш доступ откроется ${formatDay(scheduled.startsAt, "Europe/Minsk")}.`
+              ) : access && !withAccess ? (
                 <ContactAdminText access={access} purpose="get" />
               ) : (
                 "Когда стихия сменится, программа обновится сама."
               )}
             </p>
-            {access && !withAccess && (
+            {access && !withAccess && !scheduled && (
               <div className="pt-2">
                 <ContactAdminButtons access={access} purpose="get" />
               </div>

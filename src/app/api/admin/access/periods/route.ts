@@ -4,6 +4,6 @@ import { extendAccess } from "@/entities/access/server";
 import { readJsonObject, withUser } from "@/shared/api/route-helpers";
 
 export async function POST(request: Request) {
-  const { contact, months, until, amountCents } = await readJsonObject(request);
-  return withUser((user) => extendAccess(user.id, contact, { months, until, amountCents }));
+  const { contact, months, until, amountCents, startsOn } = await readJsonObject(request);
+  return withUser((user) => extendAccess(user.id, contact, { months, until, amountCents, startsOn }));
 }

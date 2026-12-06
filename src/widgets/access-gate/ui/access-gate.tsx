@@ -30,7 +30,7 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
 
   useEffect(() => {
     if (state.status === "signed-out") router.replace(routes.auth);
-    if (kind === "request") router.replace(routes.typeResult);
+    if (kind === "request" || kind === "scheduled") router.replace(routes.typeResult);
     if (kind === "none") router.replace(routes.typeTest);
   }, [state.status, kind, router]);
 

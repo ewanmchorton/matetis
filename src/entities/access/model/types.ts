@@ -4,6 +4,7 @@
 export type AccessStatusDto =
   | { kind: "staff" }
   | { kind: "active"; until: string; daysLeft: number; expiring: boolean }
+  | { kind: "scheduled"; startsAt: string }
   | { kind: "expired"; endedAt: string }
   | { kind: "request" }
   | { kind: "none" };

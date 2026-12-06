@@ -11,6 +11,8 @@ export function statusView(status: AccessStatusDto): { label: string; className:
             className: "bg-amber-100 text-amber-900",
           }
         : { label: `до ${formatDay(status.until)}`, className: "bg-emerald-100 text-emerald-900" };
+    case "scheduled":
+      return { label: `с ${formatDay(status.startsAt, "Europe/Minsk")}`, className: "bg-sky-100 text-sky-900" };
     case "expired":
       return { label: "закончился", className: "bg-red-100 text-red-900" };
     case "request":

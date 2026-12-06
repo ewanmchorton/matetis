@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { getMyProgram } from "@/entities/program/server";
 import { getStudentForAdmin } from "@/entities/student/server";
 import { saveMyTypeTest } from "@/entities/type-test-attempt/server";
 import { accessPeriod, accessSettings, db, user } from "@/shared/db";
@@ -291,6 +292,36 @@ describe("Как писать человеку", () => {
     await expect(savePersonReach(admin, anna.email, { phone: "291112233", preferred: "viber" })).rejects.toThrow(
       "Телефон – в формате +375291234567",
     );
+  });
+});
+
+describe("Отложенный доступ", () => {
+  it("доступ открывается по Минску, программа начинается при первом открытии позже", async () => {
+    const now = new Date("2026-12-10T12:00:00+03:00");
+    const start = new Date("2026-12-25T00:00:00+03:00");
+    const card = await extendAccess(admin, anna.email, { months: 1, startsOn: "2026-12-25" }, now);
+    expect(card.status).toEqual({ kind: "scheduled", startsAt: start });
+    expect(card.periods[0].endsAt).toEqual(new Date("2027-01-25T00:00:00+03:00"));
+    const person = await registerAnna();
+    await saveMyTypeTest(person.id, { group1: "А", group2: "2" });
+
+    expect((await getMyAccess(person, now)).status).toEqual({ kind: "scheduled", startsAt: start });
+    expect(await hasAccess(person, new Date(start.getTime() - 1))).toBe(false);
+    expect(await hasAccess(person, start)).toBe(true);
+    expect((await getMyProgram(person.id, new Date("2026-12-27T12:00:00+03:00"))).programDay).toBe(1);
+    expect((await getMyProgram(person.id, new Date("2026-12-28T12:00:00+03:00"))).programDay).toBe(2);
+  });
+
+  it("отмена запланированного доступа возвращает заявку и сохраняет историю", async () => {
+    const now = new Date("2026-12-10T12:00:00+03:00");
+    const person = await registerAnna();
+    await saveMyTypeTest(person.id, { group1: "А", group2: "2" });
+    await expect(extendAccess(admin, anna.email, { months: 1, startsOn: "2026-02-30" }, now)).rejects.toThrow("дату");
+    await extendAccess(admin, anna.email, { months: 1, startsOn: "2026-12-25" }, now);
+    await expect(extendAccess(admin, anna.email, { months: 1 }, now)).rejects.toThrow("уже запланирован");
+    expect((await closeAccess(admin, anna.email, now)).periods).toHaveLength(1);
+    expect((await getMyAccess(person, now)).status).toEqual({ kind: "request" });
+    expect(await hasAccess(person, new Date("2026-12-25T12:00:00+03:00"))).toBe(false);
   });
 });
 

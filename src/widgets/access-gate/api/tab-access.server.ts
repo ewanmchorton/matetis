@@ -21,7 +21,7 @@ export async function tabAccess(): Promise<MyAccess | null> {
     redirect(routes.auth);
   }
   const access = asJson<MyAccess>(await getMyAccess(user));
-  if (access.status.kind === "request") redirect(routes.typeResult);
+  if (access.status.kind === "request" || access.status.kind === "scheduled") redirect(routes.typeResult);
   // Имя спрашивает тест, поэтому пустое имя – первый вход: сначала знакомство с приложением.
   if (access.status.kind === "none") redirect(user.name ? routes.typeTest : routes.onboarding);
   return access;

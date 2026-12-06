@@ -13,8 +13,8 @@ export function formatEuro(cents: number): string {
 }
 
 /** «15 декабря» или «15 декабря 2027», если год не текущий. */
-export function formatDay(iso: string): string {
+export function formatDay(iso: string, timeZone?: string): string {
   const date = new Date(iso);
   const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }) });
+  return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone, ...(sameYear ? {} : { year: "numeric" }) });
 }

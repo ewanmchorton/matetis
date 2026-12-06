@@ -78,6 +78,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
   const [pending, setPending] = useState(false);
   const start = reachFields(preview);
   const [term, setTerm] = useState<Term>("1");
+  const [startsOn, setStartsOn] = useState("");
   const [until, setUntil] = useState("");
   const [preferred, setPreferred] = useState<PreferredChannel>(start.preferred);
   const [nick, setNick] = useState(start.nick);
@@ -108,6 +109,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
       setCard(updated);
       setTerm("1");
       setUntil("");
+      setStartsOn("");
       onChanged();
     } catch (actError) {
       setError((actError as Error).message);
@@ -117,12 +119,12 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
   }
 
   function openMonths(months: 1 | 3 | 12) {
-    void act("/api/admin/access/periods", { months });
+    void act("/api/admin/access/periods", { months, startsOn: startsOn || undefined });
   }
 
   function openUntil() {
     if (!until) return setError("Укажите дату окончания");
-    void act("/api/admin/access/periods", { until: new Date(`${until}T23:59:59`).toISOString() });
+    void act("/api/admin/access/periods", { until: new Date(`${until}T23:59:59`).toISOString(), startsOn: startsOn || undefined });
   }
 
   function close() {
@@ -257,6 +259,12 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
                 </p>
               </>
             )}
+            {status.kind === "scheduled" && (
+              <>
+                <p className="text-xs">Доступ откроется</p>
+                <p className="text-lg font-semibold">{formatDay(status.startsAt, "Europe/Minsk")}</p>
+              </>
+            )}
             {status.kind === "expired" && (
               <>
                 <p className="text-xs">Доступ закончился</p>
@@ -337,7 +345,15 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
             </div>
           )}
 
-          <div className="space-y-3">
+          {status.kind !== "scheduled" && (
+            <div className="space-y-3">
+              {status.kind !== "active" && status.kind !== "staff" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="access-start">Открыть с</Label>
+                  <Input id="access-start" type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} />
+                  <p className="text-xs text-muted-foreground">Пустая дата – открыть сразу.</p>
+                </div>
+              )}
               {term === "until" ? (
                 <>
                   <div className="space-y-1.5">
@@ -384,6 +400,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
                 ))}
               </p>
             </div>
+          )}
 
           {error && (
             <p role="alert" className="text-sm text-destructive">
@@ -409,9 +426,9 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
             </div>
           )}
 
-          {status.kind === "active" && (
+          {(status.kind === "active" || status.kind === "scheduled") && (
             <Button variant="ghost" className="w-full text-destructive" disabled={pending} onClick={close}>
-              Закрыть доступ
+              {status.kind === "scheduled" ? "Отменить запланированный доступ" : "Закрыть доступ"}
             </Button>
           )}
 

@@ -24,6 +24,7 @@ export type AccessStatus =
   | { kind: "staff" }
   /** Доступ идёт до until. expiring – осталось EXPIRING_DAYS дней или меньше. */
   | { kind: "active"; until: Date; daysLeft: number; expiring: boolean }
+  | { kind: "scheduled"; startsAt: Date }
   | { kind: "expired"; endedAt: Date }
   /** Зарегистрирован и прошёл тест, а доступ ещё не открывали. */
   | { kind: "request" }
@@ -73,6 +74,10 @@ export function statusFromPeriods(periods: PeriodDates[], now: Date): AccessStat
     }
     const left = until.getTime() - now.getTime();
     return { kind: "active", until, daysLeft: Math.ceil(left / DAY_MS), expiring: left <= EXPIRING_DAYS * DAY_MS };
+  }
+  const future = periods.filter((period) => period.startsAt > now && period.endsAt > period.startsAt);
+  if (future.length > 0) {
+    return { kind: "scheduled", startsAt: new Date(Math.min(...future.map((period) => period.startsAt.getTime()))) };
   }
   const ended = periods.filter((period) => period.endsAt <= now);
   if (ended.length === 0) return { kind: "none" };
@@ -396,6 +401,8 @@ export async function savePersonReach(
 }
 
 export type ExtendAccessInput = {
+  /** Дата первого дня доступа по Минску, YYYY-MM-DD. */
+  startsOn?: unknown;
   /** 1, 3 или 12 месяцев. */
   months?: unknown;
   /** «До даты»: дата окончания вместо срока. */
@@ -418,7 +425,23 @@ export async function extendAccess(adminId: string, rawContact: unknown, input: 
   await assertAdmin(adminId);
   const contact = normalizeContact(rawContact);
   const card = await cardOf(contact, now);
-  const startsAt = card.status.kind === "active" ? card.status.until : now;
+  if (card.status.kind === "scheduled") {
+    throw new AppError("access_scheduled", "Доступ уже запланирован. Сначала отмените его, чтобы выбрать другой срок.");
+  }
+  const minskOffset = 3 * 60 * 60 * 1_000;
+  let startsAt = card.status.kind === "active" ? card.status.until : now;
+  const scheduled = input.startsOn !== undefined;
+  if (scheduled) {
+    const day = input.startsOn;
+    const start = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day)
+      ? parseDate(`${day}T00:00:00Z`)
+      : null;
+    if (!start || start.toISOString().slice(0, 10) !== day || card.status.kind === "active") {
+      throw new AppError("invalid_start", "Выберите дату открытия для нового доступа");
+    }
+    startsAt = new Date(start.getTime() - minskOffset);
+    if (startsAt <= now) throw new AppError("invalid_start", "Выберите будущую дату открытия");
+  }
 
   let endsAt: Date;
   let term: AccessTerm | null = null;
@@ -432,7 +455,9 @@ export async function extendAccess(adminId: string, rawContact: unknown, input: 
   } else {
     term = ACCESS_TERMS.find((months) => months === input.months) ?? null;
     if (!term) throw new AppError("invalid_term", "Выберите срок: 1, 3 или 12 месяцев");
-    endsAt = addMonths(startsAt, term);
+    endsAt = scheduled
+      ? new Date(addMonths(new Date(startsAt.getTime() + minskOffset), term).getTime() - minskOffset)
+      : addMonths(startsAt, term);
   }
 
   let amountCents: number | null = term ? card.suggestedAmounts[term] : null;
@@ -445,7 +470,7 @@ export async function extendAccess(adminId: string, rawContact: unknown, input: 
 
   await db.insert(accessPeriod).values({ contact, startsAt, endsAt, amountCents, createdBy: adminId, createdAt: now });
   // «Одобрить» и повторное открытие после окончания. Продление идущего доступа – без сообщения.
-  if (card.status.kind !== "active" && card.status.kind !== "staff") await notifyAccessOpened(contact);
+  if (!scheduled && card.status.kind !== "active" && card.status.kind !== "staff") await notifyAccessOpened(contact);
   return cardOf(contact, now);
 }
 
