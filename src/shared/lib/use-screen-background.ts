@@ -7,8 +7,8 @@ import { screenBackgrounds, type ScreenBackgroundSlot, type ScreenBackgroundUrls
 
 import { useContentRefresh } from "./use-content-refresh";
 
-export function useScreenBackground(slot: ScreenBackgroundSlot) {
-  const [image, setImage] = useState(screenBackgrounds[slot].bundled as string);
+export function useScreenBackground(slot: ScreenBackgroundSlot, initialBackground?: string | null) {
+  const [image, setImage] = useState(initialBackground ?? screenBackgrounds[slot].bundled);
   useContentRefresh(async (signal) => {
     const data = await request<ScreenBackgroundUrls>("/api/screen-backgrounds", { signal });
     if (!signal.aborted) setImage(data[slot] ?? screenBackgrounds[slot].bundled);

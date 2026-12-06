@@ -9,6 +9,7 @@ import { optimizeBackground } from "@/shared/lib/optimize-background.server";
 
 import type { ElementId } from "../model/types";
 import { getElements } from "./element-api";
+import { currentElementPictures } from "./element-images.server";
 
 const directory = path.resolve("private/screen-backgrounds");
 
@@ -40,6 +41,13 @@ async function backgroundUrl(element: ElementId, slot: ScreenBackgroundSlot) {
 export async function screenBackgroundUrls(element: ElementId) {
   const [profile, together] = await Promise.all([backgroundUrl(element, "profile"), backgroundUrl(element, "together")]);
   return { profile, together };
+}
+
+export async function currentTabBackgrounds() {
+  const pictures = await currentElementPictures();
+  const images = await screenBackgroundUrls(pictures.elementId);
+  const fallback = pictures.element?.url ?? pictures.main?.url ?? null;
+  return { profile: images.profile ?? fallback, together: images.together ?? fallback };
 }
 
 export async function saveScreenBackground(element: ElementId, slot: ScreenBackgroundSlot, file: FormDataEntryValue | null) {

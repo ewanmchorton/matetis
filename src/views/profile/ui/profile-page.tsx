@@ -27,9 +27,9 @@ import { ProfileJournal } from "./profile-journal";
 
 const checkboxClass = "size-6 rounded-md border-primary/40 bg-background/70 [&_svg]:size-4!";
 
-export function ProfilePage() {
+export function ProfilePage({ initialBackground }: { initialBackground?: string | null }) {
   const router = useRouter();
-  const background = useScreenBackground("profile");
+  const background = useScreenBackground("profile", initialBackground);
   const { state, actionError, setActionError, setPhraseSettings, setBirthDate, answerRequest } = useProfile();
   const journal = useJournal();
 

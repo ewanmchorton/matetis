@@ -46,8 +46,8 @@ function TogetherWithLink({ background }: { background?: string }) {
  * Вкладка «Вместе». `?friend=` читается в браузере (через Suspense),
  * потому что статический сайт-макет не может читать адрес на сервере.
  */
-export function TogetherPage() {
-  const background = useScreenBackground("together");
+export function TogetherPage({ initialBackground }: { initialBackground?: string | null }) {
+  const background = useScreenBackground("together", initialBackground);
   return (
     <Suspense fallback={<TogetherLoading background={background} />}>
       <TogetherWithLink background={background} />

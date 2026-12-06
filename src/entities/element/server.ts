@@ -16,6 +16,7 @@ export {
 } from "./api/element-images.server";
 export type { ElementPictures } from "./api/element-images.server";
 export {
+  currentTabBackgrounds,
   readScreenBackground,
   saveScreenBackground,
   screenBackgroundElement,
