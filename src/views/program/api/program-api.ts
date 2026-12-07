@@ -123,6 +123,7 @@ export function useMyProgram() {
     companionScreen,
     markCompanionSeen,
     setDone,
+    markElementVideoSeen: () => run(() => request("/api/program/element-video", { method: "POST" })),
     markWelcomeVideoSeen: async () => {
       await request("/api/program/welcome-video", { method: "POST" });
       setState((current) =>

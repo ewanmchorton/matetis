@@ -136,7 +136,7 @@ function NavigatorCard({ navigator }: { navigator: NonNullable<MyProgram["naviga
 
 /** Главный экран программы: навигатор, утро, вечер, неделя, практики на стихию, осознания. */
 export function ProgramPage() {
-  const { state, actionError, companionScreen, markCompanionSeen, setDone, markWelcomeVideoSeen } = useMyProgram();
+  const { state, actionError, companionScreen, markCompanionSeen, setDone, markElementVideoSeen, markWelcomeVideoSeen } = useMyProgram();
   const program = state.status === "ready" ? state.program : null;
   const element = program && getElement(program.season.elementId);
   const elementVideo = program?.elementVideo;
@@ -183,6 +183,9 @@ export function ProgramPage() {
                     title={`Видео по стихии ${element.genitive}`}
                     meta="Видео"
                     done={false}
+                    onDone={(done) => {
+                      if (done) void markElementVideoSeen();
+                    }}
                     href={`${routes.libraryElement}?from=program`}
                   />
                 )}
@@ -221,12 +224,6 @@ export function ProgramPage() {
                 </Link>
               ))}
             </section>
-          )}
-
-          {elementVideo?.seen && (
-            <GlassCard className="px-5 py-1">
-              <PracticeRow title={`Видео по стихии ${element.genitive}`} meta="Видео" done href={`${routes.libraryElement}?from=program`} />
-            </GlassCard>
           )}
 
           {actionError && (
