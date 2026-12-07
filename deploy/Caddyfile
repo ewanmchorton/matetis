@@ -7,11 +7,9 @@
 
 {$DOMAIN} {
 	encode zstd gzip
-	# Публичная страница и файлы для поисковых роботов.
-	handle / {
-		rewrite * /app/site/index.html
-		reverse_proxy app:3000
-	}
+	# Главный адрес сразу открывает приложение. Лендинг требует согласования.
+	@entry path / /app/site/index.html
+	redir @entry /app/ 308
 	handle /robots.txt {
 		rewrite * /app/site/robots.txt
 		reverse_proxy app:3000
