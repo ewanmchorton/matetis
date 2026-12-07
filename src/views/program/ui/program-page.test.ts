@@ -10,9 +10,9 @@ import { ProgramPage } from "./program-page";
 vi.mock("next/navigation", () => ({ usePathname: () => "/program" }));
 vi.mock("../api/program-api", () => ({ useMyProgram: vi.fn() }));
 
-it("оставляет отмеченное видео до следующего открытия программы", () => {
+it("оставляет отмеченное видео до конца недели", () => {
   const program = demoProgram();
-  program.elementVideo = { videoUrl: "https://youtu.be/example", body: "", seen: true };
+  program.elementVideo = { videoUrl: "https://youtu.be/example", body: "", seen: true, seenThisWeek: true };
 
   const model: ReturnType<typeof useMyProgram> = {
     state: { status: "ready", program },
@@ -20,16 +20,19 @@ it("оставляет отмеченное видео до следующего
     companionScreen: null,
     markCompanionSeen: vi.fn(),
     setDone: vi.fn(),
-    completedElementVideoThisVisit: true,
     markElementVideoSeen: vi.fn(),
     markWelcomeVideoSeen: vi.fn(),
   };
   vi.mocked(useMyProgram).mockReturnValue(model);
-  const currentVisit = renderToStaticMarkup(createElement(ProgramPage)).replace(/\u00a0/g, " ");
-  expect(currentVisit).toContain("Видео по стихии");
-  expect(currentVisit).toMatch(/<[^>]+(?=[^>]*aria-label="Видео по стихии[^"]+")(?=[^>]*aria-checked="true")[^>]*>/);
-  expect(currentVisit.match(/>На стихию</g)).toHaveLength(1);
+  const currentWeek = renderToStaticMarkup(createElement(ProgramPage)).replace(/\u00a0/g, " ");
+  expect(currentWeek).toContain("Видео по стихии");
+  expect(currentWeek).toMatch(/<[^>]+(?=[^>]*aria-label="Видео по стихии[^"]+")(?=[^>]*aria-checked="true")[^>]*>/);
+  expect(currentWeek).toContain("Видео доступно в Библиотеке до конца стихии");
+  expect(currentWeek.match(/>На стихию</g)).toHaveLength(1);
 
-  vi.mocked(useMyProgram).mockReturnValue({ ...model, completedElementVideoThisVisit: false });
+  vi.mocked(useMyProgram).mockReturnValue({
+    ...model,
+    state: { status: "ready", program: { ...program, elementVideo: { ...program.elementVideo, seenThisWeek: false } } },
+  });
   expect(renderToStaticMarkup(createElement(ProgramPage)).replace(/\u00a0/g, " ")).not.toContain("Видео по стихии");
 });

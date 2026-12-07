@@ -216,15 +216,25 @@ describe("Программа человека", () => {
     expect(program.morning[0]).toMatchObject({ title: "Улыбка", body: "", videoUrl: null });
   });
 
-  it("видео по стихии – пока не посмотрено в этот период; в следующую зиму снова не посмотрено", async () => {
+  it("видео по стихии остаётся отмеченным до конца недели, в следующую зиму снова не просмотрено", async () => {
     expect((await getMyProgram(anna, day(1))).elementVideo).toBeNull();
     await saveProgramVideo(manager, { slot: "water", videoUrl: "https://youtu.be/water", body: "Про Воду" });
     expect((await getMyProgram(anna, day(1))).elementVideo).toEqual({
       videoUrl: "https://youtu.be/water",
       body: "Про Воду",
       seen: false,
+      seenThisWeek: false,
     });
     await markElementVideoSeen(anna, day(1));
+    expect((await getMyProgram(anna, new Date("2026-12-27T23:59:00+03:00"))).elementVideo).toMatchObject({
+      seen: true,
+      seenThisWeek: true,
+    });
+    await markElementVideoSeen(anna, new Date("2026-12-28T00:01:00+03:00"));
+    expect((await getMyProgram(anna, new Date("2026-12-28T00:01:00+03:00"))).elementVideo).toMatchObject({
+      seen: true,
+      seenThisWeek: false,
+    });
     // 25 декабря и 20 января – одна зима.
     expect((await getMyProgram(anna, new Date("2027-01-20T12:00:00+03:00"))).elementVideo?.seen).toBe(true);
     expect((await getMyProgram(anna, new Date("2027-12-20T12:00:00+03:00"))).elementVideo?.seen).toBe(false);

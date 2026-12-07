@@ -131,12 +131,12 @@ function NavigatorCard({ navigator }: { navigator: NonNullable<MyProgram["naviga
 export function ProgramPage() {
   const {
     state, actionError, companionScreen, markCompanionSeen, setDone,
-    completedElementVideoThisVisit, markElementVideoSeen, markWelcomeVideoSeen,
+    markElementVideoSeen, markWelcomeVideoSeen,
   } = useMyProgram();
   const program = state.status === "ready" ? state.program : null;
   const element = program && getElement(program.season.elementId);
   const elementVideo = program?.elementVideo;
-  const showElementVideo = elementVideo && (!elementVideo.seen || completedElementVideoThisVisit);
+  const visibleElementVideo = elementVideo && (!elementVideo.seen || elementVideo.seenThisWeek) ? elementVideo : null;
   const morning = program?.morning.filter(hasPracticeContent) ?? [];
   const evening = program?.evening.filter(hasPracticeContent) ?? [];
   const weekly = program?.weekly.filter(hasPracticeContent) ?? [];
@@ -171,16 +171,16 @@ export function ProgramPage() {
             )}
           </GlassCard>
 
-          {(weekly.length > 0 || showElementVideo) && (
+          {(weekly.length > 0 || visibleElementVideo) && (
             <section className="space-y-3" aria-label="На стихию">
               <SectionTitle title="На стихию" />
               <GlassCard className="divide-y divide-foreground/8 px-5 py-1">
-                {showElementVideo && (
+                {visibleElementVideo && (
                   <PracticeRow
                     title={`Видео по стихии ${element.genitive}`}
-                    meta="Видео"
-                    done={completedElementVideoThisVisit}
-                    onDone={completedElementVideoThisVisit ? undefined : (done) => {
+                    meta={visibleElementVideo.seen ? "Видео доступно в Библиотеке до конца стихии" : "Видео"}
+                    done={visibleElementVideo.seen}
+                    onDone={visibleElementVideo.seen ? undefined : (done) => {
                       if (done) void markElementVideoSeen();
                     }}
                     href={`${routes.libraryElement}?from=program`}

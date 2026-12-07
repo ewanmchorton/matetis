@@ -352,7 +352,7 @@ export type MyProgram = {
   /** Приветственное видео, если админ его добавил. */
   welcomeVideo: LibraryVideo | null;
   /** Видео по текущей стихии, если админ его добавил, и посмотрел ли его человек в этот период. */
-  elementVideo: (LibraryVideo & { seen: boolean }) | null;
+  elementVideo: (LibraryVideo & { seen: boolean; seenThisWeek: boolean }) | null;
   person: { name: string; typeName: string | null };
   /** Картинки текущей стихии. Пусто – на экране остаётся прежний фон из проекта. */
   backgrounds: { main: string | null; element: string | null; practice: string[] };
@@ -431,7 +431,11 @@ export async function getMyProgram(userId: string, now = new Date()): Promise<My
     week: days.map((day) => ({ day, done: doneDays.has(day) })),
     showWelcomeVideo: !welcome,
     welcomeVideo: video("welcome"),
-    elementVideo: elementVideo && { ...elementVideo, seen: Boolean(elementSeen) },
+    elementVideo: elementVideo && {
+      ...elementVideo,
+      seen: Boolean(elementSeen),
+      seenThisWeek: elementSeen ? days.includes(localDay(elementSeen.seenAt, timeZone)) : false,
+    },
     person: { name: person.name, typeName: person.typeName },
     backgrounds: { main: pictures.main?.url ?? null, element: pictures.element?.url ?? null, practice: pictures.practice.map((picture) => picture.url) },
   };
@@ -510,12 +514,12 @@ export async function getMyNote(userId: string, practiceId: string, now = new Da
   return { text: row?.text ?? "" };
 }
 
-/** Человек посмотрел видео по текущей стихии – в этот период оно уходит из «На стихию». */
+/** Человек посмотрел видео по текущей стихии – оно остаётся в «На стихию» до конца недели. */
 export async function markElementVideoSeen(userId: string, now = new Date()) {
   const [today, season] = await Promise.all([todayFor(userId, now), getCurrentSeason(now)]);
   await db
     .insert(elementVideoSeen)
-    .values({ userId, element: season.elementId, seasonYear: seasonYear(today, season.elementId) })
+    .values({ userId, element: season.elementId, seasonYear: seasonYear(today, season.elementId), seenAt: now })
     .onConflictDoNothing();
   return { ok: true };
 }
