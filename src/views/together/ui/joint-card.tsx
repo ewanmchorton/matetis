@@ -109,7 +109,7 @@ export function JointCardView({
       <GlassCard className={cn(surface, attention)} aria-label="Приглашение">
         <Label>Вас пригласили</Label>
         <div className="flex items-center gap-3">
-          <CompanionAvatar name={card.partner.name} typeId={card.partner.typeId} className="size-11" />
+          <CompanionAvatar bare name={card.partner.name} typeId={card.partner.typeId} className="size-11" />
           <div>
             <p className="type-block">{typograph(`${name} приглашает`)}</p>
             <p className="type-caption text-muted-foreground">Пройти практику вместе</p>
@@ -152,7 +152,7 @@ export function JointCardView({
       <GlassCard className={cn(surface, !card.iAccepted && attention)} aria-label="Предложение месяца">
         <Label>Предложение месяца</Label>
         <div className="flex items-center gap-3">
-          <CompanionAvatar name={card.partner.name} typeId={card.partner.typeId} className="size-11" />
+          <CompanionAvatar bare name={card.partner.name} typeId={card.partner.typeId} className="size-11" />
           <p className="type-block">{name}</p>
         </div>
         <div className="space-y-1">

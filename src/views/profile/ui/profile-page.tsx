@@ -6,7 +6,6 @@ import { useEffect, type ReactNode } from "react";
 import { CompanionAvatar, CompanionImage } from "@/entities/companion";
 import { ElementBadge, getCurrentElement } from "@/entities/element";
 import { getPersonType } from "@/entities/person-type";
-import { InviteFriendButton } from "@/features/friend-invite";
 import { PhraseSettings } from "@/features/phrase-notifications";
 import { enableOnDevice } from "@/features/phrase-notifications/model/device";
 import { authClient } from "@/shared/auth/client";
@@ -23,7 +22,6 @@ import { ScreenLayout } from "@/widgets/screen-layout";
 import { useJournal } from "../api/journal-api";
 import { useProfile } from "../api/profile-api";
 import { EditableSetting } from "./editable-setting";
-import { ProfileFriends } from "./profile-friends";
 import { ProfileJournal } from "./profile-journal";
 
 const checkboxClass = "size-6 rounded-md border-primary/40 bg-background/70 [&_svg]:size-4!";
@@ -31,7 +29,7 @@ const checkboxClass = "size-6 rounded-md border-primary/40 bg-background/70 [&_s
 export function ProfilePage() {
   const router = useRouter();
   const background = useScreenBackground("profile");
-  const { state, actionError, setActionError, setPhraseSettings, setName, setBirthDate, answerRequest } = useProfile();
+  const { state, actionError, setActionError, setPhraseSettings, setName, setBirthDate } = useProfile();
   const journal = useJournal();
 
   useEffect(() => {
@@ -62,7 +60,7 @@ export function ProfilePage() {
       )}
 
       {state.status === "ready" ? (
-        <GlassCard aria-label="Вы и друзья" className="space-y-4">
+        <GlassCard aria-label="Ваш профиль" className="space-y-4">
           <div className="flex flex-col items-center">
             <CompanionImage stage={state.data.me.companionStage} className="size-52" />
             <h2 className="mt-2 text-center type-section">{state.data.me.name}</h2>
@@ -70,12 +68,6 @@ export function ProfilePage() {
           {state.demo && !isStaticPrototype && (
             <p className="type-caption text-muted-foreground">{typograph("Вы не вошли – показаны демо-данные.")}</p>
           )}
-          <ProfileFriends
-            friends={state.data.friends}
-            incoming={state.data.incoming}
-            onAnswer={(personId, action) => void answerRequest(personId, action)}
-          />
-          <InviteFriendButton />
           {actionError && (
             <p role="alert" className="type-caption text-destructive">
               {typograph(actionError)}

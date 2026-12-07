@@ -68,7 +68,7 @@ export function PeopleSearch({ demo }: { demo: boolean }) {
           {shown.map((person) => (
             <li key={person.id}>
               <Link href={`${routes.person}/${person.id}`} className="flex min-h-14 items-center gap-3 rounded-2xl py-1">
-                <CompanionAvatar name={person.name} typeId={person.typeId} className="size-11" />
+                <CompanionAvatar bare name={person.name} typeId={person.typeId} className="size-11" />
                 <span className="min-w-0 truncate type-block">{person.name}</span>
               </Link>
             </li>

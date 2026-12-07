@@ -80,6 +80,18 @@ beforeEach(async () => {
   for (const id of [anna, boris, olga]) await updateMySettings(id, { autoMatchConsent: false });
 });
 
+it("показывает входящую заявку только получателю и переносит человека в друзья после принятия", async () => {
+  await sendFriendRequest(olga, anna);
+  expect((await getTogether(anna, nov2)).incoming).toEqual([{ id: olga, name: "Ольга" }]);
+  expect((await getTogether(boris, nov2)).incoming).toEqual([]);
+  expect((await getTogether(olga, nov2)).incoming).toEqual([]);
+
+  await acceptFriendRequest(anna, olga);
+  const together = await getTogether(anna, nov2);
+  expect(together.incoming).toEqual([]);
+  expect(together.friends.map(({ id }) => id)).toEqual([boris, olga]);
+});
+
 describe("Предложить практику", () => {
   it("предлагаются друзья и только общие практики, которые админ не запретил; осознание – нет", async () => {
     const options = await getInviteOptions(anna, boris, nov2);

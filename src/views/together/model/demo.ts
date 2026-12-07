@@ -9,6 +9,7 @@ export const demoKinds = [
   "monthly-stranger",
   "completed",
   "quiet",
+  "friend-request",
   "people",
 ] as const;
 
@@ -63,6 +64,8 @@ const strangers: SuggestedPerson[] = [{ id: "pavel", name: "Павел", typeId:
 export function demoTogether(kind: DemoKind = "invite"): Together {
   const withFeed = {
     hasFriends: true,
+    friends: demoFriends.slice(0, 2).map(({ id, name, typeId }) => ({ id, name, typeId })),
+    incoming: kind === "friend-request" ? [{ id: "olga", name: "Ольга" }] : [],
     feed: [
       {
         id: "demo-my-first",
@@ -77,8 +80,8 @@ export function demoTogether(kind: DemoKind = "invite"): Together {
     ],
     people: strangers,
   };
-  if (kind === "quiet") return { card: null, canInvite: true, ...withFeed };
-  if (kind === "people") return { card: null, canInvite: false, hasFriends: false, feed: [], people };
+  if (kind === "quiet" || kind === "friend-request") return { card: null, canInvite: true, ...withFeed };
+  if (kind === "people") return { card: null, canInvite: false, hasFriends: false, friends: [], incoming: [], feed: [], people };
   if (kind === "active") {
     return {
       ...withFeed,
@@ -139,7 +142,8 @@ const demoFriends = [
 
 const demoPractices = [practice, { id: "smile", title: "Внутренняя улыбка" }];
 
-export function demoOptions(friendId?: string): InviteOptions {
-  const friend = demoFriends.find((item) => item.id === friendId);
-  return { friends: demoFriends, practices: friend && !friend.busy ? demoPractices : [] };
+export function demoOptions(friendId?: string, people: Together["friends"] = []): InviteOptions {
+  const friends = people.map((person) => ({ ...person, busy: demoFriends.some((item) => item.id === person.id && item.busy) }));
+  const friend = friends.find((item) => item.id === friendId);
+  return { friends, practices: friend && !friend.busy ? demoPractices : [] };
 }

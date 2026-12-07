@@ -60,7 +60,7 @@ export function TogetherFeed({
           {feed.map((item) => {
             const copy = eventCopy(item);
             const own = item.mySupport !== undefined;
-            const avatar = <CompanionAvatar name={item.author.name} typeId={item.author.typeId} className="size-11" />;
+            const avatar = <CompanionAvatar bare name={item.author.name} typeId={item.author.typeId} className="size-11" />;
             return (
               <li key={item.id}>
                 <GlassCard className="space-y-3">
@@ -128,7 +128,7 @@ export function TogetherPeople({ people, demo }: { people: SuggestedPerson[]; de
                   aria-label={person.name}
                   className="flex flex-col items-center gap-1.5"
                 >
-                  <CompanionAvatar name={person.name} typeId={person.typeId} />
+                  <CompanionAvatar bare name={person.name} typeId={person.typeId} />
                   <span className="w-full truncate text-center type-caption text-foreground" title={person.name}>
                     {person.name.trim().split(/\s+/)[0] ?? person.name}
                   </span>

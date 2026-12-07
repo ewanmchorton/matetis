@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { people } from "@/entities/social";
 import { request, type RequestError } from "@/shared/api/request";
 import { authClient } from "@/shared/auth/client";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
@@ -21,8 +20,6 @@ const demoProfile: ProfileData = {
     morningReminder: true,
     eveningReminder: false,
   },
-  friends: people.slice(0, 12).map(({ id, name, typeId }) => ({ id, name, typeId })),
-  incoming: [{ id: "olga", name: "Ольга" }],
 };
 
 export type ProfileState =
@@ -110,29 +107,5 @@ export function useProfile() {
     update((data) => ({ ...data, me: { ...data.me, birthDate } }));
   }
 
-  async function answerRequest(personId: string, action: "accept" | "decline") {
-    setActionError(null);
-    if (demo) {
-      return update((data) => {
-        const person = data.incoming.find((p) => p.id === personId);
-        return {
-          ...data,
-          incoming: data.incoming.filter((p) => p.id !== personId),
-          friends: action === "accept" && person ? [...data.friends, { ...person, typeId: null }] : data.friends,
-        };
-      });
-    }
-    try {
-      await request(`/api/friend-requests/${encodeURIComponent(personId)}`, {
-        method: "POST",
-        body: JSON.stringify({ action }),
-      });
-      update((data) => ({ ...data, incoming: data.incoming.filter((person) => person.id !== personId) }));
-      await load();
-    } catch (error) {
-      setActionError((error as Error).message);
-    }
-  }
-
-  return { state, actionError, setActionError, setPhraseSettings, setName, setBirthDate, answerRequest };
+  return { state, actionError, setActionError, setPhraseSettings, setName, setBirthDate };
 }

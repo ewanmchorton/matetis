@@ -133,7 +133,7 @@ export function useTogether() {
 
   function invite(friendId: string, practiceId: string) {
     return run("/api/together/invitations", { friendId, practiceId }, (data) => {
-      const options = demoOptions(friendId);
+      const options = demoOptions(friendId, demoFriends);
       const friend = options.friends.find((item) => item.id === friendId);
       const practice = options.practices.find((item) => item.id === practiceId);
       if (!friend || !practice) return data;
@@ -147,6 +147,20 @@ export function useTogether() {
           practice,
           partner: { id: friend.id, name: friend.name, typeId: friend.typeId, isFriend: true },
         },
+      };
+    });
+  }
+
+  function answerRequest(personId: string, action: "accept" | "decline") {
+    return run(`/api/friend-requests/${encodeURIComponent(personId)}`, { action }, (data) => {
+      const person = data.incoming.find((entry) => entry.id === personId);
+      const friends = action === "accept" && person ? [...data.friends, { ...person, typeId: "t5" }] : data.friends;
+      return {
+        ...data,
+        friends,
+        hasFriends: friends.length > 0,
+        canInvite: friends.length > 0 && (!data.card || data.card.kind === "completed"),
+        incoming: data.incoming.filter((entry) => entry.id !== personId),
       };
     });
   }
@@ -168,13 +182,14 @@ export function useTogether() {
     }
   }
 
+  const demoFriends = state.status === "ready" && state.demo ? state.data.friends : undefined;
   const loadOptions = useCallback(
     (friendId?: string): Promise<InviteOptions> => {
-      if (demo) return Promise.resolve(demoOptions(friendId));
+      if (demo) return Promise.resolve(demoOptions(friendId, demoFriends));
       const query = friendId ? `?friendId=${encodeURIComponent(friendId)}` : "";
       return request<InviteOptions>(`/api/together/options${query}`);
     },
-    [demo],
+    [demo, demoFriends],
   );
 
   return {
@@ -191,6 +206,7 @@ export function useTogether() {
     support,
     invite,
     addFriend,
+    answerRequest,
     loadOptions,
   };
 }

@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import type { JointCard } from "@/entities/together/server";
+import { InviteFriendButton } from "@/features/friend-invite";
 import { InviteSheet } from "@/features/invite-practice";
 import { useScreenBackground } from "@/shared/lib/use-screen-background";
 import { typograph } from "@/shared/lib/typograph";
@@ -15,6 +16,7 @@ import { ScreenLayout } from "@/widgets/screen-layout";
 import { useTogether } from "../api/together-api";
 import { JointCardView } from "./joint-card";
 import { TogetherFeed, TogetherPeople } from "./together-feed";
+import { TogetherFriends } from "./together-friends";
 
 /** Почему сейчас нельзя предложить новую практику. */
 function inviteHint(card: JointCard | null): string | null {
@@ -90,6 +92,15 @@ function TogetherContent({ friendId }: { friendId?: string }) {
         </TextGlow>
       )}
 
+      {ready && (ready.incoming.length > 0 || ready.friends.length > 0) && (
+        <TogetherFriends
+          friends={ready.friends}
+          incoming={ready.incoming}
+          pending={together.pending}
+          onAnswer={(id, action) => void together.answerRequest(id, action)}
+        />
+      )}
+
       {ready?.card && (
         <JointCardView
           card={ready.card}
@@ -104,10 +115,6 @@ function TogetherContent({ friendId }: { friendId?: string }) {
         />
       )}
 
-      {ready && (ready.hasFriends || ready.feed.length > 0) && (
-        <TogetherFeed feed={ready.feed} pending={together.pending} onSupport={(id, on) => void together.support(id, on)} />
-      )}
-
       {ready?.hasFriends && (
         <div className="space-y-2">
           {hint && (
@@ -120,6 +127,12 @@ function TogetherContent({ friendId }: { friendId?: string }) {
           </Button>
         </div>
       )}
+
+      {ready && (ready.hasFriends || ready.feed.length > 0) && (
+        <TogetherFeed feed={ready.feed} pending={together.pending} onSupport={(id, on) => void together.support(id, on)} />
+      )}
+
+      {ready && <InviteFriendButton />}
 
       {ready && <TogetherPeople people={ready.people} demo={demo} />}
 
