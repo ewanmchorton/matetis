@@ -22,6 +22,7 @@ import { typograph } from "@/shared/lib/typograph";
 import { BackButton } from "@/shared/ui/back-button";
 import { Button } from "@/shared/ui/button";
 import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
+import { ContentParagraphs } from "@/shared/ui/content-paragraphs";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
@@ -147,7 +148,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       {practice?.videoUrl && <FullscreenVideo videoUrl={practice.videoUrl} title={`Смотреть «${practice.title}»`} />}
       {practice && reading && (
         <GlassCard className="bg-background/80">
-          <p className="type-body whitespace-pre-line text-foreground">{typograph(practice.body)}</p>
+          <ContentParagraphs text={practice.body} />
         </GlassCard>
       )}
       {practice && !reading && withAudio && (
@@ -169,7 +170,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       )}
       {practice && !reading && !withAudio && practice.body && (
         <GlassCard className="bg-background/80">
-          <p className="type-body text-foreground">{typograph(practice.body)}</p>
+          <PracticeText body={practice.body} />
         </GlassCard>
       )}
       {withNotes && (
@@ -200,7 +201,7 @@ function findPractice(program: Awaited<ReturnType<typeof loadMyProgram>>, practi
 /** Пронумерованные шаги – списком с отступом под номером, остальное – абзацем. */
 function PracticeText({ body }: { body: string }) {
   const steps = numberedSteps(body);
-  if (!steps) return <p className="type-body whitespace-pre-line text-foreground">{typograph(body)}</p>;
+  if (!steps) return <ContentParagraphs text={body} />;
   return (
     <ol className="list-decimal space-y-0 pl-6 type-body text-foreground marker:text-foreground">
       {steps.map((step) => (

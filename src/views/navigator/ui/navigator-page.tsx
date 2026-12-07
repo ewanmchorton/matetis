@@ -13,6 +13,7 @@ import { useContentRefresh } from "@/shared/lib/use-content-refresh";
 import { typograph } from "@/shared/lib/typograph";
 import { BackButton } from "@/shared/ui/back-button";
 import { Button } from "@/shared/ui/button";
+import { ContentParagraphs } from "@/shared/ui/content-paragraphs";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
 import { ScreenLayout } from "@/widgets/screen-layout";
@@ -31,18 +32,6 @@ function messageDate(givenOn: string) {
     timeZone: "UTC",
   });
   return `${dayMonth} ${year} года`;
-}
-
-function Paragraphs({ text }: { text: string }) {
-  return text
-    .split(/\n\s*\n|\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter(Boolean)
-    .map((paragraph, index) => (
-      <p key={index} className="type-body text-foreground">
-        {typograph(paragraph)}
-      </p>
-    ));
 }
 
 const partTitleClass = "font-display text-[26px] leading-[1.2] font-medium text-foreground";
@@ -110,16 +99,16 @@ export function NavigatorPage() {
                     {navigator.masterName} · {messageDate(navigator.givenOn)}
                   </p>
                 </div>
-                {navigator.intro && <Paragraphs text={navigator.intro} />}
+                {navigator.intro && <ContentParagraphs text={navigator.intro} />}
               </div>
             )}
             {navigator.parts.map((part, index) => (
               <div key={index} className="flex flex-col gap-4">
                 <h2 className={partTitleClass}>{typograph(part.title)}</h2>
-                <Paragraphs text={part.body} />
+                <ContentParagraphs text={part.body} />
               </div>
             ))}
-            {navigator.closing && <Paragraphs text={navigator.closing} />}
+            {navigator.closing && <ContentParagraphs text={navigator.closing} />}
             <button
               type="button"
               className="-my-3 min-h-11 self-start type-caption text-muted-foreground underline underline-offset-3"
@@ -134,7 +123,7 @@ export function NavigatorPage() {
               <p className="type-caption text-primary">
                 {navigator.newTask ? "Новое задание" : "Задание"} · день {navigator.cycleDay}
               </p>
-              <p className="type-body text-foreground">{typograph(navigator.task)}</p>
+              <ContentParagraphs text={navigator.task} />
             </GlassCard>
           )}
 

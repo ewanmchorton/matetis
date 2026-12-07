@@ -18,6 +18,7 @@ import { VideoCover } from "@/shared/ui/video-cover";
 import { VideoPlayMark } from "@/shared/ui/video-play-mark";
 import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
 import { BackButton } from "@/shared/ui/back-button";
+import { ContentParagraphs } from "@/shared/ui/content-paragraphs";
 import { useTabState } from "@/shared/lib/tab-memory";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
@@ -74,31 +75,6 @@ type View =
   | { name: "bookmarks" }
   | { name: "practice"; id: string; back: "home" | "practices" }
   | { name: "reader"; id: string };
-
-/** Абзацы и строки, которые начинаются с «•», – списком. */
-function Prose({ text }: { text: string }) {
-  return (
-    <div className="space-y-4">
-      {text.split("\n\n").map((block) => {
-        const lines = block.split("\n");
-        if (lines.every((line) => line.startsWith("• "))) {
-          return (
-            <ul key={block} className="list-disc space-y-1 pl-5 type-body text-foreground">
-              {lines.map((line) => (
-                <li key={line}>{typograph(line.slice(2))}</li>
-              ))}
-            </ul>
-          );
-        }
-        return (
-          <p key={block} className="type-body text-foreground">
-            {typograph(block)}
-          </p>
-        );
-      })}
-    </div>
-  );
-}
 
 function Cover({ title, note, imageSrc }: { title: string; note?: string; imageSrc?: string | null }) {
   return (
@@ -305,7 +281,7 @@ function ElementScreen({ elementId, imageSrc, onBack, page }: {
       )}
       {body?.trim() && (
         <GlassCard>
-          <Prose text={body} />
+          <ContentParagraphs text={body} />
         </GlassCard>
       )}
       {books.length > 0 && (
@@ -382,7 +358,7 @@ function PracticeScreen({
         <img src={appPath(imageUrl)} alt="" className="w-full rounded-2xl" />
       ) : null}
       <GlassCard className="bg-background/80">
-        <p className="type-body whitespace-pre-line text-foreground">{body ? typograph(body) : "Текст практики появится, когда его добавят."}</p>
+        <ContentParagraphs text={body || "Текст практики появится, когда его добавят."} />
       </GlassCard>
     </ScreenLayout>
   );
