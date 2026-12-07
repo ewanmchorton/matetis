@@ -209,22 +209,24 @@ function LibraryHome({
         </GlassCard>
       </section>
 
-      <section className="space-y-3" aria-label="Книги">
-        <PictureHeading>Книги</PictureHeading>
-        <GlassCard className="divide-y divide-foreground/10 p-0">
-          {books.slice(0, homePreview).map((book) => (
-            <LibraryRow
-              key={book.id}
-              icon="book"
-              title={book.title}
-              meta={`${book.author} – ${formatLabel[book.format]}`}
-              imageSrc={book.coverUrl}
-              onClick={() => onBook(book.id)}
-            />
-          ))}
-          <LibraryRow title="Все книги" onClick={onAllBooks} />
-        </GlassCard>
-      </section>
+      {books.length > 0 && (
+        <section className="space-y-3" aria-label="Книги">
+          <PictureHeading>Книги</PictureHeading>
+          <GlassCard className="divide-y divide-foreground/10 p-0">
+            {books.slice(0, homePreview).map((book) => (
+              <LibraryRow
+                key={book.id}
+                icon="book"
+                title={book.title}
+                meta={`${book.author} – ${formatLabel[book.format]}`}
+                imageSrc={book.coverUrl}
+                onClick={() => onBook(book.id)}
+              />
+            ))}
+            <LibraryRow title="Все книги" onClick={onAllBooks} />
+          </GlassCard>
+        </section>
+      )}
     </ScreenLayout>
   );
 }
