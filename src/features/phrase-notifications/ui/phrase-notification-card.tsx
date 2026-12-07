@@ -43,10 +43,10 @@ function PhraseDialog({ day, text }: { day: string; text: string }) {
   }
   return (
     <dialog ref={dialog} onClose={dismiss} aria-labelledby="phrase-title"
-      className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%-32px)] max-w-[410px] overflow-y-auto border-0 bg-transparent bg-[length:100%_100%] px-7 pt-12 pb-7 text-foreground backdrop:bg-black/35"
+      className="fixed inset-0 m-auto max-h-[85dvh] w-full max-w-[440px] overflow-y-auto border-0 bg-transparent bg-[length:100%_100%] px-[clamp(24px,8vw,36px)] pt-[clamp(48px,16vw,72px)] pb-[clamp(32px,10vw,44px)] text-foreground backdrop:bg-black/35"
       style={{ backgroundImage: `url("${appPath("/backgrounds/daily-phrase.webp")}")` }}>
-      <h2 id="phrase-title" className="type-title text-primary">Фраза дня</h2>
-      <div className="my-5 space-y-3 break-words" aria-live="polite">
+      <h2 id="phrase-title" tabIndex={-1} autoFocus className="type-title mx-2 text-primary outline-none">Фраза дня</h2>
+      <div className="mx-2 mt-6 mb-6 space-y-4 break-words" aria-live="polite">
         {phrase ? <>
           <blockquote className="type-body whitespace-pre-line">{phrase.text}</blockquote>
           {phrase.author && <p className="type-secondary text-primary">{phrase.author}</p>}
