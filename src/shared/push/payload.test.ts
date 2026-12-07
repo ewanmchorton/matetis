@@ -5,6 +5,15 @@ import { pushPayload } from "./payload";
 const base = "https://matetis.ru/app";
 
 describe("Текст уведомления для телефона", () => {
+  it("передаёт фразу с автором для открытия сразу после нажатия", () => {
+    const body = "«Счастье внутри»\nАвтор";
+    const payload = pushPayload({ title: "МАТЭТИС", topic: "phrase", body, url: "/program?phraseDay=2026-12-08" }, base);
+    const target = new URL(payload.notification.navigate);
+    expect(target.searchParams.get("phraseDay")).toBe("2026-12-08");
+    expect(Buffer.from(target.searchParams.get("quote")!, "base64url").toString("utf8")).toBe(body);
+    expect(payload.url).toBe(base + "/program?phraseDay=2026-12-08");
+  });
+
   it("iPhone показывает уведомление из самого сообщения, без служебного сценария", () => {
     const payload = pushPayload(
       { title: "МАТЭТИС", body: "Практика дня ждёт вас.", url: "/program" },

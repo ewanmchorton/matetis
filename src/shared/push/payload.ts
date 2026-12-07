@@ -5,7 +5,7 @@
 
 import { appPath } from "@/shared/config/app-path";
 
-export type PushContent = { title: string; body: string; url: string; icon?: string };
+export type PushContent = { title: string; body: string; url: string; icon?: string; topic?: string };
 
 type DeclarativeNotification = {
   title: string;
@@ -44,10 +44,14 @@ function absolute(base: string, path: string): string {
 export function pushPayload(message: PushContent, base: string): PushPayload {
   const url = absolute(base, message.url);
   const icon = absolute(base, message.icon || "icon-192.png");
+  const target = new URL(url);
+  if (message.topic === "phrase") {
+    target.searchParams.set("quote", Buffer.from(message.body, "utf8").toString("base64url"));
+  }
   const notification: DeclarativeNotification = {
     title: message.title,
     body: message.body,
-    navigate: url,
+    navigate: target.href,
     icon,
     lang: "ru",
     dir: "auto",
