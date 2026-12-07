@@ -34,25 +34,64 @@ export function useMyAccess(initial: MyAccess | null = null): MyAccessState {
   );
 
   useEffect(() => {
-    if (initial) return;
     if (isStaticPrototype) {
       // Адрес страницы известен только в браузере, поэтому демо выбираем здесь.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setState({ status: "ready", access: demoAccess() });
       return;
     }
-    const controller = new AbortController();
-    request<MyAccess>("/api/access", { signal: controller.signal })
-      .then((access) => {
-        if (!controller.signal.aborted) setState({ status: "ready", access });
-      })
-      .catch((error: RequestError) => {
-        if (controller.signal.aborted) return;
-        if (error.status === 401 && isDevelopment) return setState({ status: "ready", access: demoAccess() });
-        // Ошибка сети или не вошёл: экраны сами отправят на вход, доступ не открываем.
-        setState({ status: "signed-out" });
-      });
-    return () => controller.abort();
+    let controller: AbortController | undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    let current = initial;
+    function schedule(delay: number) {
+      clearTimeout(timer);
+      timer = setTimeout(refresh, Math.min(Math.max(delay, 500), 2_147_000_000));
+    }
+    function scheduleOpening() {
+      if (current?.status.kind === "scheduled") {
+        schedule(Date.parse(current.status.startsAt) - Date.now());
+      } else if (current && ["request", "expired", "none"].includes(current.status.kind)) {
+        schedule(60_000);
+      }
+    }
+    async function refresh() {
+      if (controller) return;
+      clearTimeout(timer);
+      const pending = new AbortController();
+      controller = pending;
+      try {
+        const access = await request<MyAccess>("/api/access", { signal: pending.signal });
+        if (pending.signal.aborted) return;
+        current = access;
+        setState({ status: "ready", access });
+        scheduleOpening();
+      } catch (cause) {
+        if (pending.signal.aborted) return;
+        if ((cause as RequestError).status === 401) {
+          current = null;
+          setState(isDevelopment ? { status: "ready", access: demoAccess() } : { status: "signed-out" });
+        } else {
+          schedule(10_000);
+        }
+      } finally {
+        controller = undefined;
+      }
+    }
+    function onReturn() {
+      if (document.visibilityState === "visible") void refresh();
+    }
+    if (initial) scheduleOpening();
+    else void refresh();
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("pageshow", onReturn);
+    window.addEventListener("online", onReturn);
+    return () => {
+      controller?.abort();
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("pageshow", onReturn);
+      window.removeEventListener("online", onReturn);
+    };
   }, [initial]);
 
   return state;

@@ -1,10 +1,13 @@
 // Сообщение человеку, когда администратор впервые открыл ему доступ.
 // Вход через Telegram – пишет бот. Вход по почте – письмо. Продление уже идущего доступа молчит.
+import { and, eq, gt, lte } from "drizzle-orm";
+
+import { isTelegramContact } from "@/shared/auth/contact";
 import { appPath } from "@/shared/config/app-path";
 import { routes } from "@/shared/config/routes";
 
 import { APP_NAME } from "@/shared/config/brand";
-import { db, user } from "@/shared/db";
+import { accessPeriod, db, user } from "@/shared/db";
 import { personByContact } from "@/shared/db/person-by-contact";
 import { sendEmail } from "@/shared/email/send-email";
 import { sendTelegramMessage } from "@/shared/telegram/bot-api";
@@ -42,5 +45,39 @@ export async function notifyAccessOpened(contact: string) {
     }
   } catch (error) {
     console.error("Сообщение об открытом доступе не отправлено", error);
+  }
+}
+
+/** Обрабатываем только наступившие и действующие периоды, по одному под блокировкой. */
+export async function sendScheduledOpenings(now = new Date()) {
+  const due = and(lte(accessPeriod.notifyAfter, now), lte(accessPeriod.startsAt, now), gt(accessPeriod.endsAt, now));
+  for (let count = 0; count < 100; count++) {
+    const found = await db.transaction(async (tx) => {
+      const [period] = await tx.select({ id: accessPeriod.id, contact: accessPeriod.contact })
+        .from(accessPeriod).where(due).orderBy(accessPeriod.notifyAfter).limit(1).for("update", { skipLocked: true });
+      if (!period) return false;
+      const text = "Доступ в приложение открыт";
+      let delivered = false;
+      try {
+        if (isTelegramContact(period.contact)) {
+          const [person] = await tx.select({ telegramId: user.telegramId }).from(user)
+            .where(personByContact(period.contact)).limit(1);
+          if (person?.telegramId) {
+            await sendTelegramMessage(Number(person.telegramId), text);
+            delivered = true;
+          }
+        } else {
+          await sendEmail({ to: period.contact, subject: text, text: text + "\n" + programLink() });
+          delivered = true;
+        }
+      } catch {
+        console.error("Не удалось отправить уведомление об открытии доступа", period.id);
+      }
+      await tx.update(accessPeriod).set({
+        notifyAfter: delivered ? null : new Date(now.getTime() + 10 * 60_000),
+      }).where(eq(accessPeriod.id, period.id));
+      return true;
+    });
+    if (!found) break;
   }
 }

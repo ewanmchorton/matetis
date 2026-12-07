@@ -21,6 +21,7 @@ export const accessPeriod = pgTable(
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     /** Сумма в евроцентах: 20 € = 2000. Пусто, если для срока нет цены: 12 месяцев и «до даты». */
+    notifyAfter: timestamp("notify_after", { withTimezone: true }),
     amountCents: integer("amount_cents"),
     currency: text("currency").notNull().default("EUR"),
     method: accessPaymentMethod("method").notNull().default("manual"),

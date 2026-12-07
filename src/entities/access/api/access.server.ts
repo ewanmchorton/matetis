@@ -470,7 +470,10 @@ export async function extendAccess(adminId: string, rawContact: unknown, input: 
     amountCents = input.amountCents;
   }
 
-  await db.insert(accessPeriod).values({ contact, startsAt, endsAt, amountCents, createdBy: adminId, createdAt: now });
+  await db.insert(accessPeriod).values({
+    contact, startsAt, endsAt, amountCents, createdBy: adminId, createdAt: now,
+    notifyAfter: scheduled ? startsAt : null,
+  });
   // «Одобрить» и повторное открытие после окончания. Продление идущего доступа – без сообщения.
   if (!scheduled && card.status.kind !== "active" && card.status.kind !== "staff") await notifyAccessOpened(contact);
   return cardOf(contact, now);

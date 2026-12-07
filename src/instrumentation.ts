@@ -19,6 +19,12 @@ export async function register() {
     await applyMigrationsOrExit();
   }
 
+  const { sendScheduledOpenings } = await import("@/entities/access/api/access-opened.server");
+  const checkOpenings = () =>
+    sendScheduledOpenings().catch(() => console.error("Ошибка проверки запланированных открытий доступа"));
+  setInterval(checkOpenings, 60_000).unref();
+  void checkOpenings();
+
   const { sendExpiringDigest } = await import("@/entities/access/server");
   const check = () =>
     sendExpiringDigest().catch((error: unknown) => console.error("Сводка о доступах не отправлена", error));

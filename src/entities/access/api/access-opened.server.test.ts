@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clearDatabase, createPerson, createTelegramPerson } from "../../../../tests/people";
 
+import { sendScheduledOpenings } from "./access-opened.server";
 import { closeAccess, extendAccess } from "./access.server";
 
 const sent = vi.hoisted(() => ({
@@ -80,4 +81,21 @@ describe("Сообщение об открытом доступе", () => {
     expect(sent.email).toEqual([]);
     expect(sent.telegram).toEqual([]);
   });
+});
+
+it("пишет в момент старта по Минску, пропускает отменённый период и повторную проверку", async () => {
+  const before = new Date("2026-12-07T20:59:59Z");
+  const start = new Date("2026-12-07T21:00:00Z");
+  await createTelegramPerson("Олег", "555", "oleg_tg");
+  for (const contact of ["@oleg_tg", "olga@example.ru", "cancel@example.ru"]) {
+    await extendAccess(admin, contact, { months: 1, startsOn: "2026-12-08" }, before);
+  }
+  await closeAccess(admin, "cancel@example.ru", before);
+  await sendScheduledOpenings(before);
+  expect(sent.telegram).toEqual([]);
+  expect(sent.email).toEqual([]);
+  await Promise.all([sendScheduledOpenings(start), sendScheduledOpenings(start)]);
+  await sendScheduledOpenings(start);
+  expect(sent.telegram).toEqual([{ chatId: 555, text: "Доступ в приложение открыт" }]);
+  expect(sent.email.map(({ to }) => to)).toEqual(["olga@example.ru"]);
 });
