@@ -1,3 +1,4 @@
+import { minskDay, minskMidnight, minskYearMonth } from "../model/calendar";
 import type { Element, ElementGuide, ElementId } from "../model/types";
 
 // Демо-данные. Прототип собран под стихию Воды (запуск программы – 1 декабря).
@@ -43,7 +44,7 @@ const elements: Element[] = [
     name: "Вода",
     genitive: "Воды",
     season: "Зима",
-    period: "1 декабря – конец февраля",
+    period: "1 декабря – 28 февраля",
     tone: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
     hasContent: true,
   },
@@ -82,14 +83,23 @@ const guides: ElementGuide[] = [
 /** Активная стихия в прототипе. С 1 декабря – Вода (см. period у элемента). */
 export const currentElementId: ElementId = "water";
 
-export function getElements(): Element[] {
-  return elements;
+function withWaterPeriod(element: Element, now: Date): Element {
+  if (element.id !== "water") return element;
+  const { year, month } = minskYearMonth(now);
+  const springYear = month === 12 ? year + 1 : year;
+  const lastDay = minskDay(new Date(minskMidnight(springYear, 3, 1).getTime() - 1));
+  return { ...element, period: `1 декабря – ${lastDay.slice(-2)} февраля` };
 }
 
-export function getElement(id: ElementId): Element {
+export function getElements(): Element[] {
+  const now = new Date();
+  return elements.map((element) => withWaterPeriod(element, now));
+}
+
+export function getElement(id: ElementId, now = new Date()): Element {
   const element = elements.find((e) => e.id === id);
   if (!element) throw new Error(`Unknown element: ${id}`);
-  return element;
+  return withWaterPeriod(element, now);
 }
 
 export function getCurrentElement(): Element {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { getElement } from "../api/element-api";
 import {
   backgroundAt,
   defaultMetalStart,
@@ -25,6 +26,12 @@ describe("Календарь стихий", () => {
     expect(elementAt(at("2027-05-31T12:00:00+03:00"), nov1)).toBe("wood");
     expect(elementAt(at("2027-06-01T00:00:00+03:00"), nov1)).toBe("fire");
     expect(elementAt(at("2027-08-31T23:00:00+03:00"), nov1)).toBe("fire");
+  });
+
+  it("подпись Воды показывает последний день февраля для этой зимы", () => {
+    expect(getElement("water", at("2026-12-10T12:00:00+03:00")).period).toBe("1 декабря – 28 февраля");
+    expect(getElement("water", at("2027-12-10T12:00:00+03:00")).period).toBe("1 декабря – 29 февраля");
+    expect(getElement("water", at("2028-02-29T12:00:00+03:00")).period).toBe("1 декабря – 29 февраля");
   });
 
   it("если день Металла не задан – Земля до 31 октября, с 1 ноября Металл", () => {
