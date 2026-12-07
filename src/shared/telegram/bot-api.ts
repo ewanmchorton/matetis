@@ -19,6 +19,6 @@ export async function callBotApi<T>(method: string, body: Record<string, unknown
   return data.result as T;
 }
 
-export function sendTelegramMessage(chatId: number, text: string) {
-  return callBotApi("sendMessage", { chat_id: chatId, text });
+export function sendTelegramMessage(chatId: number, text: string, options?: { silent: boolean }) {
+  return callBotApi("sendMessage", { chat_id: chatId, text, disable_notification: options?.silent });
 }

@@ -50,7 +50,10 @@ export async function notifyAccessOpened(contact: string) {
 
 /** Обрабатываем только наступившие и действующие периоды, по одному под блокировкой. */
 export async function sendScheduledOpenings(now = new Date()) {
-  const due = and(lte(accessPeriod.notifyAfter, now), lte(accessPeriod.startsAt, now), gt(accessPeriod.endsAt, now));
+  // Отложенный доступ начинается в полночь по Минску. Даже при перезапуске
+  // сервера сегодняшние сообщения ждут ещё три часа.
+  const latestOpening = new Date(now.getTime() - 3 * 60 * 60_000);
+  const due = and(lte(accessPeriod.notifyAfter, now), lte(accessPeriod.startsAt, latestOpening), gt(accessPeriod.endsAt, now));
   for (;;) {
     const found = await db.transaction(async (tx) => {
       const [period] = await tx.select({ id: accessPeriod.id, contact: accessPeriod.contact })
@@ -63,7 +66,7 @@ export async function sendScheduledOpenings(now = new Date()) {
           const [person] = await tx.select({ telegramId: user.telegramId }).from(user)
             .where(personByContact(period.contact)).limit(1);
           if (person?.telegramId) {
-            await sendTelegramMessage(Number(person.telegramId), text);
+            await sendTelegramMessage(Number(person.telegramId), text, { silent: true });
             delivered = true;
           }
         } else {

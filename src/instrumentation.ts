@@ -22,18 +22,18 @@ export async function register() {
   const { sendScheduledOpenings } = await import("@/entities/access/api/access-opened.server");
   const checkOpenings = () =>
     sendScheduledOpenings().catch(() => console.error("Ошибка проверки запланированных открытий доступа"));
-  // Полночь в Минске – 21:00 UTC. При перезапуске также догоняем пропущенную отправку.
-  function scheduleMidnight() {
+  // 03:00 в Минске – полночь UTC. При перезапуске также догоняем пропущенную отправку.
+  function scheduleAccessMessages() {
     const now = new Date();
     const next = new Date(now);
-    next.setUTCHours(21, 0, 0, 0);
+    next.setUTCHours(0, 0, 0, 0);
     if (next <= now) next.setUTCDate(next.getUTCDate() + 1);
     setTimeout(() => {
-      scheduleMidnight();
+      scheduleAccessMessages();
       void checkOpenings();
     }, next.getTime() - now.getTime()).unref();
   }
-  scheduleMidnight();
+  scheduleAccessMessages();
   void checkOpenings();
 
   const { sendExpiringDigest } = await import("@/entities/access/server");
