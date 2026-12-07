@@ -25,9 +25,9 @@ function inviteHint(card: JointCard | null): string | null {
     return "Сначала ответьте на карточку сверху.";
   }
   if (card.kind === "outgoing" || (card.kind === "monthly" && card.iAccepted)) {
-    return "Ждём ответа. Новую практику можно предложить после него.";
+    return "Ждём ответа.";
   }
-  if (card.kind === "active") return "Новую практику можно предложить, когда эта завершится.";
+  if (card.kind === "active") return "У вас уже идёт совместная практика.";
   return null;
 }
 
@@ -115,17 +115,10 @@ function TogetherContent({ friendId }: { friendId?: string }) {
         />
       )}
 
-      {ready?.hasFriends && (
-        <div className="space-y-2">
-          {hint && (
-            <TextGlow kind="text">
-              <p className="type-caption text-muted-foreground">{typograph(hint)}</p>
-            </TextGlow>
-          )}
-          <Button size="cta" disabled={!ready.canInvite || together.pending} onClick={() => setInviteOpen(true)}>
-            Предложить практику
-          </Button>
-        </div>
+      {ready?.canInvite && (
+        <Button size="cta" disabled={together.pending} onClick={() => setInviteOpen(true)}>
+          Предложить практику
+        </Button>
       )}
 
       {ready && (ready.hasFriends || ready.feed.length > 0) && (

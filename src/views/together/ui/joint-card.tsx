@@ -13,21 +13,6 @@ import { GlassCard } from "@/shared/ui/glass-card";
 const surface = "space-y-4 bg-background/86";
 const attention = "border-primary/20";
 
-const inMonth = [
-  "январе",
-  "феврале",
-  "марте",
-  "апреле",
-  "мае",
-  "июне",
-  "июле",
-  "августе",
-  "сентябре",
-  "октябре",
-  "ноябре",
-  "декабре",
-];
-
 /** «2026-11-21» → «21 ноября». */
 function dayMonth(isoDate: string) {
   return new Date(`${isoDate}T12:00:00Z`).toLocaleDateString("ru-RU", {
@@ -132,48 +117,44 @@ export function JointCardView({
     );
   }
 
-  if (card.kind === "outgoing") {
+  if (card.kind === "outgoing" || (card.kind === "monthly" && card.iAccepted)) {
     return (
-      <GlassCard className={surface} aria-label="Ждём ответа">
-        <Label>Ждём ответа</Label>
+      <GlassCard className="space-y-3 bg-background/86" aria-label="Ждём ответа">
         <h2 className="type-section">{typograph(card.practice.title)}</h2>
-        <p className="type-secondary text-muted-foreground">
-          {typograph(`Ждём, пока ${name} ответит.`)}
-        </p>
-        <Button size="cta" variant="outline" disabled={pending} onClick={onCancel}>
-          Отменить
-        </Button>
+        <div className="flex items-center gap-3">
+          <CompanionAvatar bare name={name} typeId={card.partner.typeId} className="size-11" />
+          <div>
+            <p className="type-block">{name}</p>
+            <p className="type-caption text-muted-foreground">Ждём ответа</p>
+          </div>
+        </div>
+        {card.kind === "outgoing" && (
+          <Button size="cta" variant="outline" disabled={pending} onClick={onCancel}>
+            Отменить
+          </Button>
+        )}
       </GlassCard>
     );
   }
 
   if (card.kind === "monthly") {
     return (
-      <GlassCard className={cn(surface, !card.iAccepted && attention)} aria-label="Предложение месяца">
+      <GlassCard className={cn(surface, attention)} aria-label="Предложение месяца">
         <Label>Предложение месяца</Label>
         <div className="flex items-center gap-3">
           <CompanionAvatar bare name={card.partner.name} typeId={card.partner.typeId} className="size-11" />
           <p className="type-block">{name}</p>
         </div>
-        <div className="space-y-1">
-          <h2 className="type-section">{typograph(card.practice.title)}</h2>
-          <p className="type-secondary text-muted-foreground">
-            {typograph(`В ${inMonth[new Date().getMonth()]} можно пройти эту практику вместе.`)}
-          </p>
-        </div>
+        <h2 className="type-section">{typograph(card.practice.title)}</h2>
         {friendButton}
-        {card.iAccepted ? (
-          <p className="type-secondary text-muted-foreground">{typograph(`Вы согласились. Ждём, пока ${name} ответит.`)}</p>
-        ) : (
-          <div className="flex gap-3">
-            <Button size="cta" className="flex-1" disabled={pending} onClick={() => onAnswer(true)}>
-              Давайте
-            </Button>
-            <Button size="cta" variant="outline" className="flex-1" disabled={pending} onClick={() => onAnswer(false)}>
-              Не в этот раз
-            </Button>
-          </div>
-        )}
+        <div className="flex gap-3">
+          <Button size="cta" className="flex-1" disabled={pending} onClick={() => onAnswer(true)}>
+            Давайте
+          </Button>
+          <Button size="cta" variant="outline" className="flex-1" disabled={pending} onClick={() => onAnswer(false)}>
+            Не в этот раз
+          </Button>
+        </div>
       </GlassCard>
     );
   }
