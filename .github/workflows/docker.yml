@@ -1,7 +1,6 @@
 name: Build server image
 
 # Образ приложения для сервера: ghcr.io/<владелец>/matetis.
-# Сервер сам проверяет новый образ раз в 5 минут и ставит его (deploy/auto-update, README.md, раздел «Сервер»).
 on:
   push:
     branches:

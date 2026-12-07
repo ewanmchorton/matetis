@@ -73,8 +73,7 @@ cp .env.example .env   # вписать пароли и ключи; для пр�
 docker compose up -d --build
 ```
 
-- Образ приложения собирает GitHub при каждой отправке в `main` (`.github/workflows/docker.yml`) и кладёт в `ghcr.io/ewanmchorton/matetis`. Сервер обновляется сам: таймер `matetis-update.timer` раз в 5 минут подтягивает файлы из GitHub и скачивает образ, а если образ новый – перезапускает приложение (`deploy/auto-update/`). Правка оказывается на сайте примерно через 10 минут после отправки: сборка и ожидание таймера. Что ставилось: `journalctl -u matetis-update --since today`. Обновить сразу: `systemctl start matetis-update`.
-- Установить таймер на новом сервере: `cp /opt/matetis/deploy/auto-update/matetis-update.{service,timer} /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now matetis-update.timer`.
+- GitHub собирает образ каждого коммита main. Чат «16 Обновления» выпускает выбранный образ по команде владельца. Порядок выпуска и отката описан в [docs/releases.md](docs/releases.md).
 - Корневой адрес `https://matetis.ru/` сразу открывает приложение по `/app/`. Лендинг и другие изменения главной страницы требуют явного согласования с владельцем проекта до реализации и публикации. Caddy отдаёт `robots.txt` и `sitemap.xml` из `public/site/`. На адресах приложения и админки выставляется `noindex`. На компьютере (`pnpm dev`) префикса нет.
 - Админка открывается по адресу `https://admin.домен/`. Это отдельный сайт, чтобы на Android можно было поставить второй значок. Старый адрес `/app/admin` на основном домене переводит туда. Вход и уведомления на новом адресе включают заново.
 - При запуске приложение само применяет новые миграции из `drizzle/`. Не получилось – приложение останавливается, причина в `docker compose logs app`.

@@ -1,0 +1,39 @@
+#!/bin/sh
+# Установка выбранного образа приложения. Конфигурация сервера выпускается отдельно.
+set -eu
+action=${1:-}
+sha=${2:-}
+case "$action" in check|adopt|apply) ;; *) echo 'Usage: matetis-release check|adopt|apply FULL_SHA' >&2; exit 2;; esac
+case "$sha" in ''|*[!0-9a-f]*) exit 2;; esac
+[ "${#sha}" -eq 40 ] && [ "$#" -eq 2 ] || exit 2
+cd /opt/matetis/deploy
+exec 9>/run/lock/matetis-release.lock
+flock -n 9 || { echo 'Другой выпуск уже выполняется' >&2; exit 1; }
+image="ghcr.io/ewanmchorton/matetis:$sha"
+docker pull -q "$image"
+target=$(docker image inspect -f '{{.Id}}' "$image")
+running_image() {
+  docker inspect -f '{{.Image}}' "$(docker compose ps -q app)"
+}
+previous=$(running_image)
+printf 'current=%s target=%s\n' "$previous" "$target"
+[ "$action" != check ] || exit 0
+if [ "$action" = adopt ] && [ "$previous" != "$target" ]; then
+  echo 'Действующий образ отличается. Привязка отменена.' >&2
+  exit 1
+fi
+# Сохраняем точный тег для следующих вызовов Compose и перезапуска сервера.
+grep -q '^APP_IMAGE=' .env || { echo 'В deploy/.env отсутствует APP_IMAGE' >&2; exit 1; }
+umask 077
+tmp=$(mktemp .env.release.XXXXXX)
+trap 'rm -f "$tmp"' EXIT
+sed "s|^APP_IMAGE=.*|APP_IMAGE=$image|" .env > "$tmp"
+chmod --reference=.env "$tmp"
+chown --reference=.env "$tmp"
+mv "$tmp" .env
+if [ "$previous" != "$target" ]; then
+  APP_IMAGE="$image" docker compose up -d --no-deps --no-build --pull never app
+fi
+[ "$(running_image)" = "$target" ]
+curl -fsS --retry 12 --retry-all-errors --retry-delay 2 --max-time 5 --resolve matetis.ru:443:127.0.0.1 https://matetis.ru/app/manifest.webmanifest | grep -q '"start_url"'
+printf '%s %s %s previous=%s\n' "$(date -u +%FT%TZ)" "$sha" "$target" "$previous" >> /var/log/matetis-releases.log
