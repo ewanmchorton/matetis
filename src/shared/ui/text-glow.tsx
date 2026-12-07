@@ -6,13 +6,13 @@ const compactGlow =
   "radial-gradient(farthest-side, rgb(250 247 242 / 0.6) 35%, rgb(250 247 242 / 0.30) 70%, transparent)";
 const textShadow = "0 0 4px rgb(250 247 242 / 0.95), 0 0 8px rgb(250 247 242 / 0.85)";
 
-/** У каждой строки заголовка своя дымка высотой с заглавную букву. */
+/** У каждой строки заголовка своя дымка от базовой линии до верха строчной буквы. */
 export function TitleGlow({ children }: { children: ReactNode }) {
   return (
     <span
       className="-mx-[7px] box-decoration-clone px-[7px] [-webkit-box-decoration-break:clone]"
       style={{
-        background: `${lineGlow} center / 100% calc(1cap - 1px) no-repeat`,
+        background: `${lineGlow} center calc(50% + (1cap - 1ex) / 2) / 100% calc(1ex - 1px) no-repeat`,
         textShadow: "0 0 2px rgb(250 247 242 / 0.95), 0 0 4px rgb(250 247 242 / 0.85)",
       }}
     >
