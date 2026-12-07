@@ -3,7 +3,7 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { PHRASE_MAX_LENGTH, type DailyPhraseDto } from "@/entities/daily-phrase";
+import { phraseFields, PHRASE_MAX_LENGTH, type DailyPhraseDto } from "@/entities/daily-phrase";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { previewPhrases } from "@/shared/demo/admin-preview";
@@ -13,13 +13,6 @@ import { Textarea } from "@/shared/ui/textarea";
 
 type ListState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; phrases: DailyPhraseDto[] };
 type PhraseFields = { text: string; author: string };
-
-function phraseFields(text: string): PhraseFields {
-  const line = text.lastIndexOf("\n");
-  if (line > 0) return { text: text.slice(0, line).trim(), author: text.slice(line + 1).trim() };
-  const old = /^(.*?)\s+\(([^()]+)\)$/.exec(text);
-  return old ? { text: old[1], author: old[2] } : { text, author: "" };
-}
 
 function PhraseForm({ initial, save, cancel }: {
   initial?: PhraseFields;

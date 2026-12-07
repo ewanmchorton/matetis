@@ -160,7 +160,7 @@ async function sendPhraseTo(person: Recipient, now: Date, random: () => number):
   const delivered = await sendPushToUser(person.id, {
     title: APP_NAME,
     body: phrase.text,
-    url: routes.program,
+    url: `${routes.program}?phraseDay=${day}`,
     topic: "phrase",
   });
   if (delivered === 0) return false;
@@ -169,4 +169,13 @@ async function sendPhraseTo(person: Recipient, now: Date, random: () => number):
     .set({ phraseId: phrase.id, sentAt: now })
     .where(and(eq(dailyPhraseDelivery.userId, person.id), eq(dailyPhraseDelivery.day, day), isNull(dailyPhraseDelivery.sentAt)));
   return true;
+}
+
+/** Фраза из уведомления за выбранный день для вошедшего человека. */
+export async function getDeliveredPhrase(userId: string, day: string) {
+  const [phrase] = await db.select({ text: dailyPhrase.text }).from(dailyPhraseDelivery)
+    .innerJoin(dailyPhrase, eq(dailyPhrase.id, dailyPhraseDelivery.phraseId))
+    .where(and(eq(dailyPhraseDelivery.userId, userId), eq(dailyPhraseDelivery.day, day))).limit(1);
+  if (!phrase) throw new AppError("phrase_not_found", "Эта фраза уже недоступна");
+  return phrase;
 }

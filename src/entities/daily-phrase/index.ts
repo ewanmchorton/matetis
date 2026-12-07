@@ -11,3 +11,10 @@ export type DailyPhraseDto = {
 
 /** Сколько знаков помещается в уведомление. Та же граница проверяется на сервере. */
 export const PHRASE_MAX_LENGTH = 300;
+
+export function phraseFields(text: string) {
+  const line = text.lastIndexOf("\n");
+  if (line > 0) return { text: text.slice(0, line).trim(), author: text.slice(line + 1).trim() };
+  const old = /^(.*?)\s+\(([^()]+)\)$/.exec(text);
+  return old ? { text: old[1], author: old[2] } : { text, author: "" };
+}
