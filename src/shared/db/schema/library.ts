@@ -48,3 +48,15 @@ export const libraryPractice = pgTable(
   },
   (table) => [check("library_practice_position", sql`${table.position} >= 1`)],
 );
+
+/** Книга для чтения. Файл лежит в private/library-books, обложка – в private/library-covers. */
+export const libraryBook = pgTable("library_book", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  author: text("author").notNull(),
+  format: text("format").$type<"pdf" | "djvu" | "epub" | "fb2">().notNull(),
+  fileName: text("file_name").notNull().unique(),
+  coverPath: text("cover_path"),
+}, (table) => [
+  check("library_book_format", sql`${table.format} in ('pdf', 'djvu', 'epub', 'fb2')`),
+]);

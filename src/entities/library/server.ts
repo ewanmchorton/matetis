@@ -1,5 +1,8 @@
 export {
   addRecommendation,
+  addLibraryBook,
+  deleteLibraryBook,
+  findLibraryBook,
   deleteLibraryPractice,
   deleteRecommendation,
   libraryCatalog,
@@ -7,6 +10,7 @@ export {
   listLibraryBooks,
   readLibraryCover,
   readPracticeAudio,
+  reorderLibraryPractices,
   saveBookCover,
   saveLibraryPractice,
   savePracticeAudio,

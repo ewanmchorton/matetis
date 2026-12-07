@@ -4,10 +4,10 @@ import { appPath } from "@/shared/config/app-path";
 import { useCallback, useEffect, useState } from "react";
 
 import type { ReadableBook } from "@/entities/library/model/readable-books";
-import { isStaticPrototype } from "@/shared/config/env";
 import { Button } from "@/shared/ui/button";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
+import { saveBook, savedBook } from "../lib/offline-books";
 import { FixedReader } from "./fixed-reader";
 import { FlowReader } from "./flow-reader";
 import { ReaderChrome, type ReaderJump, type ReaderStatus } from "./reader-chrome";
@@ -18,7 +18,7 @@ import { readMarks, sameMark, toggleMark, type ReaderMark } from "./reader-marks
  * Читалка без кнопок на странице. Середина листа открывает меню:
  * закладка, оглавление, размер, шрифт, режим и возврат к списку.
  */
-export function ReaderScreen({ book, onBack }: { book: ReadableBook; onBack: () => void }) {
+export function ReaderScreen({ book, onBack, offlineOnly = false }: { book: ReadableBook; onBack: () => void; offlineOnly?: boolean }) {
   const [data, setData] = useState<ArrayBuffer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chrome, setChrome] = useState(false);
@@ -28,6 +28,7 @@ export function ReaderScreen({ book, onBack }: { book: ReadableBook; onBack: () 
   const [marks, setMarks] = useState<ReaderMark[]>([]);
   const [status, setStatus] = useState<ReaderStatus | null>(null);
   const [jump, setJump] = useState<ReaderJump | null>(null);
+  const [download, setDownload] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const textBook = book.format === "epub" || book.format === "fb2";
 
   // Настройки и закладки лежат в браузере: читаем их после открытия книги.
@@ -46,26 +47,32 @@ export function ReaderScreen({ book, onBack }: { book: ReadableBook; onBack: () 
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setData(null);
     setError(null);
-    if (!book.published && isStaticPrototype) {
-      setError("На сайте для просмотра пока открывается только «Две жизни».");
-      return;
+    const url = appPath(`/api/library/books/${book.id}`);
+    const controller = new AbortController();
+    async function open() {
+      const local = await savedBook(book.id).catch(() => undefined);
+      if (local) {
+        const buffer = await local.arrayBuffer();
+        if (!cancel) {
+          setData(buffer);
+          setDownload("saved");
+        }
+        return;
+      }
+      if (offlineOnly) throw new Error("Книга больше не сохранена на устройстве.");
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error("Не удалось открыть файл книги.");
+      const buffer = await response.arrayBuffer();
+      if (!cancel) setData(buffer);
     }
-    const url = book.published ? appPath(`/${book.published}`) : appPath(`/api/library/books/${book.id}`);
-    void fetch(url)
-      .then(async (response) => {
-        if (!response.ok) throw new Error(String(response.status));
-        return response.arrayBuffer();
-      })
-      .then((buffer) => {
-        if (!cancel) setData(buffer);
-      })
-      .catch(() => {
-        if (!cancel) setError("Файл книги не найден на этом компьютере.");
-      });
+    void open().catch((reason: unknown) => {
+      if (!cancel) setError(reason instanceof Error ? reason.message : "Не удалось открыть книгу.");
+    });
     return () => {
       cancel = true;
+      controller.abort();
     };
-  }, [book.id, book.published]);
+  }, [book.id, offlineOnly]);
 
   const onStatus = useCallback((next: ReaderStatus) => {
     setStatus((current) => {
@@ -156,6 +163,21 @@ export function ReaderScreen({ book, onBack }: { book: ReadableBook; onBack: () 
             setChrome(false);
             setPanel("main");
           }}
+          downloadAction={!offlineOnly && (
+            <>
+              <Button
+                variant="outline"
+                disabled={download === "saving" || download === "saved"}
+                onClick={() => {
+                  setDownload("saving");
+                  void saveBook(book, data).then(() => setDownload("saved"), () => setDownload("failed"));
+                }}
+              >
+                {download === "saved" ? "Скачано" : download === "saving" ? "Скачиваем…" : "Скачать для офлайна"}
+              </Button>
+              {download === "failed" && <p role="alert" className="type-caption">Не удалось скачать книгу. Проверьте подключение и свободное место.</p>}
+            </>
+          )}
           onToggleMark={() => {
             if (!here) return;
             setMarks(toggleMark(book.id, here));

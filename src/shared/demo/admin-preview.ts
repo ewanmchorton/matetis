@@ -2,7 +2,6 @@
 // Тексты взяты из программы-примера и страницы Воды, люди – из прототипа «Вместе».
 import { accessStatsMonths } from "@/entities/access/model/months";
 import { getElementGuide, getElements, type ElementId } from "@/entities/element";
-import { readableBooks } from "@/entities/library/model/readable-books";
 import { getPersonType } from "@/entities/person-type";
 import { demoProgram } from "@/entities/program/model/demo-program";
 
@@ -43,21 +42,10 @@ export function previewElementPages() {
 
 export function previewLibraryPractices() {
   return [
-    { id: "welcome", title: "Приветственное видео", kind: "video" as const, body: "", videoUrl: null, hasAudio: false },
     { id: "cushion", title: "Золотая подушечка", kind: "audio" as const, body: "", videoUrl: null, hasAudio: false },
     { id: "sphere", title: "Техника Золотого Шара", kind: "audio" as const, body: "", videoUrl: null, hasAudio: false },
+    { id: "welcome", title: "Приветственное видео", kind: "video" as const, body: "", videoUrl: null, hasAudio: false },
   ];
-}
-
-export function previewReadableBooks() {
-  return readableBooks.map((book) => ({
-    id: book.id,
-    title: book.title,
-    author: book.author,
-    format: book.format,
-    ready: Boolean(book.published),
-    coverUrl: null as string | null,
-  }));
 }
 
 export function previewElementPictures() {

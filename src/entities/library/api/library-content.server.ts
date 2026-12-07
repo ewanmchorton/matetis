@@ -5,9 +5,9 @@ import path from "node:path";
 
 import { and, asc, eq, sql } from "drizzle-orm";
 
-import { bookById, readableBooks, type BookFormat } from "@/entities/library/model/readable-books";
+import { formatLabel, type BookFormat } from "@/entities/library/model/readable-books";
 import { assertStaff } from "@/shared/auth/assert-admin";
-import { db, elementRecommendation, libraryBookCover, libraryPractice, programVideo } from "@/shared/db";
+import { db, elementRecommendation, libraryBook, libraryPractice, programVideo } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
 const elementIds = ["wood", "fire", "earth", "metal", "water"] as const;
@@ -127,20 +127,66 @@ function coverFile(fileName: string) {
   return full;
 }
 
-/** Книги, которые уже лежат в библиотеке. Новые файлы сюда не добавляются этой функцией. */
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
+export async function findLibraryBook(id: string) {
+  if (!uuid.test(id)) return null;
+  const [book] = await db.select().from(libraryBook).where(eq(libraryBook.id, id)).limit(1);
+  return book ?? null;
+}
+
 export async function listLibraryBooks(): Promise<LibraryBookItem[]> {
-  const covers = await db.select().from(libraryBookCover);
-  const covered = new Map(covers.map((row) => [row.bookId, row.fileName]));
-  return Promise.all(
-    readableBooks.map(async (book) => ({
-      id: book.id,
-      title: book.title,
-      author: book.author,
-      format: book.format,
-      ready: await fileReady(book.file),
-      coverUrl: await coverAddress("book", book.id, covered.get(book.id)),
-    })),
-  );
+  const books = await db.select().from(libraryBook).orderBy(asc(libraryBook.title), asc(libraryBook.id));
+  return Promise.all(books.map(async ({ id, title, author, format, fileName, coverPath }) => ({
+    id, title, author, format,
+    ready: await fileReady(fileName),
+    coverUrl: await coverAddress("book", id, coverPath),
+  })));
+}
+
+export async function addLibraryBook(
+  viewerId: string,
+  input: { title: unknown; author: unknown; file: unknown; cover?: unknown },
+) {
+  await assertStaff(viewerId);
+  const title = text(input.title);
+  const author = text(input.author);
+  if (!title || !author) throw new AppError("empty_book", "Укажите название и автора");
+  const file = input.file;
+  if (!(file instanceof File) || !file.size) throw new AppError("empty_file", "Выберите файл книги");
+  if (file.size > 50 * 1024 * 1024) throw new AppError("file_too_big", "Книга больше 50 МБ");
+  const extension = file.name.split(".").at(-1)?.toLowerCase();
+  const format = Object.keys(formatLabel).find((key): key is BookFormat => key === extension);
+  if (!format) throw new AppError("invalid_file", "Выберите PDF, DJVU, EPUB или FB2");
+
+  const id = randomUUID();
+  const fileName = `${id}.${format}`;
+  const target = path.join(bookRoot, fileName);
+  let coverPath: string | null = null;
+  await mkdir(bookRoot, { recursive: true });
+  try {
+    await writeFile(target, Buffer.from(await file.arrayBuffer()), { flag: "wx" });
+    if (input.cover instanceof File && input.cover.size) coverPath = await writtenCover(input.cover, `book-${id}`);
+    await db.insert(libraryBook).values({ id, title, author, format, fileName, coverPath });
+  } catch (error) {
+    await removeBookFiles(fileName, coverPath);
+    throw error;
+  }
+  return libraryCatalog();
+}
+
+async function removeBookFiles(fileName: string, coverPath: string | null) {
+  await rm(path.join(bookRoot, fileName), { force: true }).catch(console.error);
+  const cover = coverPath && coverFile(coverPath);
+  if (cover) await rm(cover, { force: true }).catch(console.error);
+}
+
+export async function deleteLibraryBook(viewerId: string, id: unknown) {
+  await assertStaff(viewerId);
+  if (typeof id !== "string" || !uuid.test(id)) throw new AppError("not_found", "Книга не найдена");
+  const [book] = await db.delete(libraryBook).where(eq(libraryBook.id, id)).returning();
+  if (book) await removeBookFiles(book.fileName, book.coverPath);
+  return libraryCatalog();
 }
 
 /** Страницы стихий, практики и книги. Для админки и для экрана библиотеки. */
@@ -148,7 +194,7 @@ export async function libraryCatalog() {
   const [videos, recommendations, practices, books] = await Promise.all([
     db.select().from(programVideo),
     db.select().from(elementRecommendation).orderBy(asc(elementRecommendation.position)),
-    db.select().from(libraryPractice).orderBy(asc(libraryPractice.position)),
+    db.select().from(libraryPractice).orderBy(asc(libraryPractice.position), asc(libraryPractice.id)),
     listLibraryBooks(),
   ]);
   const elements: LibraryElementPage[] = await Promise.all(elementIds.map(async (id) => {
@@ -170,26 +216,28 @@ export async function libraryCatalog() {
     };
   }));
   const welcome = videos.find((item) => item.slot === "welcome");
-  const practiceItems: LibraryPracticeItem[] = [
-    {
-      id: "welcome",
-      title: "Приветственное видео",
-      kind: "video",
-      body: welcome?.body ?? "",
-      videoUrl: welcome?.videoUrl ?? null,
-      hasAudio: false,
-    },
-    ...practices.map((item) => ({
-      id: item.id,
-      title: item.title,
-      kind: item.kind,
-      body: item.body,
-      videoUrl: item.videoUrl,
-      hasAudio: Boolean(item.audioPath),
-      audioVersion: item.audioPath ?? undefined,
-      imageUrl: item.kind === "text" && item.imagePath ? `/api/library/practice-image/${item.id}?v=${encodeURIComponent(item.imagePath)}` : undefined,
-    })),
-  ];
+  const practiceItems: LibraryPracticeItem[] = practices.map((item) => ({
+    id: item.id,
+    title: item.title,
+    kind: item.kind,
+    body: item.body,
+    videoUrl: item.videoUrl,
+    hasAudio: Boolean(item.audioPath),
+    audioVersion: item.audioPath ?? undefined,
+    imageUrl: item.kind === "text" && item.imagePath ? `/api/library/practice-image/${item.id}?v=${encodeURIComponent(item.imagePath)}` : undefined,
+  }));
+  const welcomePosition = welcome?.libraryPosition;
+  const welcomeIndex = welcomePosition == null
+    ? practiceItems.length
+    : practices.filter((item) => item.position < welcomePosition).length;
+  practiceItems.splice(welcomeIndex, 0, {
+    id: "welcome",
+    title: "Приветственное видео",
+    kind: "video",
+    body: welcome?.body ?? "",
+    videoUrl: welcome?.videoUrl ?? null,
+    hasAudio: false,
+  });
   return { elements, practices: practiceItems, books };
 }
 
@@ -266,19 +314,24 @@ export async function saveRecommendationCover(viewerId: string, input: { id: unk
 /** Обложка книги в разделе «Книги». Новая картинка заменяет прежнюю. */
 export async function saveBookCover(viewerId: string, input: { id: unknown; file: unknown }) {
   await assertStaff(viewerId);
-  const book = typeof input.id === "string" ? bookById(input.id) : undefined;
+  const book = typeof input.id === "string" ? await findLibraryBook(input.id) : null;
   if (!book) throw new AppError("not_found", "Книга не найдена");
-  const fileName = await writtenCover(input.file, `book-${book.id}`);
-  const [previous] = await db.select().from(libraryBookCover).where(eq(libraryBookCover.bookId, book.id)).limit(1);
-  if (previous) {
-    await db.update(libraryBookCover).set({ fileName }).where(eq(libraryBookCover.bookId, book.id));
-    if (previous.fileName !== fileName) {
-      const old = coverFile(previous.fileName);
-      if (old) await rm(old, { force: true });
-    }
-  } else {
-    await db.insert(libraryBookCover).values({ bookId: book.id, fileName });
+  const fileName = await writtenCover(input.file, `book-${book.id}-${randomUUID()}`);
+  let previous: string | null;
+  try {
+    previous = await db.transaction(async (tx) => {
+      const match = eq(libraryBook.id, book.id);
+      const [row] = await tx.select({ coverPath: libraryBook.coverPath }).from(libraryBook).where(match).for("update");
+      if (!row) throw new AppError("not_found", "Книга не найдена");
+      await tx.update(libraryBook).set({ coverPath: fileName }).where(match);
+      return row.coverPath;
+    });
+  } catch (error) {
+    await rm(path.join(coverRoot, fileName), { force: true }).catch(console.error);
+    throw error;
   }
+  const old = previous && coverFile(previous);
+  if (old) await rm(old, { force: true }).catch(console.error);
   return libraryCatalog();
 }
 
@@ -294,8 +347,7 @@ export async function readLibraryCover(kind: string, id: string): Promise<{ data
             .limit(1)
         )[0]?.coverPath
       : kind === "book"
-        ? (await db.select({ fileName: libraryBookCover.fileName }).from(libraryBookCover).where(eq(libraryBookCover.bookId, id)).limit(1))[0]
-            ?.fileName
+        ? (await findLibraryBook(id))?.coverPath
         : null;
   if (!fileName) return null;
   const full = coverFile(fileName);
@@ -306,6 +358,31 @@ export async function readLibraryCover(kind: string, id: string): Promise<{ data
   } catch {
     return null;
   }
+}
+
+export async function reorderLibraryPractices(viewerId: string, ids: unknown) {
+  await assertStaff(viewerId);
+  if (!Array.isArray(ids) || ids.length > 32767 || ids.some((id) => typeof id !== "string") ||
+      !ids.includes("welcome") || new Set(ids).size !== ids.length) {
+    throw new AppError("invalid_order", "Не удалось сохранить порядок практик");
+  }
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`lock table ${libraryPractice} in share row exclusive mode`);
+    const rows = await tx.select({ id: libraryPractice.id }).from(libraryPractice);
+    const currentIds = new Set(rows.map(({ id }) => id));
+    if (ids.length !== rows.length + 1 || ids.some((id) => id !== "welcome" && !currentIds.has(id))) {
+      throw new AppError("invalid_order", "Список практик изменился. Обновите страницу");
+    }
+    for (const [index, id] of ids.entries()) {
+      if (id === "welcome") continue;
+      await tx.update(libraryPractice).set({ position: index + 1 }).where(eq(libraryPractice.id, id));
+    }
+    // Пустая позиция оставляет приветствие последним и для новых практик.
+    const position = ids.at(-1) === "welcome" ? null : ids.indexOf("welcome") + 1;
+    await tx.insert(programVideo).values({ slot: "welcome", libraryPosition: position })
+      .onConflictDoUpdate({ target: programVideo.slot, set: { libraryPosition: position } });
+  });
+  return libraryCatalog();
 }
 
 export async function saveLibraryPractice(
@@ -343,6 +420,7 @@ export async function saveLibraryPractice(
         await tx.update(libraryPractice).set({ title, body, kind, videoUrl, imagePath: nextImage }).where(match);
         return nextImage !== row.imagePath ? row.imagePath : null;
       }
+      await tx.execute(sql`lock table ${libraryPractice} in share row exclusive mode`);
       const [max] = await tx.select({ value: sql<number>`coalesce(max(${libraryPractice.position}), 0)` }).from(libraryPractice);
       await tx.insert(libraryPractice).values({ title, body, kind, videoUrl, imagePath, position: Number(max?.value ?? 0) + 1 });
       return null;

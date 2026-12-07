@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Bookmark, BookOpen, ChevronRight, Headphones, Video } from "lucide-react";
 
 import { currentElementId, getElement, getElementGuide, type ElementId } from "@/entities/element";
-import { formatLabel, readableBooks } from "@/entities/library/model/readable-books";
+import { formatLabel, type ReadableBook } from "@/entities/library/model/readable-books";
 import { request, type RequestError } from "@/shared/api/request";
 import { useContentRefresh } from "@/shared/lib/use-content-refresh";
 import { routes } from "@/shared/config/routes";
@@ -32,6 +32,7 @@ import { ReaderScreen } from "./reader-screen";
 export type LibraryPictures = { elementId: ElementId; main: { url: string } | null; element: { url: string } | null; practice: { url: string }[] };
 
 type PracticeKind = "video" | "audio" | "text";
+type LibraryBook = ReadableBook & { coverUrl: string | null };
 type PracticeRow = { id: string; title: string; kind: PracticeKind };
 
 export type LibraryCatalog = {
@@ -43,13 +44,15 @@ export type LibraryCatalog = {
     films: { id: string; title: string; year: number | null; coverUrl: string | null }[];
   }[];
   practices: { id: string; title: string; kind: PracticeKind; imageUrl?: string; body: string; videoUrl: string | null; hasAudio: boolean; audioVersion?: string }[];
-  books: { id: string; coverUrl: string | null }[];
+  books: LibraryBook[];
 };
 const libraryPractices = [
   { id: "cushion", title: "Золотая подушечка", kind: "audio" as const },
   { id: "sphere", title: "Техника Золотого Шара", kind: "audio" as const },
   { id: "welcome", title: "Приветственное видео", kind: "video" as const },
 ];
+
+const emptyBooks: LibraryBook[] = [];
 
 const kindLabel = { audio: "Аудио", video: "Видео", text: "Текст" };
 
@@ -156,7 +159,7 @@ function LibraryHome({
   onBook,
   onAllBooks,
   practices = libraryPractices,
-  bookCovers = {},
+  books,
 }: {
   elementId: ElementId;
   imageSrc?: string;
@@ -167,7 +170,7 @@ function LibraryHome({
   onBook: (id: string) => void;
   onAllBooks: () => void;
   practices?: PracticeRow[];
-  bookCovers?: Record<string, string>;
+  books: LibraryBook[];
 }) {
   const element = getElement(elementId);
 
@@ -209,13 +212,13 @@ function LibraryHome({
       <section className="space-y-3" aria-label="Книги">
         <PictureHeading>Книги</PictureHeading>
         <GlassCard className="divide-y divide-foreground/10 p-0">
-          {readableBooks.slice(0, homePreview).map((book) => (
+          {books.slice(0, homePreview).map((book) => (
             <LibraryRow
               key={book.id}
               icon="book"
               title={book.title}
               meta={`${book.author} – ${formatLabel[book.format]}`}
-              imageSrc={bookCovers[book.id]}
+              imageSrc={book.coverUrl}
               onClick={() => onBook(book.id)}
             />
           ))}
@@ -336,11 +339,6 @@ function PracticeScreen({
       variant="page"
       background={practiceBackground}
       imageSrc={backgroundUrl}
-      beforeTitle={
-        <TextGlow kind="text">
-          <p className="type-caption text-muted-foreground">{kindLabel[kind]}</p>
-        </TextGlow>
-      }
       title={title}
       clearNav
       actions={<BackButton onClick={onBack} />}
@@ -396,13 +394,13 @@ function PracticeList({
   );
 }
 
-function savedMarks() {
-  return readableBooks.flatMap((book) =>
+function savedMarks(books: LibraryBook[]) {
+  return books.flatMap((book) =>
     [...readMarks(book.id)].reverse().map((mark) => ({ book, mark })),
   );
 }
 
-function markLabel(format: (typeof readableBooks)[number]["format"], mark: ReaderMark) {
+function markLabel(format: ReadableBook["format"], mark: ReaderMark) {
   const name = format === "epub" || format === "fb2" ? "Лист" : "Страница";
   return `${name} ${mark.page}`;
 }
@@ -411,12 +409,12 @@ function BookList({
   onBack,
   onOpen,
   onBookmarks,
-  bookCovers = {},
+  books,
 }: {
   onBack: () => void;
   onOpen: (id: string) => void;
   onBookmarks: () => void;
-  bookCovers?: Record<string, string>;
+  books: LibraryBook[];
 }) {
   return (
     <ScreenLayout
@@ -436,14 +434,16 @@ function BookList({
       }
       actions={<BackButton onClick={onBack} />}
     >
+      <a className="type-button text-primary" href={appPath("/offline-books/")}>Скачанные книги</a>
+      {books.length === 0 && <GlassCard><p>Книг пока нет.</p></GlassCard>}
       <GlassCard className="divide-y divide-foreground/10 p-0">
-        {readableBooks.map((book) => (
+        {books.map((book) => (
           <LibraryRow
             key={book.id}
             icon="book"
             title={book.title}
             meta={`${book.author} – ${formatLabel[book.format]}`}
-            imageSrc={bookCovers[book.id]}
+            imageSrc={book.coverUrl}
             onClick={() => onOpen(book.id)}
           />
         ))}
@@ -452,14 +452,14 @@ function BookList({
   );
 }
 
-function BookmarkScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (id: string, mark: ReaderMark) => void }) {
+function BookmarkScreen({ books, onBack, onOpen }: { books: LibraryBook[]; onBack: () => void; onOpen: (id: string, mark: ReaderMark) => void }) {
   const [marks, setMarks] = useState<ReturnType<typeof savedMarks>>([]);
 
   useEffect(() => {
     // Закладки лежат в браузере, на сервере их нет.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMarks(savedMarks());
-  }, []);
+    setMarks(savedMarks(books));
+  }, [books]);
 
   return (
     <ScreenLayout
@@ -546,12 +546,10 @@ export function LibraryContent({ pictures, catalog, elementFrom }: {
   const elementId = pictures?.elementId ?? currentElementId;
   const elementPage = catalog?.elements.find((item) => item.id === elementId) ?? null;
   const elementBackground = pictures?.element?.url ?? pictures?.main?.url;
-  const bookCovers = Object.fromEntries(
-    (catalog?.books ?? []).flatMap((book) => (book.coverUrl ? [[book.id, book.coverUrl] as const] : [])),
-  );
+  const books = catalog?.books ?? emptyBooks;
 
   if (view.name === "reader") {
-    const book = readableBooks.find((item) => item.id === view.id);
+    const book = books.find((item) => item.id === view.id);
     if (!book) return null;
     return <ReaderScreen book={book} onBack={() => setView({ name: "books" })} />;
   }
@@ -580,13 +578,14 @@ export function LibraryContent({ pictures, catalog, elementFrom }: {
         onBack={() => setView({ name: "home" })}
         onOpen={(id) => setView({ name: "reader", id })}
         onBookmarks={() => setView({ name: "bookmarks" })}
-        bookCovers={bookCovers}
+        books={books}
       />
     );
   }
   if (view.name === "bookmarks") {
     return (
       <BookmarkScreen
+        books={books}
         onBack={() => setView({ name: "books" })}
         onOpen={(id, mark) => {
           writePlace(id, mark);
@@ -630,7 +629,7 @@ export function LibraryContent({ pictures, catalog, elementFrom }: {
       onBook={(id) => setView({ name: "reader", id })}
       onAllBooks={() => setView({ name: "books" })}
       practices={practices}
-      bookCovers={bookCovers}
+      books={books}
     />
   );
 }

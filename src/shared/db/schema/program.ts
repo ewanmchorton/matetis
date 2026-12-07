@@ -277,6 +277,7 @@ export const programVideo = pgTable(
   "program_video",
   {
     slot: text("slot").primaryKey(),
+    libraryPosition: smallint("library_position"),
     videoUrl: text("video_url"),
     body: text("body").notNull().default(""),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

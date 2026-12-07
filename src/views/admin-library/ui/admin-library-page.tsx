@@ -8,7 +8,7 @@ import { getElement, getElements, type ElementId } from "@/entities/element";
 import { formatLabel, type BookFormat } from "@/entities/library/model/readable-books";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
-import { previewElementPages, previewLibraryPractices, previewReadableBooks } from "@/shared/demo/admin-preview";
+import { previewElementPages, previewLibraryPractices } from "@/shared/demo/admin-preview";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -50,12 +50,14 @@ export function AdminLibraryPage() {
   const [chapter, setChapter] = useState<Chapter>("elements");
   const [catalog, setCatalog] = useState<Catalog | null>(
     isStaticPrototype
-      ? { elements: previewElementPages(), practices: previewLibraryPractices(), books: previewReadableBooks() }
+      ? { elements: previewElementPages(), practices: previewLibraryPractices(), books: [] }
       : null,
   );
   const [error, setError] = useState<string | null>(null);
   const [elementId, setElementId] = useState<ElementId | null>("water");
   const [openPractice, setOpenPractice] = useState<string | null>(null);
+  const [movingPractice, setMovingPractice] = useState(false);
+  const [savingBook, setSavingBook] = useState(false);
   const [addingPractice, setAddingPractice] = useState(false);
 
   const load = useCallback(() => {
@@ -99,6 +101,38 @@ export function AdminLibraryPage() {
       setOpenPractice(null);
     } catch (taskError) {
       setError((taskError as Error).message);
+    }
+  }
+
+  async function movePractice(practices: Practice[], index: number, step: number) {
+    const ids = practices.map(({ id }) => id);
+    const target = index + step;
+    if (target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    setMovingPractice(true);
+    try {
+      await run(() => request<Catalog>("/api/admin/library/practices", {
+        method: "PATCH",
+        body: JSON.stringify({ ids }),
+      }));
+    } finally {
+      setMovingPractice(false);
+    }
+  }
+
+  async function addBook(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const body = new FormData(form);
+    setSavingBook(true);
+    try {
+      await run(async () => {
+        const updated = await request<Catalog>("/api/admin/library/books", { method: "POST", body });
+        form.reset();
+        return updated;
+      });
+    } finally {
+      setSavingBook(false);
     }
   }
 
@@ -184,7 +218,7 @@ export function AdminLibraryPage() {
                     </Button>
                   )}
                 </div>
-                {catalog.practices.map((practice) => (
+                {catalog.practices.map((practice, index) => (
                   <div key={practice.id} className="rounded-xl border p-3">
                     <div className="flex items-center gap-2">
                       <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpenPractice(openPractice === practice.id ? null : practice.id)}>
@@ -194,6 +228,16 @@ export function AdminLibraryPage() {
                           {practice.kind === "audio" ? (practice.hasAudio ? " · файл есть" : " · файла ещё нет") : ""}
                         </span>
                       </button>
+                      <div className="flex flex-wrap gap-1">
+                        <Button variant="ghost" type="button" disabled={movingPractice || index === 0}
+                          aria-label={`Выше: ${practice.title}`} onClick={() => void movePractice(catalog.practices, index, -1)}>
+                          Выше
+                        </Button>
+                        <Button variant="ghost" type="button" disabled={movingPractice || index === catalog.practices.length - 1}
+                          aria-label={`Ниже: ${practice.title}`} onClick={() => void movePractice(catalog.practices, index, 1)}>
+                          Ниже
+                        </Button>
+                      </div>
                       {practice.id !== "welcome" && (
                         <Button
                           variant="ghost"
@@ -236,23 +280,39 @@ export function AdminLibraryPage() {
               </div>
             )}
       {chapter === "books" && (
-        <ul className="divide-y overflow-hidden rounded-2xl border bg-background">
-          {catalog.books.map((book) => (
-            <li key={book.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{book.title}</span>
-                <span className="block text-sm text-muted-foreground">
-                  {book.author} · {formatLabel[book.format]} · {book.ready ? "файл на месте" : "файла нет на компьютере"}
+        <div className="space-y-4">
+          <form className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2" onSubmit={(event) => void addBook(event)}>
+            <Label className="grid gap-2">Название<Input name="title" required /></Label>
+            <Label className="grid gap-2">Автор<Input name="author" required /></Label>
+            <Label className="grid gap-2">Файл книги до 50 МБ<Input name="file" type="file" accept=".pdf,.djvu,.epub,.fb2" required /></Label>
+            <Label className="grid gap-2">Обложка по желанию<Input name="cover" type="file" accept="image/jpeg,image/png,image/webp" /></Label>
+            <Button type="submit" disabled={savingBook}>{savingBook ? "Загружаем…" : "Добавить книгу"}</Button>
+          </form>
+          {catalog.books.length === 0 && <p className="text-sm text-muted-foreground">Книг пока нет.</p>}
+          <ul className="divide-y overflow-hidden rounded-2xl border bg-background">
+            {catalog.books.map((book) => (
+              <li key={book.id} className="flex items-center gap-3 px-4 py-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{book.title}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {book.author} · {formatLabel[book.format]} · {book.ready ? "файл на месте" : "файла нет на компьютере"}
+                  </span>
                 </span>
-              </span>
-              <CoverControl
-                label={`Обложка «${book.title}»`}
-                imageUrl={book.coverUrl}
-                onFile={(file) => void run(() => uploadBookCover(book.id, file))}
-              />
-            </li>
-          ))}
-        </ul>
+                <CoverControl
+                  label={`Обложка «${book.title}»`}
+                  imageUrl={book.coverUrl}
+                  onFile={(file) => void run(() => uploadBookCover(book.id, file))}
+                />
+                <Button variant="ghost" type="button" aria-label={`Удалить «${book.title}»`} onClick={() => {
+                  if (!window.confirm(`Удалить «${book.title}» из библиотеки?`)) return;
+                  void run(() => request<Catalog>("/api/admin/library/books", { method: "DELETE", body: JSON.stringify({ id: book.id }) }));
+                }}>
+                  Удалить
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

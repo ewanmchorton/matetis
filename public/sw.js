@@ -13,7 +13,9 @@ const BACKGROUND_LIMIT = 64;
 // Старые версии вытесняются: храним не больше SCRIPT_LIMIT файлов.
 const SCRIPT_CACHE = "matetis-scripts-v1";
 const SCRIPT_LIMIT = 300;
-const CACHES = [IMAGE_CACHE, SCRIPT_CACHE];
+const OFFLINE_READER_CACHE = "matetis-offline-reader-v1";
+const OFFLINE_BOOK_CACHE = "matetis-offline-books-v1";
+const CACHES = [IMAGE_CACHE, SCRIPT_CACHE, OFFLINE_READER_CACHE, OFFLINE_BOOK_CACHE];
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -75,7 +77,8 @@ async function freshImageOrOffline(event) {
   try {
     response = await fetch(event.request, { cache: "no-cache" });
   } catch (error) {
-    const saved = await cache.match(event.request);
+    const saved = await cache.match(event.request) ??
+      await (await caches.open(OFFLINE_READER_CACHE)).match(event.request, { ignoreSearch: versionedBackground });
     if (!saved) throw error;
     return saved;
   }
@@ -89,12 +92,37 @@ async function freshImageOrOffline(event) {
   return response;
 }
 
-// Обработчик нужен ещё и для того, чтобы сайт можно было поставить на экран «Домой».
-// Страницы и запросы к серверу не перехватываем: иначе в разработке админка зависает на «Загружаем…»,
-// потому что служебный сценарий встаёт между страницей и сервером.
+// Для запуска без сети используем только публичную оболочку читалки.
+async function navigationOrOfflineBooks(request, offlineUrl, isReaderPage) {
+  try {
+    return await fetch(request);
+  } catch (error) {
+    const saved = await (await caches.open(OFFLINE_READER_CACHE)).match(offlineUrl);
+    if (!saved) throw error;
+    return isReaderPage ? saved : Response.redirect(offlineUrl);
+  }
+}
+
+async function readerAssetOrFetch(event) {
+  const saved = await (await caches.open(OFFLINE_READER_CACHE)).match(event.request);
+  if (saved) return saved;
+  return isAppScript(event.request) ? savedScriptOrFetch(event) : fetch(event.request);
+}
+
 self.addEventListener("fetch", (event) => {
-  if (isDesignImage(event.request)) event.respondWith(freshImageOrOffline(event));
-  else if (isAppScript(event.request)) event.respondWith(savedScriptOrFetch(event));
+  const { request } = event;
+  const url = new URL(request.url);
+  const scope = new URL(self.registration.scope);
+  if (request.method !== "GET" || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  const route = url.pathname.slice(scope.pathname.length).replace(/\/$/, "");
+  const offlineUrl = new URL("offline-books/", scope);
+  if (request.mode === "navigate" && ["", "program", "library", "offline-books"].includes(route)) {
+    event.respondWith(navigationOrOfflineBooks(request, offlineUrl, route === "offline-books"));
+  } else if (isDesignImage(request)) {
+    event.respondWith(freshImageOrOffline(event));
+  } else if (route.startsWith("_next/static/") || route.startsWith("vendor/")) {
+    event.respondWith(readerAssetOrFetch(event));
+  }
 });
 
 // Уведомления главного приложения и админки. Какое приложение их покажет, решает подписка устройства.

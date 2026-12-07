@@ -144,6 +144,7 @@ export function ReaderChrome({
   onBack,
   onJump,
   onToggleMark,
+  downloadAction,
   onClose,
 }: {
   title: string;
@@ -161,6 +162,7 @@ export function ReaderChrome({
   onBack: () => void;
   onJump: (target: { page: number; slice: number }) => void;
   onToggleMark: () => void;
+  downloadAction?: ReactNode;
   onClose: () => void;
 }) {
   const sizeIndex = Math.max(0, readerSizes.indexOf(look.size));
@@ -202,6 +204,7 @@ export function ReaderChrome({
                   <SlidersHorizontal className="size-6" strokeWidth={1.75} aria-hidden />
                 </ToolButton>
               </div>
+              {downloadAction && <div className="mt-3 space-y-2">{downloadAction}</div>}
             </>
           )}
 
