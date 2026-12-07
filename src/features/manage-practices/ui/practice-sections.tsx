@@ -128,11 +128,9 @@ export function PracticeSections({ frequency }: { frequency: Frequency }) {
     isStaticPrototype ? previewSectionPractices().filter((row) => row.frequency === frequency) : null,
   );
   const [error, setError] = useState<string | null>(null);
-  const [openSection, setOpenSection] = useState(sections[0].title);
-  const [openBucket, setOpenBucket] = useState<string | null>(frequency === "weekly" ? "t1" : "t1");
-  const [openItem, setOpenItem] = useState<string | null>(
-    isStaticPrototype ? (frequency === "weekly" ? "meditation-healer" : "awareness-healer") : null,
-  );
+  const [openSection, setOpenSection] = useState<string | null>(null);
+  const [openBucket, setOpenBucket] = useState<string | null>(null);
+  const [openItem, setOpenItem] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ section: string; bucketId: string | null } | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
 
@@ -251,7 +249,7 @@ export function PracticeSections({ frequency }: { frequency: Frequency }) {
               type="button"
               className="flex w-full items-center gap-3 px-4 py-3 text-left"
               aria-expanded={open}
-              onClick={() => setOpenSection(open ? "" : section.title)}
+              onClick={() => setOpenSection(open ? null : section.title)}
             >
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{section.title}</span>

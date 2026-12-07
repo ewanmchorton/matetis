@@ -245,10 +245,8 @@ export function PracticesEditor({ frequency }: { frequency: Frequency }) {
   const [state, setState] = useState<ListState>(
     isStaticPrototype ? { status: "ready", practices: exampleDaily } : { status: "loading" },
   );
-  const [openId, setOpenId] = useState<string | null>(exampleDaily[0]?.id ?? null);
-  const [draft, setDraft] = useState<Draft | null>(
-    exampleDaily[0] ? { ...exampleDaily[0], videoUrl: exampleDaily[0].videoUrl ?? "" } : null,
-  );
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
