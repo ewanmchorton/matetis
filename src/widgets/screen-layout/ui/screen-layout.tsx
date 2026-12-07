@@ -8,7 +8,7 @@ import { typograph } from "@/shared/lib/typograph";
 import { useIsClient } from "@/shared/lib/use-is-client";
 import { cn } from "@/shared/lib/utils";
 import { AppLogo } from "./app-logo";
-import { TextGlow } from "@/shared/ui/text-glow";
+import { TextGlow, TitleGlow } from "@/shared/ui/text-glow";
 import { StepDots } from "@/shared/ui/step-dots";
 
 /**
@@ -232,6 +232,7 @@ export function ScreenLayout({
   clearNav = false,
   pinActions = false,
 }: ScreenLayoutProps) {
+  const headingText = typeof title === "string" ? typograph(title) : title;
   const header = (
     <header className="relative z-20 px-(--screen-gutter) pt-[calc(var(--safe-top)+var(--header-top))]">
       <div className="flex h-(--header-height) items-center justify-between gap-4">
@@ -350,7 +351,7 @@ export function ScreenLayout({
               <div className={cn("mb-4", variant === "page" && "mt-(--page-title-gap)")}>{beforeTitle}</div>
             )}
             {hideHeading ? (
-              <h1 className="sr-only">{typeof title === "string" ? typograph(title) : title}</h1>
+              <h1 className="sr-only">{headingText}</h1>
             ) : (
               <div
                 className={cn(
@@ -359,13 +360,13 @@ export function ScreenLayout({
                   centered && "[&>div]:mx-auto",
                 )}
               >
-                <HeadingGlow enabled={Boolean(background) && !haze} kind="title">
-                  <h1 className="type-title text-foreground">{typeof title === "string" ? typograph(title) : title}</h1>
-                </HeadingGlow>
+                <h1 className={cn("type-title text-foreground", centered && typeof title !== "string" && "text-balance")}>
+                  {background && !haze ? <TitleGlow>{headingText}</TitleGlow> : headingText}
+                </h1>
                 {Children.map(subtitle, (line, index) => {
                   if (!line) return null;
                   const caption = (
-                    <HeadingGlow enabled={Boolean(background) && !haze} kind="text">
+                    <HeadingGlow enabled={Boolean(background) && !haze}>
                       <p className={cn(compact ? "type-secondary" : "type-body", "text-muted-foreground")}>
                         {typeof line === "string" ? typograph(line) : line}
                       </p>
@@ -408,6 +409,6 @@ export function ScreenLayout({
   );
 }
 
-function HeadingGlow({ enabled, kind, children }: { enabled: boolean; kind: "title" | "text"; children: ReactNode }) {
-  return enabled ? <TextGlow kind={kind}>{children}</TextGlow> : children;
+function HeadingGlow({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+  return enabled ? <TextGlow kind="text">{children}</TextGlow> : children;
 }

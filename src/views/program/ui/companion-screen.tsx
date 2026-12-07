@@ -69,7 +69,7 @@ export function CompanionScreen({ screen, onNext }: { screen: Screen; onNext: ()
               </TextGlow>
             </div>
           }
-          title={<span className="companion-reveal block text-balance">{typograph(text.title)}</span>}
+          title={<span className="companion-reveal">{typograph(text.title)}</span>}
           subtitle={<span className="companion-reveal block text-balance">{typograph(text.text)}</span>}
           actions={
             <Button size="cta" className="companion-reveal w-full" onClick={onNext}>
