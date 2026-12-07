@@ -154,11 +154,11 @@ function PinnedActions({ children, aboveNav }: { children: ReactNode; aboveNav: 
   if (!useIsClient()) return null;
   return createPortal(
     <div
-      className="fixed inset-x-0 z-30 mx-auto flex w-full max-w-[440px] gap-3 px-(--screen-gutter)"
+      className="fixed inset-x-0 z-30 mx-auto flex w-full max-w-[440px] -translate-y-full gap-3 px-(--screen-gutter)"
       style={{
-        bottom: aboveNav
-          ? "calc(max(var(--nav-bottom), var(--safe-bottom) - 12px) + var(--nav-height) + 12px)"
-          : "calc(var(--safe-bottom) + var(--action-bottom))",
+        top: aboveNav
+          ? "calc(var(--app-viewport-bottom) - var(--nav-inset) - var(--nav-height) - 12px)"
+          : "calc(var(--app-viewport-bottom) - var(--safe-bottom) - var(--action-bottom))",
       }}
     >
       {children}
@@ -262,7 +262,7 @@ export function ScreenLayout({
       {background && variant === "page" && (
         <div
           aria-hidden
-          className="pointer-events-none fixed inset-y-0 left-1/2 -z-10 w-full max-w-[440px] -translate-x-1/2 bg-background bg-cover bg-top"
+          className="pointer-events-none fixed top-(--app-viewport-top) left-1/2 -z-10 h-(--app-viewport-height) w-full max-w-[440px] -translate-x-1/2 bg-background bg-cover bg-top"
           style={pageBackgroundStyle(background, layer)}
         />
       )}
@@ -272,7 +272,7 @@ export function ScreenLayout({
           {background && (
             <div
               aria-hidden
-              className="pointer-events-none fixed inset-y-0 left-1/2 -z-10 w-full max-w-[440px] -translate-x-1/2 bg-background bg-cover bg-top"
+              className="pointer-events-none fixed top-(--app-viewport-top) left-1/2 -z-10 h-(--app-viewport-height) w-full max-w-[440px] -translate-x-1/2 bg-background bg-cover bg-top"
               style={{ backgroundImage: [topFade(110), layer].join(", ") }}
             />
           )}
