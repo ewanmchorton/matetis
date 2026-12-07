@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
 import { CompanionAvatar, CompanionImage } from "@/entities/companion";
-import { ElementBadge, getCurrentElement } from "@/entities/element";
 import { getPersonType } from "@/entities/person-type";
 import { PhraseSettings } from "@/features/phrase-notifications";
 import { enableOnDevice } from "@/features/phrase-notifications/model/device";
@@ -147,7 +146,6 @@ function SettingRow({ label, value }: { label: string; value: string }) {
 
 function PersonTypeCard({ typeId, name }: { typeId: string | null; name: string }) {
   const type = typeId ? getPersonType(typeId) : undefined;
-  const element = getCurrentElement();
 
   if (!type) return null;
 
@@ -167,10 +165,6 @@ function PersonTypeCard({ typeId, name }: { typeId: string | null; name: string 
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="type-secondary text-muted-foreground">Текущая стихия</span>
-        <ElementBadge element={element} />
-      </div>
     </GlassCard>
   );
 }
