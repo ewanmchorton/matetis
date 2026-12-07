@@ -43,7 +43,7 @@ const elements: Element[] = [
     name: "Вода",
     genitive: "Воды",
     season: "Зима",
-    period: "1 декабря – 1 марта",
+    period: "1 декабря – конец февраля",
     tone: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
     hasContent: true,
   },

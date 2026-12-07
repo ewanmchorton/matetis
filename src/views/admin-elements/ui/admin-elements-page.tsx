@@ -147,7 +147,7 @@ export function AdminElementsPage() {
       <section className="flex flex-wrap items-center gap-3 rounded-2xl border bg-background p-5">
         <span className="text-sm text-muted-foreground">Сейчас</span>
         <ElementBadge element={current} className="text-sm" />
-        <span className="text-sm text-muted-foreground">{current.season}</span>
+        <span className="text-sm text-muted-foreground">{current.season} · {current.period}</span>
       </section>
 
       {sorted.map((elementId) => {
