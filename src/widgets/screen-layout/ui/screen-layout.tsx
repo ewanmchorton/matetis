@@ -1,6 +1,7 @@
 "use client";
 
 import { appPath } from "@/shared/config/app-path";
+import { bundledBackgroundPath } from "@/shared/config/screen-backgrounds";
 import { Children, type CSSProperties, type ReactNode } from "react";
 import { createPortal, preload } from "react-dom";
 
@@ -178,7 +179,7 @@ function topFade(height: number, from = 1) {
   return `linear-gradient(to bottom, ${stops.join(", ")})`;
 }
 /** Адрес фоновой картинки: для CSS и для предзагрузки следующих экранов. */
-export const backgroundSrc = (background: ScreenBackground) => appPath(`/backgrounds/${background}.webp`);
+export const backgroundSrc = (background: ScreenBackground) => appPath(bundledBackgroundPath(background));
 function pageBackgroundStyle(background: ScreenBackground, layer: string) {
   const lift = pageImageLift[background];
   if (lift) {

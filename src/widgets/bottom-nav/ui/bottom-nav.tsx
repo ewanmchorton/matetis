@@ -1,6 +1,5 @@
 "use client";
 
-import { appPath } from "@/shared/config/app-path";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -8,11 +7,12 @@ import { routes } from "@/shared/config/routes";
 import { cn } from "@/shared/lib/utils";
 
 /** Рисунки из design/icons. Обычная вкладка – как в файле, выбранная – цветом подписи. */
+const icons: Record<string, string> = JSON.parse(process.env.NEXT_PUBLIC_NAV_ICONS ?? "{}");
 const tabs = [
-  { href: routes.program, label: "Программа", icon: appPath("/nav/program.png") },
-  { href: routes.together, label: "Вместе", icon: appPath("/nav/together.png") },
-  { href: routes.library, label: "Библиотека", icon: appPath("/nav/library.png") },
-  { href: routes.profile, label: "Профиль", icon: appPath("/nav/profile.png") },
+  { href: routes.program, label: "Программа", icon: icons.program },
+  { href: routes.together, label: "Вместе", icon: icons.together },
+  { href: routes.library, label: "Библиотека", icon: icons.library },
+  { href: routes.profile, label: "Профиль", icon: icons.profile },
 ];
 
 /** Нижнее меню: плавающая панель, положение – docs/design-guide.md, раздел «Расположение». */
@@ -43,8 +43,7 @@ export function BottomNav() {
                 )}
               >
                 <span className="relative size-6">
-                  <img src={tab.icon} alt="" className={cn("size-6", active && "invisible")} />
-                  {active && (
+                  {active ? (
                     <span
                       aria-hidden
                       className="absolute inset-0 bg-current"
@@ -58,6 +57,12 @@ export function BottomNav() {
                         maskSize: "contain",
                         WebkitMaskSize: "contain",
                       }}
+                    />
+                  ) : (
+                    <span
+                      aria-hidden
+                      className="absolute inset-0 bg-contain bg-center bg-no-repeat"
+                      style={{ backgroundImage: `url("${tab.icon}")` }}
                     />
                   )}
                 </span>

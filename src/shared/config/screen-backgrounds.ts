@@ -1,6 +1,15 @@
+const versions: Record<string, string> = JSON.parse(process.env.NEXT_PUBLIC_BACKGROUND_VERSIONS ?? "{}");
+
+/** Адрес фона меняется при изменении файла, даже если его имя осталось прежним. */
+export function bundledBackgroundPath(name: string) {
+  const file = `${name}.webp`;
+  const version = versions[file];
+  return `/backgrounds/${file}${version ? `?v=${version}` : ""}`;
+}
+
 export const screenBackgrounds = {
-  profile: { label: "Профиль", bundled: "/backgrounds/09_profile.webp?v=9271" },
-  together: { label: "Вместе", bundled: "/backgrounds/08_together.webp?v=9269" },
+  profile: { label: "Профиль", bundled: bundledBackgroundPath("09_profile") },
+  together: { label: "Вместе", bundled: bundledBackgroundPath("08_together") },
 } as const;
 
 export type ScreenBackgroundSlot = keyof typeof screenBackgrounds;

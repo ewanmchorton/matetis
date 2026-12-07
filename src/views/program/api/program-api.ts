@@ -5,9 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import type { CompanionScreen } from "@/entities/companion";
 import { loadMyProgram, programDeviceTimeZone } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
-import { request } from "@/shared/api/request";
+import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 import { useContentRefresh } from "@/shared/lib/use-content-refresh";
+import { useTabState } from "@/shared/lib/tab-memory";
 
 export type ProgramState =
   | { status: "loading" }
@@ -36,7 +37,7 @@ async function loadCompanionScreen(signal?: AbortSignal): Promise<CompanionScree
 
 /** Программа на сегодня и действия с ней: отметки практик, просмотр видео, экран спутника. */
 export function useMyProgram() {
-  const [state, setState] = useState<ProgramState>({ status: "loading" });
+  const [state, setState] = useTabState<ProgramState>("program", { status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
   const [companionScreen, setCompanionScreen] = useState<CompanionScreen | null>(null);
 
@@ -45,10 +46,11 @@ export function useMyProgram() {
     try {
       setState({ status: "ready", program: await loadMyProgram() });
     } catch (loadError) {
-      setState({ status: "error", message: (loadError as Error).message });
+      const { status, message } = loadError as RequestError;
+      setState((current) => current.status === "ready" && status !== 401 && status !== 403 ? current : { status: "error", message });
     }
     await companion;
-  }, []);
+  }, [setState]);
 
   const markCompanionSeen = async () => {
     const demo = demoCompanionScreen() !== null;
@@ -61,7 +63,7 @@ export function useMyProgram() {
     if (!isStaticPrototype) return;
     void loadCompanionScreen().then(setCompanionScreen);
     void loadMyProgram().then((program) => setState({ status: "ready", program }));
-  }, []);
+  }, [setState]);
 
   useContentRefresh(async (signal) => {
     const zone = programDeviceTimeZone();
@@ -74,7 +76,8 @@ export function useMyProgram() {
       if (!signal.aborted) setCompanionScreen(screen);
     } catch (error) {
       if (signal.aborted) return;
-      setState((current) => current.status === "ready" ? current : { status: "error", message: (error as Error).message });
+      const { status, message } = error as RequestError;
+      setState((current) => current.status === "ready" && status !== 401 && status !== 403 ? current : { status: "error", message });
     }
   }, "program");
 

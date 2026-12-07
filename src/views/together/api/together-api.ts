@@ -6,6 +6,7 @@ import type { InviteOptions, Together } from "@/entities/together/server";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 import { addDays, toDateKey } from "@/shared/lib/date";
+import { useTabState } from "@/shared/lib/tab-memory";
 
 import { demoOptions, demoTogether, isDemoKind, type DemoKind } from "../model/demo";
 
@@ -28,27 +29,29 @@ function demoKind(): DemoKind {
 
 /** Данные вкладки «Вместе» и действия с ними. */
 export function useTogether() {
-  const [state, setState] = useState<TogetherState>({ status: "loading" });
+  const [state, setState] = useTabState<TogetherState>("together", { status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [asked, setAsked] = useState<string[]>([]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const showDemo = (kind: DemoKind) => setState({ status: "ready", data: demoTogether(kind), demo: true });
     if (isStaticPrototype) return showDemo(demoKind());
     try {
-      setState({ status: "ready", data: await request<Together>("/api/together"), demo: false });
+      const data = await request<Together>("/api/together", { signal });
+      if (!signal?.aborted) setState({ status: "ready", data, demo: false });
     } catch (error) {
-      const status = (error as RequestError).status;
+      if (signal?.aborted) return;
+      const { status, message } = error as RequestError;
       if (status === 401 && isDevelopment) showDemo(demoKind());
-      else setState({ status: "error", message: (error as Error).message });
+      else setState((current) => current.status === "ready" && status !== 401 && status !== 403 ? current : { status: "error", message });
     }
-  }, []);
+  }, [setState]);
 
   useEffect(() => {
-    // Загрузка с сервера при открытии экрана.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [load]);
 
   const demo = state.status === "ready" && state.demo;

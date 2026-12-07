@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { request, type RequestError } from "@/shared/api/request";
 import { authClient } from "@/shared/auth/client";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
+import { useTabState } from "@/shared/lib/tab-memory";
 
 
 import type { ProfileData } from "../model/types";
@@ -32,7 +33,7 @@ let rememberedDemo = demoProfile;
 
 /** Данные профиля и действия с ними. */
 export function useProfile() {
-  const [state, setState] = useState<ProfileState>({ status: "loading" });
+  const [state, setState] = useTabState<ProfileState>("profile", { status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
   const loadVersion = useRef(0);
 
@@ -54,14 +55,13 @@ export function useProfile() {
         // При разработке экран открывается и без входа – через меню «Экраны».
         setState(isDevelopment ? { status: "ready", data: rememberedDemo, demo: true } : { status: "signed-out" });
       } else {
-        setState({ status: "error", message });
+        setState((current) => current.status === "ready" && status !== 403 ? current : { status: "error", message });
       }
     }
-  }, []);
+  }, [setState]);
 
   useEffect(() => {
     const controller = new AbortController();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);

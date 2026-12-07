@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
+import { useTabState } from "@/shared/lib/tab-memory";
 
 import { demoJournal, type JournalNote } from "../model/journal";
 
@@ -15,12 +16,11 @@ export type JournalState =
 
 /** Свои заметки журнала. На GitHub Pages и без входа при разработке – тестовые записи. */
 export function useJournal() {
-  const [state, setState] = useState<JournalState>({ status: "loading" });
+  const [state, setState] = useTabState<JournalState>("journal", { status: "loading" });
 
   useEffect(() => {
     // На GitHub Pages сервера нет: записи заданы заранее.
     if (isStaticPrototype) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setState({ status: "ready", notes: demoJournal });
       return;
     }
@@ -34,11 +34,11 @@ export function useJournal() {
         if (error.status === 401) {
           setState(isDevelopment ? { status: "ready", notes: demoJournal } : { status: "signed-out" });
         } else {
-          setState({ status: "error", message: error.message });
+          setState((current) => current.status === "ready" && error.status !== 403 ? current : { status: "error", message: error.message });
         }
       });
     return () => controller.abort();
-  }, []);
+  }, [setState]);
 
   return state;
 }

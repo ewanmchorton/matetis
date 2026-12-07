@@ -18,6 +18,7 @@ import { VideoCover } from "@/shared/ui/video-cover";
 import { VideoPlayMark } from "@/shared/ui/video-play-mark";
 import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
 import { BackButton } from "@/shared/ui/back-button";
+import { useTabState } from "@/shared/lib/tab-memory";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
 import { ScreenLayout, backgroundSrc } from "@/widgets/screen-layout";
@@ -522,7 +523,7 @@ type LibraryState =
 const demoLibrary = { status: "ready", pictures: null, catalog: null } as const;
 
 export function LibraryPage({ elementFrom }: { elementFrom?: "program" | "library" }) {
-  const [state, setState] = useState<LibraryState>(isStaticPrototype ? demoLibrary : { status: "loading" });
+  const [state, setState] = useTabState<LibraryState>("library", isStaticPrototype ? demoLibrary : { status: "loading" });
 
   useContentRefresh(async (signal) => {
     try {
@@ -535,8 +536,8 @@ export function LibraryPage({ elementFrom }: { elementFrom?: "program" | "librar
       if (signal.aborted) return;
       const { status, message } = error as RequestError;
       setState((current) => {
-        if (current.status === "ready") return current;
         if (isDevelopment && status === 401) return demoLibrary;
+        if (current.status === "ready" && status !== 401 && status !== 403) return current;
         return { status: "error", message };
       });
     }

@@ -10,6 +10,7 @@ import { PhraseSettings } from "@/features/phrase-notifications";
 import { enableOnDevice } from "@/features/phrase-notifications/model/device";
 import { authClient } from "@/shared/auth/client";
 import { isTelegramContact } from "@/shared/auth/contact";
+import { appPath } from "@/shared/config/app-path";
 import { isStaticPrototype } from "@/shared/config/env";
 import { routes } from "@/shared/config/routes";
 import { useScreenBackground } from "@/shared/lib/use-screen-background";
@@ -37,8 +38,16 @@ export function ProfilePage() {
   }, [state.status, router]);
 
   async function signOut() {
-    if (!isStaticPrototype) await authClient.signOut();
-    router.push(routes.auth);
+    if (isStaticPrototype) {
+      router.push(routes.auth);
+      return;
+    }
+    const result = await authClient.signOut();
+    if (result.error) {
+      setActionError(result.error.message ?? "Не удалось выйти. Попробуйте ещё раз.");
+      return;
+    }
+    window.location.replace(appPath(routes.auth));
   }
 
   if (state.status === "loading" || journal.status === "loading" || background === undefined) {

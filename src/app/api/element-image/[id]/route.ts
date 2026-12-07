@@ -12,7 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     headers: {
       "Content-Type": file.type,
       "Content-Length": String(file.data.byteLength),
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "private, max-age=604800, immutable",
       "X-Content-Type-Options": "nosniff",
     },
   });

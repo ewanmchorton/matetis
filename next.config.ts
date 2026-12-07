@@ -1,12 +1,22 @@
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import type { NextConfig } from "next";
+import sharp from "sharp";
 
 const isGithubPages = process.env.GITHUB_PAGES === "true";
 // Сборка для сервера (Dockerfile): только нужные для запуска файлы, без pnpm install на сервере.
 const isStandalone = process.env.NEXT_OUTPUT === "standalone";
-// На сервере приложение открывается по адресу /app. Корень домена позже займёт страница о МАТЭТИС,
-// а пока Caddy перенаправляет туда с корня (deploy/Caddyfile). На компьютере адрес без префикса,
+// На сервере Caddy направляет с корня домена в /app. На компьютере адрес без префикса,
 // прототип на GitHub Pages остаётся на /matetis.
 const basePath = isGithubPages ? "/matetis" : isStandalone ? "/app" : "";
+const backgroundsDirectory = join(process.cwd(), "public/backgrounds");
+const backgroundVersions = isStandalone ? Object.fromEntries(
+  readdirSync(backgroundsDirectory).filter((file) => file.endsWith(".webp")).map((file) => [
+    file,
+    createHash("sha256").update(readFileSync(join(backgroundsDirectory, file))).digest("hex").slice(0, 16),
+  ]),
+) : {};
 
 const nextConfig: NextConfig = {
   // Открыть локальный сервер с телефона в той же Wi-Fi-сети.
@@ -14,6 +24,7 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
+    NEXT_PUBLIC_BACKGROUND_VERSIONS: JSON.stringify(backgroundVersions),
     // На GitHub Pages нет сервера: проверки входа там пропускаются (см. src/shared/auth/session.ts).
     NEXT_PUBLIC_STATIC_PROTOTYPE: isGithubPages ? "true" : "",
     NEXT_PUBLIC_SERVER_BUILD: isStandalone ? "true" : "",
@@ -43,4 +54,13 @@ const nextConfig: NextConfig = {
     : {}),
 };
 
-export default nextConfig;
+export default async function config(): Promise<NextConfig> {
+  const icons = await Promise.all(["program", "together", "library", "profile"].map(async (name) => {
+    const file = await sharp(join(process.cwd(), "public/nav", `${name}.png`)).resize(96).png().toBuffer();
+    return [name, `data:image/png;base64,${file.toString("base64")}`] as const;
+  }));
+  return {
+    ...nextConfig,
+    env: { ...nextConfig.env, NEXT_PUBLIC_NAV_ICONS: JSON.stringify(Object.fromEntries(icons)) },
+  };
+}

@@ -6,6 +6,7 @@ self.addEventListener("install", () => {
 // Сохранённая копия нужна только при отсутствии связи.
 const IMAGE_CACHE = "matetis-images-v1";
 const IMAGE_FOLDERS = ["backgrounds", "character", "nav", "onboarding"];
+const BACKGROUND_LIMIT = 64;
 
 // Код приложения (/_next/static/): у каждого файла в адресе отпечаток содержимого, новая версия – новый адрес.
 // Поэтому файл берём с телефона без проверки: повторный запуск не качает код заново.
@@ -63,12 +64,28 @@ function isDesignImage(request) {
 
 async function freshImageOrOffline(event) {
   const cache = await caches.open(IMAGE_CACHE);
-  const response = await fetch(event.request, { cache: "no-cache" }).catch(async (error) => {
+  const url = new URL(event.request.url);
+  const versionedBackground = url.pathname.startsWith(`${new URL(self.registration.scope).pathname}backgrounds/`) &&
+    /^[a-f0-9]{16}$/.test(url.searchParams.get("v") ?? "");
+  if (versionedBackground) {
+    const saved = await cache.match(event.request);
+    if (saved) return saved;
+  }
+  let response;
+  try {
+    response = await fetch(event.request, { cache: "no-cache" });
+  } catch (error) {
     const saved = await cache.match(event.request);
     if (!saved) throw error;
     return saved;
-  });
-  if (response.ok) event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
+  }
+  if (response.ok) {
+    event.waitUntil(cache.put(event.request, response.clone()).then(async () => {
+      if (!versionedBackground) return;
+      const backgrounds = (await cache.keys()).filter(({ url: key }) => new URL(key).pathname.includes("/backgrounds/"));
+      await Promise.all(backgrounds.slice(0, Math.max(0, backgrounds.length - BACKGROUND_LIMIT)).map((key) => cache.delete(key)));
+    }).catch(() => {}));
+  }
   return response;
 }
 
