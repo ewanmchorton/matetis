@@ -51,7 +51,7 @@ export async function notifyAccessOpened(contact: string) {
 /** Обрабатываем только наступившие и действующие периоды, по одному под блокировкой. */
 export async function sendScheduledOpenings(now = new Date()) {
   const due = and(lte(accessPeriod.notifyAfter, now), lte(accessPeriod.startsAt, now), gt(accessPeriod.endsAt, now));
-  for (let count = 0; count < 100; count++) {
+  for (;;) {
     const found = await db.transaction(async (tx) => {
       const [period] = await tx.select({ id: accessPeriod.id, contact: accessPeriod.contact })
         .from(accessPeriod).where(due).orderBy(accessPeriod.notifyAfter).limit(1).for("update", { skipLocked: true });
