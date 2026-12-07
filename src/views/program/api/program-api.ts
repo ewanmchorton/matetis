@@ -40,6 +40,10 @@ export function useMyProgram() {
   const [state, setState] = useTabState<ProgramState>("program", { status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
   const [companionScreen, setCompanionScreen] = useState<CompanionScreen | null>(null);
+  const program = state.status === "ready" ? state.program : null;
+  const elementVideoKey = program?.elementVideo ? `${program.season.elementId}:${program.elementVideo.videoUrl}` : null;
+  const [completedElementVideo, setCompletedElementVideo] = useState<string | null>(null);
+  const completedElementVideoThisVisit = elementVideoKey !== null && completedElementVideo === elementVideoKey;
 
   const reload = useCallback(async () => {
     const companion = loadCompanionScreen().then(setCompanionScreen);
@@ -123,7 +127,11 @@ export function useMyProgram() {
     companionScreen,
     markCompanionSeen,
     setDone,
-    markElementVideoSeen: () => run(() => request("/api/program/element-video", { method: "POST" })),
+    completedElementVideoThisVisit,
+    markElementVideoSeen: () => run(async () => {
+      await request("/api/program/element-video", { method: "POST" });
+      setCompletedElementVideo(elementVideoKey);
+    }),
     markWelcomeVideoSeen: async () => {
       await request("/api/program/welcome-video", { method: "POST" });
       setState((current) =>

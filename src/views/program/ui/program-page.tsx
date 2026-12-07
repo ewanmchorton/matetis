@@ -56,19 +56,12 @@ function greeting(name: string, hour = new Date().getHours()) {
 }
 
 /** Заголовок блока прямо на картинке: подложка по размеру текста, чтобы он читался. */
-function SectionTitle({ title, note, action }: { title: string; note?: string; action?: ReactNode }) {
+function SectionTitle({ title, action }: { title: string; action?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <div className="space-y-1">
-        <TextGlow kind="section">
-          <h2 className="type-section text-foreground">{title}</h2>
-        </TextGlow>
-        {note && (
-          <TextGlow kind="text">
-            <p className="type-caption text-muted-foreground">{note}</p>
-          </TextGlow>
-        )}
-      </div>
+      <TextGlow kind="section">
+        <h2 className="type-section text-foreground">{title}</h2>
+      </TextGlow>
       {action}
     </div>
   );
@@ -136,10 +129,14 @@ function NavigatorCard({ navigator }: { navigator: NonNullable<MyProgram["naviga
 
 /** Главный экран программы: навигатор, утро, вечер, неделя, практики на стихию, осознания. */
 export function ProgramPage() {
-  const { state, actionError, companionScreen, markCompanionSeen, setDone, markElementVideoSeen, markWelcomeVideoSeen } = useMyProgram();
+  const {
+    state, actionError, companionScreen, markCompanionSeen, setDone,
+    completedElementVideoThisVisit, markElementVideoSeen, markWelcomeVideoSeen,
+  } = useMyProgram();
   const program = state.status === "ready" ? state.program : null;
   const element = program && getElement(program.season.elementId);
   const elementVideo = program?.elementVideo;
+  const showElementVideo = elementVideo && (!elementVideo.seen || completedElementVideoThisVisit);
   const morning = program?.morning.filter(hasPracticeContent) ?? [];
   const evening = program?.evening.filter(hasPracticeContent) ?? [];
   const weekly = program?.weekly.filter(hasPracticeContent) ?? [];
@@ -174,16 +171,16 @@ export function ProgramPage() {
             )}
           </GlassCard>
 
-          {(weekly.length > 0 || (elementVideo && !elementVideo.seen)) && (
+          {(weekly.length > 0 || showElementVideo) && (
             <section className="space-y-3" aria-label="На стихию">
               <SectionTitle title="На стихию" />
               <GlassCard className="divide-y divide-foreground/8 px-5 py-1">
-                {elementVideo && !elementVideo.seen && (
+                {showElementVideo && (
                   <PracticeRow
                     title={`Видео по стихии ${element.genitive}`}
                     meta="Видео"
-                    done={false}
-                    onDone={(done) => {
+                    done={completedElementVideoThisVisit}
+                    onDone={completedElementVideoThisVisit ? undefined : (done) => {
                       if (done) void markElementVideoSeen();
                     }}
                     href={`${routes.libraryElement}?from=program`}
@@ -205,7 +202,7 @@ export function ProgramPage() {
 
           {awareness.length > 0 && (
             <section className="space-y-3" aria-label="Осознание">
-              <SectionTitle title="Осознание" note="На стихию" />
+              <SectionTitle title="Осознание" />
               {awareness.map((practice) => (
                 <Link key={practice.id} href={`${routes.practice}/${practice.id}`} className="block">
                   <GlassCard className="space-y-2">
