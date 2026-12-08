@@ -18,7 +18,9 @@ import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
-type State = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; navigator: NavigatorToday | null };
+type NavigatorScreenContent = NavigatorToday & { imageSrc?: string | null };
+
+type State = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; navigator: NavigatorScreenContent | null };
 
 /** Источник посланий Мастеров. Один на все, в базе не хранится. */
 const MASTERS_BOOK = "«Книга Мудрости» Т.Н. Микушина";
@@ -45,7 +47,7 @@ export function NavigatorPage() {
 
   useContentRefresh(async (signal) => {
     try {
-      const navigator = await request<NavigatorToday | null>("/api/program/navigator", { signal });
+      const navigator = await request<NavigatorScreenContent | null>("/api/program/navigator", { signal });
       if (!signal.aborted) setState({ status: "ready", navigator });
     } catch (error) {
       if (!signal.aborted) setState((current) => current.status === "ready" ? current : { status: "error", message: (error as Error).message });
@@ -163,7 +165,8 @@ export function NavigatorPage() {
   return (
     <ScreenLayout
       variant="page"
-      background="04_earth_02_navigator"
+      background={state.status === "loading" ? undefined : "04_earth_02_navigator"}
+      imageSrc={navigator?.imageSrc}
       beforeTitle={
         <TextGlow kind="text">
           <p className="type-caption text-muted-foreground">{date}</p>
