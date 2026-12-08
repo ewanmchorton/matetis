@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { demoProgram } from "@/entities/program";
-import type { NavigatorToday } from "@/entities/program/server";
+import { useBackgroundSave, useRemembered, useTabState } from "@/shared/lib/tab-memory";
+import type { MyProgram, NavigatorToday } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { routes } from "@/shared/config/routes";
@@ -41,7 +42,14 @@ const partTitleClass = "font-display text-[26px] leading-[1.2] font-medium text-
 /** Экран навигатора дня: часть послания (на 7-й день – послание полностью), источник, задание, «Прочитано». */
 export function NavigatorPage() {
   const router = useRouter();
-  const [state, setState] = useState<State>(() => isStaticPrototype ? { status: "ready", navigator: demoProgram().navigator } : { status: "loading" });
+  const save = useBackgroundSave();
+  const previous = useRemembered<{ program: MyProgram }>("program");
+  const [state, setState] = useTabState<State>("navigator", () => {
+    const program = isStaticPrototype ? demoProgram() : previous?.program;
+    if (!program) return { status: "loading" };
+    const navigator = program.navigator;
+    return { status: "ready", navigator: navigator && { ...navigator, imageSrc: program.backgrounds.practice[0] ?? program.backgrounds.main } };
+  });
   const [sourceOpen, setSourceOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -65,13 +73,10 @@ export function NavigatorPage() {
 
   async function markRead() {
     setPending(true);
-    try {
-      if (!isStaticPrototype) await request("/api/program/navigator", { method: "POST" });
-      router.push(routes.program);
-    } catch (readError) {
-      setState({ status: "error", message: (readError as Error).message });
-      setPending(false);
-    }
+    if (!isStaticPrototype) save("navigator", async () => {
+      await request("/api/program/navigator", { method: "POST", keepalive: true });
+    });
+    router.push(routes.program);
   }
 
   const content = (

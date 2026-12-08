@@ -37,20 +37,10 @@ export function useContentRefresh(load: (signal: AbortSignal) => Promise<void>, 
       if (document.visibilityState !== "visible" || source) return;
       const connection = new EventSource(appPath("/api/content-events"));
       source = connection;
-      let received = false;
-      const onReady = () => {
-        received = true;
-        run();
-      };
-      connection.addEventListener("ready", onReady);
+      run();
       connection.addEventListener("change", run);
-      connection.addEventListener("error", () => {
-        // Если поток не открылся, сам экран всё равно должен получить начальные данные.
-        if (!received) {
-          received = true;
-          run();
-        }
-      });
+      // После разрыва связи при следующем подключении сверяем пропущенные изменения.
+      connection.addEventListener("error", () => connection.addEventListener("ready", run, { once: true }));
     }
 
     function disconnect() {
@@ -67,11 +57,13 @@ export function useContentRefresh(load: (signal: AbortSignal) => Promise<void>, 
     }
 
     connect();
+    window.addEventListener("matetis-content-saved", run);
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pagehide", disconnect);
     window.addEventListener("pageshow", connect);
     return () => {
       disconnect();
+      window.removeEventListener("matetis-content-saved", run);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", disconnect);
       window.removeEventListener("pageshow", connect);

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { useTabState } from "@/shared/lib/tab-memory";
 import { people } from "@/entities/social";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
@@ -47,13 +48,13 @@ const demoResult: Record<FriendAction, Friendship> = {
 
 /** Профиль человека и действия с дружбой. */
 export function usePerson(id: string) {
-  const [state, setState] = useState<PersonState>({ status: "loading" });
+  const [state, setState] = useTabState<PersonState>(`person:${id}`, { status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
 
   const showDemo = useCallback(() => {
     const profile = demoProfile(id);
     setState(profile ? { status: "ready", profile, demo: true } : { status: "not-found" });
-  }, [id]);
+  }, [id, setState]);
 
   const load = useCallback(async () => {
     if (isStaticPrototype) return showDemo();
@@ -65,11 +66,10 @@ export function usePerson(id: string) {
       if (status === 401 && isDevelopment) return showDemo();
       setState((status === 400 || status === 404) ? { status: "not-found" } : { status: "error", message });
     }
-  }, [id, showDemo]);
+  }, [id, showDemo, setState]);
 
   useEffect(() => {
     // Загрузка с сервера при открытии экрана.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
 

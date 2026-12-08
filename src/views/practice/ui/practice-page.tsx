@@ -13,7 +13,8 @@ import {
   programAudioSrc,
   demoProgram,
 } from "@/entities/program";
-import type { ProgramPractice } from "@/entities/program/server";
+import { useBackgroundSave, useRemembered, useTabState } from "@/shared/lib/tab-memory";
+import type { MyProgram, ProgramPractice } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { routes } from "@/shared/config/routes";
@@ -44,13 +45,14 @@ const PLACEHOLDER_AUDIO_SECONDS = 5 * 60;
  */
 export function PracticePage({ practiceId }: { practiceId: string }) {
   const router = useRouter();
-  const [state, setState] = useState<State>(() => {
-    if (!isStaticPrototype) return { status: "loading" };
-    const program = demoProgram();
-    const practice = findPractice(program, practiceId).practice;
-    return practice ? { status: "ready", practice, today: program.today, imageSrc: null } : { status: "error", message: "Практика не найдена" };
+  const save = useBackgroundSave();
+  const previous = useRemembered<{ program: MyProgram }>("program");
+  const [state, setState] = useTabState<State>(`practice:${practiceId}`, () => {
+    const program = isStaticPrototype ? demoProgram() : previous?.program;
+    return program ? practiceState(program, practiceId) : { status: "loading" };
   });
   const [note, setNote] = useState("");
+  const edited = useRef(false);
   const [savedNote, setSavedNote] = useState("");
   const [pending, setPending] = useState(false);
   const [markError, setMarkError] = useState<string | null>(null);
@@ -61,13 +63,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
     try {
       const program = await loadMyProgram("", signal);
       if (signal.aborted) return;
-      const { practice, position } = findPractice(program, practiceId);
-      if (!practice) {
-        setState({ status: "error", message: "Практика сейчас недоступна" });
-        return;
-      }
-      const backgrounds = program.backgrounds.practice;
-      setState({ status: "ready", practice, today: program.today, imageSrc: backgrounds.length ? backgrounds[position % backgrounds.length] : null });
+      setState(practiceState(program, practiceId));
     } catch (error) {
       if (!signal.aborted) setState((current) => current.status === "ready" ? current : { status: "error", message: (error as Error).message });
     }
@@ -79,7 +75,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
     const controller = new AbortController();
     request<{ text: string }>(notePath, { signal: controller.signal }).then((saved) => {
       if (controller.signal.aborted) return;
-      setNote(saved.text);
+      if (!edited.current) setNote(saved.text);
       setSavedNote(saved.text);
     }).catch(() => undefined);
     return () => controller.abort();
@@ -91,8 +87,8 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   const practiceImage = state.status === "ready" ? state.imageSrc : null;
 
   async function saveNote() {
-    if (withAudio) return;
-    if (note.trim() !== savedNote) await request(notePath, { method: "PUT", body: JSON.stringify({ text: note }) });
+    if (!withNotes || !edited.current) return;
+    if (note.trim() !== savedNote) await request(notePath, { method: "PUT", keepalive: true, body: JSON.stringify({ text: note }) });
   }
 
   async function markDone() {
@@ -123,15 +119,13 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
 
   async function finish(done: boolean) {
     setPending(true);
-    try {
-      if (isStaticPrototype) return router.push(routes.program);
-      await saveNote();
-      if (done) await markDone();
-      router.push(routes.program);
-    } catch (saveError) {
-      setState({ status: "error", message: (saveError as Error).message });
-      setPending(false);
+    if (!isStaticPrototype) {
+      save(`${done ? "done" : "note"}:${practiceId}`, async () => {
+        await saveNote();
+        if (done) await markDone();
+      });
     }
+    router.push(routes.program);
   }
 
   return (
@@ -209,7 +203,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
             placeholder="Пара строк, если хочется чем-то поделиться"
             maxLength={2000}
             value={note}
-            onChange={(event) => setNote(event.target.value)}
+            onChange={(event) => { edited.current = true; setNote(event.target.value); }}
           />
         </>
       )}
@@ -221,6 +215,13 @@ function findPractice(program: Awaited<ReturnType<typeof loadMyProgram>>, practi
   const practices = [...program.morning, ...program.evening, ...program.weekly, ...program.awareness];
   const position = practices.findIndex((practice) => practice.id === practiceId);
   return { practice: practices[position], position };
+}
+
+function practiceState(program: MyProgram, id: string): State {
+  const { practice, position } = findPractice(program, id);
+  if (!practice) return { status: "error", message: "Практика сейчас недоступна" };
+  const backgrounds = program.backgrounds.practice;
+  return { status: "ready", practice, today: program.today, imageSrc: backgrounds[position % backgrounds.length] ?? null };
 }
 
 /** Пронумерованные шаги – списком с отступом под номером, остальное – абзацем. */

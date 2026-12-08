@@ -8,7 +8,7 @@ import type { MyProgram } from "@/entities/program/server";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 import { useContentRefresh } from "@/shared/lib/use-content-refresh";
-import { useTabState } from "@/shared/lib/tab-memory";
+import { usePendingSaves, useTabState } from "@/shared/lib/tab-memory";
 
 export type ProgramState =
   | { status: "loading" }
@@ -117,8 +117,22 @@ export function useMyProgram() {
     );
   };
 
+  const pending = usePendingSaves();
+  let visibleState = state;
+  if (state.status === "ready" && pending.length) {
+    const program = state.program;
+    const mark = (list: MyProgram["morning"]) => list.map((item) =>
+      pending.includes(`done:${item.id}`) ? { ...item, doneOn: program.today } : item,
+    );
+    visibleState = { status: "ready", program: {
+      ...program,
+      morning: mark(program.morning), evening: mark(program.evening),
+      weekly: mark(program.weekly), awareness: mark(program.awareness),
+      navigator: program.navigator && pending.includes("navigator") ? { ...program.navigator, read: true } : program.navigator,
+    } };
+  }
   return {
-    state,
+    state: visibleState,
     actionError,
     companionScreen,
     markCompanionSeen,
