@@ -36,8 +36,10 @@ async function loadCompanionScreen(signal?: AbortSignal): Promise<CompanionScree
 }
 
 /** Программа на сегодня и действия с ней: отметки практик, просмотр видео, экран спутника. */
-export function useMyProgram() {
-  const [state, setState] = useTabState<ProgramState>("program", { status: "loading" });
+export function useMyProgram(initialProgram: MyProgram | null = null) {
+  const [state, setState] = useTabState<ProgramState>("program",
+    initialProgram ? { status: "ready", program: initialProgram } : { status: "loading" },
+  );
   const [actionError, setActionError] = useState<string | null>(null);
   const [companionScreen, setCompanionScreen] = useState<CompanionScreen | null>(null);
 

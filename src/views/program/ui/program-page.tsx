@@ -128,11 +128,11 @@ function NavigatorCard({ navigator }: { navigator: NonNullable<MyProgram["naviga
 }
 
 /** Главный экран программы: навигатор, утро, вечер, неделя, практики на стихию, осознания. */
-export function ProgramPage() {
+export function ProgramPage({ initialProgram = null }: { initialProgram?: MyProgram | null }) {
   const {
     state, actionError, companionScreen, markCompanionSeen, setDone,
     markElementVideoSeen, markWelcomeVideoSeen,
-  } = useMyProgram();
+  } = useMyProgram(initialProgram);
   const program = state.status === "ready" ? state.program : null;
   const [welcomeStatus, setWelcomeStatus] = useState<"initial" | "playing" | "closed">("initial");
   const welcomeOpen = welcomeStatus === "playing" || (welcomeStatus === "initial" && program?.showWelcomeVideo);

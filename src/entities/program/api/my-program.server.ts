@@ -363,6 +363,12 @@ export type MyProgram = {
 
 type LibraryVideo = { videoUrl: string; body: string };
 
+/** Предпросмотр страницы не должен начинать программу до получения часового пояса телефона. */
+export async function getStartedProgram(userId: string): Promise<MyProgram | null> {
+  const [start] = await db.select({ day: programStart.startedOn }).from(programStart).where(eq(programStart.userId, userId));
+  return start ? getMyProgram(userId) : null;
+}
+
 /** Программа человека на сегодня. В первый раз запоминает его первый день. */
 export async function getMyProgram(userId: string, now = new Date()): Promise<MyProgram> {
   const timeZone = await timeZoneFor(userId);

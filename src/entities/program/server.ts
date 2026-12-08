@@ -8,6 +8,7 @@ export {
   getMyNavigator,
   getMyNote,
   getMyProgram,
+  getStartedProgram,
   markElementVideoSeen,
   markNavigatorRead,
   deferWelcomeVideo,

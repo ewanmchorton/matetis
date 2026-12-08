@@ -11,6 +11,7 @@ import {
   getMyNavigator,
   getMyNote,
   getMyProgram,
+  getStartedProgram,
   markElementVideoSeen,
   markNavigatorRead,
   deferWelcomeVideo,
@@ -67,6 +68,13 @@ beforeEach(async () => {
 });
 
 describe("Наполнение программы", () => {
+  it("предпросмотр до первого входа не начинает программу", async () => {
+    expect(await getStartedProgram(anna)).toBeNull();
+    expect(await getStartedProgram(anna)).toBeNull();
+    await getMyProgram(anna);
+    expect(await getStartedProgram(anna)).toMatchObject({ userId: anna, programDay: 1 });
+  });
+
   it("сохранённое видео «Целительные звуки» доступно в вечерней практике с 4-го дня", async () => {
     const input = { title: "Целительные звуки", frequency: "daily", daypart: "evening", opensOnDay: 4 };
     const row = await savePractice(manager, input);
