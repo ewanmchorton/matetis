@@ -42,6 +42,8 @@ export function demoProgram(now = new Date()): MyProgram {
   });
 
   return {
+    userId: "demo",
+    confirmedWeekDays: week.filter((day) => day.done).length,
     today,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     programDay: 1,

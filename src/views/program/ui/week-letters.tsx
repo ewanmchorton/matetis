@@ -17,6 +17,7 @@ export function WeekLetters({ week, today }: { week: { day: string; done: boolea
             aria-label={`${dayNames[index]}${isToday ? ", сегодня" : ""}${done ? ", сделано" : ""}`}
           >
             <span
+              data-week-circle
               className={cn(
                 "grid size-10 place-items-center rounded-full font-display text-[22px] leading-none font-medium",
                 done ? "bg-primary text-primary-foreground" : "bg-secondary/70 text-muted-foreground",

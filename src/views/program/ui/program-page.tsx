@@ -18,7 +18,7 @@ import { ScreenLayout } from "@/widgets/screen-layout";
 import { useMyProgram } from "../api/program-api";
 import { CompanionScreen } from "./companion-screen";
 import { PracticeRow } from "./practice-row";
-import { WeekLetters } from "./week-letters";
+import { WeekCard } from "./week-card";
 import { WelcomeVideo } from "./welcome-video";
 
 /** «2026-12-25» → «Пятница, 25 декабря». */
@@ -163,15 +163,7 @@ export function ProgramPage() {
           <DayBlock title="Утро" practices={morning} onDone={(ids, done) => void setDone(ids, done)} />
           <DayBlock title="Вечер" practices={evening} onDone={(ids, done) => void setDone(ids, done)} />
 
-          <GlassCard className="space-y-3" aria-label="Эта неделя">
-            <p className="type-caption text-muted-foreground">Эта неделя</p>
-            <WeekLetters week={program.week} today={program.today} />
-            {program.programDay === 1 && (
-              <p className="type-caption text-muted-foreground">
-                {typograph("Буква заполняется после первой практики за день")}
-              </p>
-            )}
-          </GlassCard>
+          <WeekCard week={program.week} today={program.today} userId={program.userId} confirmedDays={program.confirmedWeekDays} />
 
           {(weekly.length > 0 || visibleElementVideo) && (
             <section className="space-y-3" aria-label="На стихию">

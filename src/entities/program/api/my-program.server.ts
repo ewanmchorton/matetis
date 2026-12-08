@@ -336,6 +336,8 @@ export type ProgramPractice = {
 };
 
 export type MyProgram = {
+  userId: string;
+  confirmedWeekDays: number;
   today: string;
   timeZone: string;
   programDay: number;
@@ -429,6 +431,8 @@ export async function getMyProgram(userId: string, now = new Date()): Promise<My
     evening: open.filter(({ item }) => item.daypart === "evening").map(view),
     weekly: open.filter(({ item }) => item.frequency === "weekly").map(view),
     awareness: open.filter(({ item }) => item.frequency === "awareness").map(view),
+    userId,
+    confirmedWeekDays: days.filter((day) => doneDays.has(day)).length,
     week: days.map((day) => ({ day, done: doneDays.has(day) })),
     showWelcomeVideo: !welcome || welcome.replayPending,
     welcomeReplay: welcome?.replayPending ?? false,

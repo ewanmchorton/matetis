@@ -1,0 +1,58 @@
+/* МАТЭТИС · approved soft · no typography, fill or layout rules for the card. */
+.matetis-week-host { position: relative; }
+.matetis-week-fx {
+  --matetis-strength: .65;
+  --matetis-halo: 17px;
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  visibility: hidden;
+  overflow: visible;
+}
+.matetis-week-fx, .matetis-week-fx * { box-sizing: border-box; pointer-events: none; }
+.matetis-week-fx.is-playing { visibility: visible; }
+.matetis-week-fx__clip, .matetis-week-fx__frame, .matetis-week-fx__wave {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.matetis-week-fx__clip { overflow: hidden; }
+.matetis-week-fx__shine {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 44% 34%, #fffdf4f5, #fff6d54d 50%, transparent 80%);
+  opacity: 0;
+}
+.matetis-week-fx__wave {
+  background: linear-gradient(108deg, transparent 24%, #fff8df18 35%, #fffdf5bb 48%, #fff9e755 55%, transparent 70%);
+  opacity: 0;
+  transform: translateX(-110%);
+}
+.matetis-week-fx__frame { border-style: solid; border-color: transparent; }
+.matetis-week-fx.is-playing .matetis-week-fx__shine {
+  animation: matetis-soft-light 1.15s ease-in-out both;
+  animation-delay: calc(.12s + var(--matetis-index) * .16s);
+}
+.matetis-week-fx.is-playing .matetis-week-fx__wave { animation: matetis-soft-wave 2.15s ease-in-out both; }
+.matetis-week-fx.is-playing .matetis-week-fx__frame { animation: matetis-soft-frame 2.9s ease-in-out both; }
+@keyframes matetis-soft-light {
+  0%, 100% { opacity: 0; }
+  48% { opacity: var(--matetis-strength); }
+}
+@keyframes matetis-soft-wave {
+  0% { opacity: 0; transform: translateX(-110%); }
+  15%, 80% { opacity: var(--matetis-strength); }
+  100% { opacity: 0; transform: translateX(110%); }
+}
+@keyframes matetis-soft-frame {
+  0%, 100% { border-color: transparent; box-shadow: none; }
+  45%, 55% {
+    border-color: #fffef9;
+    box-shadow: 0 0 var(--matetis-halo) #fff4d8, 0 0 7px #fffef5, inset 0 0 13px #fff9e0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .matetis-week-fx { display: none !important; }
+  .matetis-week-fx * { animation: none !important; }
+}
