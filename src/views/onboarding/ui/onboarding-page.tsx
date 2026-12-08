@@ -3,8 +3,8 @@
 import { TextGlow } from "@/shared/ui/text-glow";
 import { appPath } from "@/shared/config/app-path";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType, type MouseEvent, type ReactNode, type TouchEvent } from "react";
-import { ExternalLink, Share, SquarePlus } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type MouseEvent, type ReactNode, type TouchEvent } from "react";
+import { Share, SquarePlus } from "lucide-react";
 
 import { ElementBadge, getElements } from "@/entities/element";
 import { progressActions } from "@/entities/progress";
@@ -14,7 +14,8 @@ import {
   InstallSheet,
   markShown,
   openedFromHomeScreen,
-  openInBrowserUrl,
+  browserMenuHelp,
+  installHandoff,
   readReminderState,
   saveReminderState,
   useInstallPrompt,
@@ -196,11 +197,7 @@ const installCards = {
     title: "Android",
     text: "Меню браузера → «Установить приложение» или «Добавить на главный экран».",
   },
-  inApp: {
-    icon: ExternalLink,
-    title: "Откройте в браузере",
-    text: "Из Telegram или Instagram приложение не установить. Нажмите меню ⋯ → «Открыть в браузере», а там установите приложение.",
-  },
+
 };
 
 function InstallScreen() {
@@ -211,28 +208,24 @@ function InstallScreen() {
 
   // Экран установки считается показом напоминания: следующее – не раньше чем через 3 дня.
   useEffect(() => saveReminderState(markShown("onboarding", readReminderState(), Date.now())), []);
+  const handoff = device === "inApp" ? installHandoff() : null;
   const cards =
     device === "iphone"
       ? [installCards.iphone]
       : device === "android"
         ? [installCards.android]
         : device === "inApp"
-          ? [installCards.inApp]
+          ? []
           : [installCards.iphone, installCards.android];
 
   async function onInstall() {
     if (!(await install.prompt())) setHelp(true);
   }
 
-  // Встроенный браузер: на iPhone пробуем открыть Safari, на Android – Chrome.
-  const inAppPhone = /Android/.test(navigator.userAgent) ? "android" : "iphone";
   const mainAction =
-    device === "inApp" ? (
-      <a
-        href={openInBrowserUrl(inAppPhone, new URL(window.location.href))}
-        className={buttonVariants({ size: "cta" })}
-      >
-        Открыть в браузере
+    handoff ? (
+      <a href={handoff.href} className={buttonVariants({ size: "cta" })}>
+        Открыть в {handoff.browser}
       </a>
     ) : (
       !install.installed && (
@@ -249,7 +242,7 @@ function InstallScreen() {
       narrow
       title="Установите приложение"
       subtitle={
-        install.installed
+        handoff ? typograph(`Откройте МАТЭТИС в ${handoff.browser}, чтобы добавить его на главный экран.`) : install.installed
           ? `Готово! Откройте ${APP_NAME} с иконки и войдите.`
           : (
               <>
@@ -262,6 +255,7 @@ function InstallScreen() {
       actions={
         <div className="flex w-full flex-col gap-2">
           {mainAction}
+          {handoff && <p className="text-center type-secondary text-muted-foreground">{typograph(browserMenuHelp)}</p>}
           <Button variant="ghost" size="cta" className="text-muted-foreground" onClick={() => continueToTest(router)}>
             {device === "inApp" ? "Продолжить здесь" : "Продолжить в браузере"}
           </Button>
@@ -332,10 +326,27 @@ function continueToTest(router: { push: (href: string) => void }) {
   router.push(routes.typeTest);
 }
 
+function subscribeStep(update: () => void) {
+  window.addEventListener("popstate", update);
+  window.addEventListener("matetis-install-step", update);
+  return () => {
+    window.removeEventListener("popstate", update);
+    window.removeEventListener("matetis-install-step", update);
+  };
+}
+
+function setInstallStep(open: boolean) {
+  const url = new URL(window.location.href);
+  if (open) url.searchParams.set("step", "install");
+  else url.searchParams.delete("step");
+  window.history.replaceState(window.history.state, "", url);
+  window.dispatchEvent(new Event("matetis-install-step"));
+}
+
 export function OnboardingPage() {
   const router = useRouter();
   const [index, setIndex] = useState(0);
-  const [installStep, setInstallStep] = useState(false);
+  const installStep = useSyncExternalStore(subscribeStep, () => new URLSearchParams(location.search).get("step") === "install", () => false);
 
   // Картинки следующих экранов грузим заранее, пока человек читает первый.
   useEffect(() => {

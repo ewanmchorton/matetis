@@ -5,10 +5,10 @@ import { Ellipsis, Menu, Share, SquarePlus } from "lucide-react";
 
 import { APP_NAME } from "@/shared/config/brand";
 import { typograph } from "@/shared/lib/typograph";
-import { Button } from "@/shared/ui/button";
+import { Button, buttonVariants } from "@/shared/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
 
-import type { Device } from "../model/device";
+import { browserMenuHelp, installHandoff, type Device } from "../model/device";
 import { useInstallPrompt } from "../model/install-prompt";
 
 type StepIconProps = { className?: string; strokeWidth?: number; "aria-label"?: string };
@@ -91,6 +91,7 @@ export function InstallSheet({
 }) {
   const install = useInstallPrompt();
   const steps = device === "iphone" ? installSteps.iphone : device === "inApp" ? installSteps.inApp : installSteps.other;
+  const handoff = device === "inApp" ? installHandoff() : null;
   const oneTap = reminder && install.canPrompt;
 
   async function onInstall() {
@@ -107,7 +108,12 @@ export function InstallSheet({
         <SheetHeader className="p-0">
           <SheetTitle className="type-section!">{reminder ? "Установите приложение" : "Установка приложения"}</SheetTitle>
         </SheetHeader>
-        {oneTap ? (
+        {handoff ? (
+          <>
+            <p className="type-body">{typograph(`Сначала откройте МАТЭТИС в ${handoff.browser}. Там появится инструкция по установке.`)}</p>
+            <a href={handoff.href} className={buttonVariants({ size: "cta" })}>Открыть в {handoff.browser}</a>
+          </>
+        ) : oneTap ? (
           <Button size="cta" onClick={() => void onInstall()}>
             Установить приложение
           </Button>
@@ -124,7 +130,7 @@ export function InstallSheet({
           </ol>
         )}
         <SheetDescription className="type-secondary!">
-          {typograph(
+          {typograph(handoff ? browserMenuHelp :
             `После установки откройте ${APP_NAME} с иконки на главном экране и войдите. Приложение будет открываться в одно касание, и можно будет настроить уведомления, чтобы не пропускать практики.`,
           )}
         </SheetDescription>
