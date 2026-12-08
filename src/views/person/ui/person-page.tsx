@@ -45,7 +45,7 @@ export function PersonPage({ personId }: { personId: string }) {
       {state.status === "ready" && (
         <GlassCard className="space-y-4">
           <div className="flex justify-center pt-2" aria-hidden>
-            <CompanionAvatar name={state.profile.person.name} typeId={state.profile.typeId} className="size-40" />
+            <CompanionAvatar bare name={state.profile.person.name} typeId={state.profile.typeId} className="size-40" />
           </div>
           <FriendshipActions profile={state.profile} onAction={(action) => void act(action)} />
           {actionError && (
