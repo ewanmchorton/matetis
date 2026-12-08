@@ -8,7 +8,7 @@ import { typograph } from "@/shared/lib/typograph";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/shared/ui/sheet";
 
-import { browserMenuHelp, installHandoff, type Device } from "../model/device";
+import { installHandoff, type Device } from "../model/device";
 import { useInstallPrompt } from "../model/install-prompt";
 
 type StepIconProps = { className?: string; strokeWidth?: number; "aria-label"?: string };
@@ -34,7 +34,7 @@ function InlineIcon({ icon: Icon, label }: { icon: ComponentType<StepIconProps>;
 export function IPhoneShareInstruction() {
   return (
     <>
-      {typograph("Нажмите меню внизу в браузере")} <InlineIcon icon={SafariMenuIcon} label="Меню" />{" "}
+      {typograph("Нажмите меню в браузере")} <InlineIcon icon={SafariMenuIcon} label="Меню" />{" "}
       {typograph("и выберите «Поделиться»")} <InlineIcon icon={Share} label="Поделиться" />
     </>
   );
@@ -111,7 +111,7 @@ export function InstallSheet({
         {handoff ? (
           <>
             <p className="type-body">{typograph(`Сначала откройте МАТЭТИС в ${handoff.browser}. Там появится инструкция по установке.`)}</p>
-            <a href={handoff.href} className={buttonVariants({ size: "cta" })}>Открыть в {handoff.browser}</a>
+            {handoff.href && <a href={handoff.href} className={buttonVariants({ size: "cta" })}>Открыть в {handoff.browser}</a>}
           </>
         ) : oneTap ? (
           <Button size="cta" onClick={() => void onInstall()}>
@@ -129,11 +129,11 @@ export function InstallSheet({
             ))}
           </ol>
         )}
-        <SheetDescription className="type-secondary!">
-          {typograph(handoff ? browserMenuHelp :
-            `После установки откройте ${APP_NAME} с иконки на главном экране и войдите. Приложение будет открываться в одно касание, и можно будет настроить уведомления, чтобы не пропускать практики.`,
+        {!handoff && <SheetDescription className="type-secondary!">
+          {typograph(
+            `После установки откройте ${APP_NAME} с иконки на главном экране и войдите.`,
           )}
-        </SheetDescription>
+        </SheetDescription>}
         {reminder && (
           <Button variant="ghost" size="cta" className="text-muted-foreground" onClick={() => onOpenChange(false)}>
             Не сейчас

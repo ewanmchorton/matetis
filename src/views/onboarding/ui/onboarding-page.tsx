@@ -14,7 +14,6 @@ import {
   InstallSheet,
   markShown,
   openedFromHomeScreen,
-  browserMenuHelp,
   installHandoff,
   readReminderState,
   saveReminderState,
@@ -93,7 +92,7 @@ function IconCard({
   /** Кружок со значком, вырезанный из макета. */
   image?: string;
   imageSize?: string;
-  title: string;
+  title?: string;
   text: ReactNode;
   /** Плотнее: внизу картинки должно остаться место для графики. */
   compact?: boolean;
@@ -113,7 +112,7 @@ function IconCard({
         </span>
       )}
       <div className="space-y-1">
-        <p className="type-block">{title}</p>
+        {title && <p className="type-block">{title}</p>}
         <p className="type-secondary text-muted-foreground">{typeof text === "string" ? typograph(text) : text}</p>
       </div>
     </GlassCard>
@@ -185,12 +184,10 @@ const installCards = {
   iphone: {
     icon: Share,
     title: "iPhone",
-    text: (
-      <>
-        <IPhoneShareInstruction />
-        {typograph(", затем «На экран „Домой“» и «Добавить».")}
-      </>
-    ),
+    text: <>
+      <IPhoneShareInstruction />
+      {typograph(", затем «На экран „Домой“» и «Добавить».")}
+    </>,
   },
   android: {
     icon: SquarePlus,
@@ -203,33 +200,54 @@ const installCards = {
 function InstallScreen() {
   const router = useRouter();
   const install = useInstallPrompt();
-  const [help, setHelp] = useState(false);
+  const openedForInstall = new URLSearchParams(location.search).get("help") === "install";
+  const [help, setHelp] = useState(openedForInstall);
+  const previewInApp = process.env.NODE_ENV === "development" &&
+    new URLSearchParams(location.search).get("preview") === "in-app";
   const device = detectDevice(navigator.userAgent, navigator.maxTouchPoints);
 
   // Экран установки считается показом напоминания: следующее – не раньше чем через 3 дня.
-  useEffect(() => saveReminderState(markShown("onboarding", readReminderState(), Date.now())), []);
-  const handoff = device === "inApp" ? installHandoff() : null;
-  const cards =
-    device === "iphone"
-      ? [installCards.iphone]
-      : device === "android"
-        ? [installCards.android]
-        : device === "inApp"
-          ? []
-          : [installCards.iphone, installCards.android];
+  useEffect(() => {
+    if (!previewInApp) saveReminderState(markShown("onboarding", readReminderState(), Date.now()));
+  }, [previewInApp]);
+  const handoff = device === "inApp" || device === "iphone" ? installHandoff() : null;
+  const iphone = device === "iphone" || handoff?.browser === "Safari";
+  const iphoneSteps = [
+    {
+      icon: Share,
+      text: <>
+        {typograph("Откройте страницу в Safari.")}{" "}
+        <IPhoneShareInstruction />
+      </>,
+    },
+    {
+      icon: SquarePlus,
+      text: "Пролистайте вниз и выберите «Добавить на экран „Домой“».",
+    },
+  ];
+  let cards;
+  if (handoff?.browser === "Chrome") {
+    cards = [
+      { icon: SquarePlus, text: "Откройте страницу в Chrome. В меню выберите «Установить приложение» или «Добавить на главный экран»." },
+    ];
+  } else if (device === "android") {
+    cards = [installCards.android];
+  } else {
+    cards = device === "other" ? [installCards.iphone, installCards.android] : iphoneSteps;
+  }
 
   async function onInstall() {
     if (!(await install.prompt())) setHelp(true);
   }
 
   const mainAction =
-    handoff ? (
-      <a href={handoff.href} className={buttonVariants({ size: "cta" })}>
-        Открыть в {handoff.browser}
+    handoff?.href && !(iphone && openedForInstall) ? (
+      <a href={handoff.href} onClick={iphone ? () => setHelp(true) : undefined} className={buttonVariants({ size: "cta" })}>
+        {iphone ? "Установить приложение" : "Открыть в Chrome"}
       </a>
     ) : (
       !install.installed && (
-        <Button size="cta" onClick={() => void onInstall()}>
+        <Button size="cta" onClick={() => iphone ? setHelp(true) : void onInstall()}>
           Установить приложение
         </Button>
       )
@@ -239,10 +257,11 @@ function InstallScreen() {
     <ScreenLayout
       variant="hero"
       background="02_5_onboard"
+      compact
       narrow
       title="Установите приложение"
       subtitle={
-        handoff ? typograph(`Откройте МАТЭТИС в ${handoff.browser}, чтобы добавить его на главный экран.`) : install.installed
+        install.installed
           ? `Готово! Откройте ${APP_NAME} с иконки и войдите.`
           : (
               <>
@@ -255,7 +274,6 @@ function InstallScreen() {
       actions={
         <div className="flex w-full flex-col gap-2">
           {mainAction}
-          {handoff && <p className="text-center type-secondary text-muted-foreground">{typograph(browserMenuHelp)}</p>}
           <Button variant="ghost" size="cta" className="text-muted-foreground" onClick={() => continueToTest(router)}>
             {device === "inApp" ? "Продолжить здесь" : "Продолжить в браузере"}
           </Button>
@@ -263,10 +281,10 @@ function InstallScreen() {
       }
     >
       <div className="space-y-3">
-        {cards.map((card) => (
-          <IconCard key={card.title} {...card} />
+        {cards.map((card, index) => (
+          <IconCard key={index} compact {...card} />
         ))}
-        <InstallSheet device={device} open={help} onOpenChange={setHelp} />
+        <InstallSheet device={iphone ? "iphone" : device} open={help} onOpenChange={setHelp} />
       </div>
     </ScreenLayout>
   );
@@ -364,7 +382,7 @@ export function OnboardingPage() {
   if (installStep) {
     return (
       <TapNavigation onBack={() => setInstallStep(false)}>
-        <InstallScreen />
+        <div className="[--hero-min-title-top:var(--header-height)]"><InstallScreen /></div>
       </TapNavigation>
     );
   }

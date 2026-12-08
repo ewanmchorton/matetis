@@ -26,6 +26,10 @@ describe("Устройство для инструкции по установк
     expect(detectDevice(ua.iphoneChrome, 5)).toBe("iphone");
   });
 
+  it("встроенное iOS-окно без названия приложения и версии Safari – inApp", () => {
+    expect(detectDevice(ua.iphoneSafari.replace("Version/18.0 ", ""), 5)).toBe("inApp");
+  });
+
   it("iPad, который представляется Mac, – iphone", () => {
     expect(detectDevice(ua.ipad, 5)).toBe("iphone");
   });
