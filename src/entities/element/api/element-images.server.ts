@@ -75,6 +75,17 @@ export async function currentElementPictures(now = new Date()): Promise<ElementP
   return picturesFor(season.elementId);
 }
 
+/** Запасной фон, если у текущей стихии ещё нет картинок практик. */
+export async function firstPracticeBackground(): Promise<string | null> {
+  const [row] = await db
+    .select({ id: elementImage.id })
+    .from(elementImage)
+    .where(eq(elementImage.kind, "practice"))
+    .orderBy(asc(elementImage.elementId), asc(elementImage.position), asc(elementImage.id))
+    .limit(1);
+  return row ? imageUrl(row.id) : null;
+}
+
 /** Прочитать файл картинки. Нет записи или файла – null. */
 export async function readElementImage(id: string): Promise<{ data: Buffer; type: string } | null> {
   const [row] = await db.select().from(elementImage).where(eq(elementImage.id, id)).limit(1);

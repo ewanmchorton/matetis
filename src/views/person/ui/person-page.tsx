@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CompanionAvatar } from "@/entities/companion";
 import { routes } from "@/shared/config/routes";
 import { typograph } from "@/shared/lib/typograph";
+import { useScreenBackground } from "@/shared/lib/use-screen-background";
 import { BackButton } from "@/shared/ui/back-button";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
@@ -16,13 +17,15 @@ import { usePerson, type FriendAction, type PersonProfile } from "../api/person-
 /** Профиль другого человека: меркаба, имя и дружба. Спутника не показываем, чтобы не было сравнения. */
 export function PersonPage({ personId }: { personId: string }) {
   const router = useRouter();
+  const background = useScreenBackground("together");
   const { state, actionError, act } = usePerson(personId);
   const title = state.status === "ready" ? state.profile.person.name : "Профиль";
 
   return (
     <ScreenLayout
       variant="page"
-      background="09_friend"
+      background={background ? "08_together" : undefined}
+      imageSrc={background}
       title={title}
       clearNav
       actions={

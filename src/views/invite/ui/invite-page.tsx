@@ -8,6 +8,7 @@ import { request, type RequestError } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { routes } from "@/shared/config/routes";
 import { typograph } from "@/shared/lib/typograph";
+import { useScreenBackground } from "@/shared/lib/use-screen-background";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
@@ -19,6 +20,7 @@ type Result = { status: "loading" } | { status: "error"; message: string };
  */
 function InviteContent() {
   const router = useRouter();
+  const background = useScreenBackground("together");
   const code = useSearchParams().get("code") ?? "";
   const [result, setResult] = useState<Result>({ status: "loading" });
 
@@ -46,7 +48,7 @@ function InviteContent() {
   }, [code, router]);
 
   return (
-    <ScreenLayout variant="page" background="09_profile" title="Приглашение">
+    <ScreenLayout variant="page" background={background ? "08_together" : undefined} imageSrc={background} title="Приглашение">
       {result.status === "loading" ? (
         <GlassCard aria-hidden className="h-24 animate-pulse" />
       ) : (

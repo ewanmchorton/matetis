@@ -34,10 +34,10 @@ export function useScreenBackground(slot: ScreenBackgroundSlot) {
   }, [setState, storageKey]);
 
   useContentRefresh(async (signal) => {
-    let nextImage: string;
+    let nextImage: string | null;
     try {
       const data = await request<ScreenBackgroundUrls>("/api/screen-backgrounds", { signal });
-      nextImage = data[slot] ?? fallback;
+      nextImage = data[slot];
     } catch (error) {
       if (signal.aborted) return;
       const demo = isDevelopment && (error as RequestError).status === 401;
@@ -52,7 +52,9 @@ export function useScreenBackground(slot: ScreenBackgroundSlot) {
     // Текущий фон остаётся на экране. Новый скачиваем для следующего открытия вкладки.
     setState((current) => current.status === "ready" && current.image !== null ? current : { status: "ready", image: nextImage });
     try {
-      if (localStorage.getItem(storageKey) !== nextImage) {
+      if (nextImage === null) {
+        localStorage.removeItem(storageKey);
+      } else if (localStorage.getItem(storageKey) !== nextImage) {
         const picture = new Image();
         picture.src = appPath(nextImage);
         await picture.decode();

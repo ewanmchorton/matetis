@@ -9,7 +9,7 @@ import { optimizeBackground } from "@/shared/lib/optimize-background.server";
 
 import type { ElementId } from "../model/types";
 import { getElements } from "./element-api";
-import { currentElementPictures } from "./element-images.server";
+import { currentElementPictures, firstPracticeBackground } from "./element-images.server";
 
 const directory = path.resolve("private/screen-backgrounds");
 
@@ -35,7 +35,7 @@ async function backgroundUrl(element: ElementId, slot: ScreenBackgroundSlot) {
   const legacy = !file && element === "water" ? await stat(legacyFile(slot)).catch(() => null) : null;
   const version = file?.mtimeMs ?? (legacy ? `old-${legacy.mtimeMs}` : null);
   if (version !== null) return `/api/screen-backgrounds/${element}-${slot}?v=${version}`;
-  return element === "water" ? screenBackgrounds[slot].bundled : null;
+  return null;
 }
 
 export async function screenBackgroundUrls(element: ElementId) {
@@ -46,8 +46,13 @@ export async function screenBackgroundUrls(element: ElementId) {
 export async function currentTabBackgrounds() {
   const pictures = await currentElementPictures();
   const images = await screenBackgroundUrls(pictures.elementId);
-  const fallback = pictures.element?.url ?? pictures.main?.url ?? null;
-  return { profile: images.profile ?? fallback, together: images.together ?? fallback };
+  if (images.profile && images.together) return images;
+
+  const first = pictures.practice[0]?.url ?? await firstPracticeBackground();
+  return {
+    profile: images.profile ?? first,
+    together: images.together ?? pictures.practice[1]?.url ?? first,
+  };
 }
 
 export async function saveScreenBackground(element: ElementId, slot: ScreenBackgroundSlot, file: FormDataEntryValue | null) {

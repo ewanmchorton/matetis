@@ -5,6 +5,7 @@ import { useEffect } from "react";
 
 import { routes } from "@/shared/config/routes";
 import { typograph } from "@/shared/lib/typograph";
+import { useScreenBackground } from "@/shared/lib/use-screen-background";
 import { BackButton } from "@/shared/ui/back-button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { ScreenLayout } from "@/widgets/screen-layout";
@@ -15,6 +16,7 @@ import { journalDate } from "../model/journal";
 /** Все записи журнала. Фон тот же, что у профиля. */
 export function JournalPage() {
   const router = useRouter();
+  const background = useScreenBackground("profile");
   const state = useJournal();
 
   useEffect(() => {
@@ -24,7 +26,8 @@ export function JournalPage() {
   return (
     <ScreenLayout
       variant="page"
-      background="09_profile"
+      background={background ? "09_profile" : undefined}
+      imageSrc={background}
       title="Журнал"
       clearNav
       actions={<BackButton onClick={() => router.push(routes.profile)} />}
