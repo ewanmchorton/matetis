@@ -124,11 +124,11 @@ export function useMyProgram() {
     markCompanionSeen,
     setDone,
     markElementVideoSeen: () => run(() => request("/api/program/element-video", { method: "POST" })),
-    markWelcomeVideoSeen: async () => {
-      await request("/api/program/welcome-video", { method: "POST" });
+    markWelcomeVideoSeen: async (defer = false) => {
+      await request("/api/program/welcome-video", { method: defer ? "PUT" : "POST", keepalive: true });
       setState((current) =>
         current.status === "ready"
-          ? { status: "ready", program: { ...current.program, showWelcomeVideo: false } }
+          ? { status: "ready", program: { ...current.program, showWelcomeVideo: defer, welcomeReplay: defer } }
           : current,
       );
     },

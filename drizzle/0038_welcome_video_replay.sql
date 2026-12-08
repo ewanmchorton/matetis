@@ -1,0 +1,1 @@
+ALTER TABLE "welcome_video_seen" ADD COLUMN "replay_pending" boolean DEFAULT false NOT NULL;

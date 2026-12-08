@@ -13,6 +13,7 @@ import {
   getMyProgram,
   markElementVideoSeen,
   markNavigatorRead,
+  deferWelcomeVideo,
   markWelcomeVideoSeen,
   saveMyNote,
   setPracticeDone,
@@ -240,10 +241,19 @@ describe("Программа человека", () => {
     expect((await getMyProgram(anna, new Date("2027-12-20T12:00:00+03:00"))).elementVideo?.seen).toBe(false);
   });
 
-  it("приветственное видео показывается, пока человек не нажал «Просмотрено»", async () => {
+  it("запуск приветствия отключает дальнейшие показы", async () => {
     expect((await getMyProgram(anna, day(1))).showWelcomeVideo).toBe(true);
     await markWelcomeVideoSeen(anna);
+    await deferWelcomeVideo(anna);
     expect((await getMyProgram(anna, day(2))).showWelcomeVideo).toBe(false);
+  });
+
+  it("после первого закрытия есть один повтор, после второго показы закончены", async () => {
+    await deferWelcomeVideo(anna);
+    await deferWelcomeVideo(anna);
+    expect(await getMyProgram(anna, day(2))).toMatchObject({ showWelcomeVideo: true, welcomeReplay: true });
+    await markWelcomeVideoSeen(anna);
+    expect(await getMyProgram(anna, day(3))).toMatchObject({ showWelcomeVideo: false, welcomeReplay: false });
   });
 });
 

@@ -5,7 +5,11 @@ import { useEffect, useEffectEvent, useRef } from "react";
 type YouTubeApi = {
   Player: new (
     frame: HTMLIFrameElement,
-    options: { events: { onStateChange: (event: { data: number }) => void; onError: () => void } },
+    options: { events: {
+      onReady: (event: { target: { getPlayerState: () => number } }) => void;
+      onStateChange: (event: { data: number }) => void;
+      onError: () => void;
+    } },
   ) => { destroy: () => void };
 };
 
@@ -56,17 +60,20 @@ function loadPlayerApi() {
 export function YouTubePlayer({
   embed,
   title,
+  onStarted,
   onEnded,
   onError,
   className,
 }: {
   embed: string;
   title: string;
+  onStarted?: () => void;
   onEnded: () => void;
   onError: () => void;
   className?: string;
 }) {
   const playerHost = useRef<HTMLDivElement>(null);
+  const started = useEffectEvent(() => onStarted?.());
   const ended = useEffectEvent(onEnded);
   const failed = useEffectEvent(onError);
 
@@ -98,7 +105,11 @@ export function YouTubePlayer({
         if (!active) return;
         player = new api.Player(frame, {
           events: {
+            onReady: ({ target }) => {
+              if (active && target.getPlayerState() === 1) started();
+            },
             onStateChange: ({ data }) => {
+              if (active && data === 1) started();
               if (active && data === 0) ended();
             },
             onError: () => {

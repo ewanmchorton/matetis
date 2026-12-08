@@ -349,6 +349,7 @@ export type MyProgram = {
   week: { day: string; done: boolean }[];
   /** Приветственное видео ещё не просмотрено – показать перед программой. */
   showWelcomeVideo: boolean;
+  welcomeReplay: boolean;
   /** Приветственное видео, если админ его добавил. */
   welcomeVideo: LibraryVideo | null;
   /** Видео по текущей стихии, если админ его добавил, и посмотрел ли его человек в этот период. */
@@ -429,7 +430,8 @@ export async function getMyProgram(userId: string, now = new Date()): Promise<My
     weekly: open.filter(({ item }) => item.frequency === "weekly").map(view),
     awareness: open.filter(({ item }) => item.frequency === "awareness").map(view),
     week: days.map((day) => ({ day, done: doneDays.has(day) })),
-    showWelcomeVideo: !welcome,
+    showWelcomeVideo: !welcome || welcome.replayPending,
+    welcomeReplay: welcome?.replayPending ?? false,
     welcomeVideo: video("welcome"),
     elementVideo: elementVideo && {
       ...elementVideo,
@@ -524,9 +526,18 @@ export async function markElementVideoSeen(userId: string, now = new Date()) {
   return { ok: true };
 }
 
-/** Человек нажал «Просмотрено» у приветственного видео. */
+/** Первое закрытие. Повтор запроса не расходует второй показ. */
+export async function deferWelcomeVideo(userId: string) {
+  await db.insert(welcomeVideoSeen).values({ userId, replayPending: true }).onConflictDoNothing();
+  return { ok: true };
+}
+
+/** Воспроизведение началось или человек закрыл приветствие во второй раз. */
 export async function markWelcomeVideoSeen(userId: string) {
-  await db.insert(welcomeVideoSeen).values({ userId }).onConflictDoNothing();
+  await db.insert(welcomeVideoSeen).values({ userId }).onConflictDoUpdate({
+    target: welcomeVideoSeen.userId,
+    set: { replayPending: false },
+  });
   return { ok: true };
 }
 

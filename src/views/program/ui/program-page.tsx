@@ -2,7 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ElementBadge, getElement } from "@/entities/element";
 import { awarenessPreview, opensPracticeScreen, programAudioSrc } from "@/entities/program";
@@ -134,6 +134,8 @@ export function ProgramPage() {
     markElementVideoSeen, markWelcomeVideoSeen,
   } = useMyProgram();
   const program = state.status === "ready" ? state.program : null;
+  const [welcomeStatus, setWelcomeStatus] = useState<"initial" | "playing" | "closed">("initial");
+  const welcomeOpen = welcomeStatus === "playing" || (welcomeStatus === "initial" && program?.showWelcomeVideo);
   const element = program && getElement(program.season.elementId);
   const elementVideo = program?.elementVideo;
   const visibleElementVideo = elementVideo && (!elementVideo.seen || elementVideo.seenThisWeek) ? elementVideo : null;
@@ -231,13 +233,14 @@ export function ProgramPage() {
             </TextGlow>
           )}
 
-          {program.showWelcomeVideo && program.welcomeVideo && (
-            <WelcomeVideo video={program.welcomeVideo} onSeen={markWelcomeVideoSeen} />
+          {welcomeOpen && program.welcomeVideo && (
+            <WelcomeVideo video={program.welcomeVideo} replay={program.welcomeReplay} onSave={markWelcomeVideoSeen}
+              onStarted={() => setWelcomeStatus("playing")} onClose={() => setWelcomeStatus("closed")} />
           )}
         </>
       )}
 
-      {companionScreen && !(program?.showWelcomeVideo && program.welcomeVideo) && (
+      {companionScreen && !(welcomeOpen && program?.welcomeVideo) && (
         <CompanionScreen
           key={JSON.stringify(companionScreen)}
           screen={companionScreen}

@@ -101,6 +101,7 @@ export function demoProgram(now = new Date()): MyProgram {
     ],
     week,
     showWelcomeVideo: false,
+    welcomeReplay: false,
     welcomeVideo: null,
     elementVideo: null,
     person: { name: "Ваня", typeName: "Целитель" },

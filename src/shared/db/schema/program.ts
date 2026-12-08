@@ -225,8 +225,9 @@ export const practiceNote = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.practiceId, table.day] })],
 );
 
-/** Человек досмотрел приветственное видео – больше оно не открывается. */
+/** Показ приветствия. После первого закрытия до запуска разрешён один повтор. */
 export const welcomeVideoSeen = pgTable("welcome_video_seen", {
+  replayPending: boolean("replay_pending").notNull().default(false),
   userId: text("user_id")
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),

@@ -10,6 +10,7 @@ export {
   getMyProgram,
   markElementVideoSeen,
   markNavigatorRead,
+  deferWelcomeVideo,
   markWelcomeVideoSeen,
   practicesVisibleTo,
   saveMyNote,

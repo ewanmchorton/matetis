@@ -9,27 +9,48 @@ import { Button } from "@/shared/ui/button";
 import { VideoCover } from "@/shared/ui/video-cover";
 import { YouTubePlayer } from "@/shared/ui/youtube-player";
 
-export function WelcomeVideo({ video, onSeen }: { video: { videoUrl: string }; onSeen: () => Promise<void> }) {
+export function WelcomeVideo({ video, replay, onSave, onStarted, onClose }: {
+  video: { videoUrl: string };
+  replay: boolean;
+  onSave: (defer: boolean) => Promise<void>;
+  onStarted: () => void;
+  onClose: () => void;
+}) {
   const embed = youTubeEmbedUrl(video.videoUrl);
-  const [closed, setClosed] = useState(false);
+  const [isRepeat] = useState(replay);
   const [failure, setFailure] = useState<"playback" | "save" | null>(null);
-  const saving = useRef(false);
+  const playback = useRef<Promise<void> | null>(null);
+  const closing = useRef(false);
+  const began = useRef(false);
+  const closeRequested = useRef(false);
 
-  async function finish() {
-    if (saving.current) return;
-    saving.current = true;
+  function start() {
+    began.current = true;
+    onStarted();
+    setFailure(null);
+    playback.current ??= onSave(false).catch((error: unknown) => {
+      playback.current = null;
+      setFailure("save");
+      throw error;
+    });
+    return playback.current;
+  }
+
+  async function finish(played: boolean) {
+    if (closing.current) return;
+    closeRequested.current = true;
+    closing.current = true;
     setFailure(null);
     try {
-      await onSeen();
-      setClosed(true);
+      if (played || playback.current) await start();
+      else await onSave(!isRepeat);
+      onClose();
     } catch {
       setFailure("save");
     } finally {
-      saving.current = false;
+      closing.current = false;
     }
   }
-
-  if (closed) return null;
 
   return createPortal(
     <div
@@ -43,7 +64,7 @@ export function WelcomeVideo({ video, onSeen }: { video: { videoUrl: string }; o
           type="button"
           aria-label="Свернуть видео"
           className="grid size-11 place-items-center"
-          onClick={() => setClosed(true)}
+          onClick={() => void finish(began.current)}
         >
           <X aria-hidden className="size-6" />
         </button>
@@ -57,7 +78,10 @@ export function WelcomeVideo({ video, onSeen }: { video: { videoUrl: string }; o
           <YouTubePlayer
             embed={embed}
             title="Приветственное видео"
-            onEnded={() => void finish()}
+            onStarted={() => {
+              void start().catch(() => undefined);
+            }}
+            onEnded={() => void finish(true)}
             onError={() => setFailure("playback")}
             className="absolute inset-0"
           />
@@ -68,7 +92,10 @@ export function WelcomeVideo({ video, onSeen }: { video: { videoUrl: string }; o
           <p role="alert">
             {failure === "save" ? "Не удалось сохранить просмотр." : "Не удалось открыть приветственное видео."}
           </p>
-          {failure === "save" && <Button onClick={() => void finish()}>Повторить</Button>}
+          {failure === "save" && <Button onClick={() => {
+            if (closeRequested.current) void finish(began.current);
+            else void start().catch(() => undefined);
+          }}>Повторить</Button>}
         </div>
       )}
     </div>,
