@@ -266,7 +266,6 @@ function ElementScreen({ elementId, imageSrc, onBack, page }: {
       imageSrc={imageSrc}
       title={`Стихия ${element.genitive}`}
       subtitle={element.period}
-      clearNav
       actions={<BackButton onClick={onBack} />}
     >
       {error && (
@@ -342,7 +341,6 @@ function PracticeScreen({
       background={practiceBackground}
       imageSrc={backgroundUrl}
       title={title}
-      clearNav
       actions={<BackButton onClick={onBack} />}
     >
       {kind === "video" ? (
@@ -602,7 +600,7 @@ export function LibraryContent({ pictures, catalog, elementFrom }: {
     const practice = practices[position];
     const backgrounds = pictures?.practice ?? [];
     if (!practice) return (
-      <ScreenLayout variant="page" title="Практика недоступна" clearNav
+      <ScreenLayout variant="page" title="Практика недоступна"
         actions={<BackButton onClick={() => setView(back === "practices" ? { name: "practices" } : { name: "home" })} />}
       />
     );

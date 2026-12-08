@@ -2,7 +2,7 @@
 
 import { TextGlow } from "@/shared/ui/text-glow";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   isAudioPractice,
@@ -31,7 +31,7 @@ import { AudioPlayer } from "./audio-player";
 type State =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ready"; practice: ProgramPractice; imageSrc: string | null };
+  | { status: "ready"; practice: ProgramPractice; today: string; imageSrc: string | null };
 
 const daypartNames = { morning: "Утро", evening: "Вечер" } as const;
 
@@ -46,12 +46,15 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   const router = useRouter();
   const [state, setState] = useState<State>(() => {
     if (!isStaticPrototype) return { status: "loading" };
-    const practice = findPractice(demoProgram(), practiceId).practice;
-    return practice ? { status: "ready", practice, imageSrc: null } : { status: "error", message: "Практика не найдена" };
+    const program = demoProgram();
+    const practice = findPractice(program, practiceId).practice;
+    return practice ? { status: "ready", practice, today: program.today, imageSrc: null } : { status: "error", message: "Практика не найдена" };
   });
   const [note, setNote] = useState("");
   const [savedNote, setSavedNote] = useState("");
   const [pending, setPending] = useState(false);
+  const [markError, setMarkError] = useState<string | null>(null);
+  const markRequest = useRef<{ id: string; promise: Promise<unknown> } | null>(null);
   const notePath = `/api/program/notes/${encodeURIComponent(practiceId)}`;
 
   useContentRefresh(async (signal) => {
@@ -64,7 +67,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
         return;
       }
       const backgrounds = program.backgrounds.practice;
-      setState({ status: "ready", practice, imageSrc: backgrounds.length ? backgrounds[position % backgrounds.length] : null });
+      setState({ status: "ready", practice, today: program.today, imageSrc: backgrounds.length ? backgrounds[position % backgrounds.length] : null });
     } catch (error) {
       if (!signal.aborted) setState((current) => current.status === "ready" ? current : { status: "error", message: (error as Error).message });
     }
@@ -92,17 +95,38 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
     if (note.trim() !== savedNote) await request(notePath, { method: "PUT", body: JSON.stringify({ text: note }) });
   }
 
+  async function markDone() {
+    if (state.status !== "ready" || state.practice.doneOn || isStaticPrototype) return;
+    if (markRequest.current?.id === practiceId) return markRequest.current.promise;
+    const promise = request(`/api/program/practices/${encodeURIComponent(practiceId)}`, {
+      method: "POST",
+      body: JSON.stringify({ done: true }),
+      keepalive: true,
+    });
+    markRequest.current = { id: practiceId, promise };
+    try {
+      await promise;
+      setState((current) =>
+        current.status === "ready" && current.practice.id === practiceId && current.today === state.today
+          ? { ...current, practice: { ...current.practice, doneOn: current.today } }
+          : current,
+      );
+    } finally {
+      if (markRequest.current?.promise === promise) markRequest.current = null;
+    }
+  }
+
+  function mediaEnded() {
+    setMarkError(null);
+    void markDone().catch((error: Error) => setMarkError(error.message));
+  }
+
   async function finish(done: boolean) {
     setPending(true);
     try {
       if (isStaticPrototype) return router.push(routes.program);
       await saveNote();
-      if (done) {
-        await request(`/api/program/practices/${encodeURIComponent(practiceId)}`, {
-          method: "POST",
-          body: JSON.stringify({ done: true }),
-        });
-      }
+      if (done) await markDone();
       router.push(routes.program);
     } catch (saveError) {
       setState({ status: "error", message: (saveError as Error).message });
@@ -123,7 +147,6 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
         )
       }
       title={practice?.title ?? "Практика"}
-      pinActions={withAudio && !reading}
       actions={
         reading ? (
           <BackButton onClick={() => router.push(routes.program)} />
@@ -145,7 +168,8 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
           </p>
         </GlassCard>
       )}
-      {practice?.videoUrl && <FullscreenVideo videoUrl={practice.videoUrl} title={`Смотреть «${practice.title}»`} />}
+      {markError && <GlassCard><p role="alert" className="type-secondary text-destructive">{markError}</p></GlassCard>}
+      {practice?.videoUrl && <FullscreenVideo onEnded={reading ? undefined : mediaEnded} videoUrl={practice.videoUrl} title={`Смотреть «${practice.title}»`} />}
       {practice && reading && (
         <GlassCard className="bg-background/80">
           <ContentParagraphs text={practice.body} />
@@ -157,6 +181,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
             <AudioPlayer
               key={practice.id}
               src={programAudioSrc(practice.id)}
+              onEnded={mediaEnded}
             />
           ) : isStaticPrototype ? (
             <AudioPlayer durationSeconds={PLACEHOLDER_AUDIO_SECONDS} />

@@ -54,6 +54,7 @@ it("показывает только заполненные в админке �
   const normalizedPage = page.replace(/\u00a0/g, " ");
   expect(normalizedPage).toContain("Описание из админки");
   expect(normalizedPage).toContain("Книга из админки");
+  expect(normalizedPage).toMatch(/Книга из админки[\s\S]*?>Назад<\/button>/);
   expect(page).not.toContain('aria-label="Фильмы"');
   expect(page).not.toContain("Видео пока не добавлено");
 });

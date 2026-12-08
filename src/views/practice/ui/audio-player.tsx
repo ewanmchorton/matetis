@@ -9,7 +9,7 @@ import { GlassCard } from "@/shared/ui/glass-card";
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 /** Плеер практики. Без файла показывает макет с заданной длительностью. */
-export function AudioPlayer({ src, durationSeconds = 0 }: { src?: string; durationSeconds?: number }) {
+export function AudioPlayer({ src, durationSeconds = 0, onEnded }: { src?: string; durationSeconds?: number; onEnded?: () => void }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -33,7 +33,10 @@ export function AudioPlayer({ src, durationSeconds = 0 }: { src?: string; durati
           onTimeUpdate={({ currentTarget }) => setCurrent(currentTarget.currentTime)}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
+          onEnded={() => {
+            setPlaying(false);
+            onEnded?.();
+          }}
           onError={() => {
             setPlaying(false);
             setFailed(true);
