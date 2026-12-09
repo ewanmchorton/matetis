@@ -64,7 +64,7 @@ const strangers: SuggestedPerson[] = [{ id: "pavel", name: "Павел", typeId:
 export function demoTogether(kind: DemoKind = "invite"): Together {
   const withFeed = {
     hasFriends: true,
-    friends: demoFriends.slice(0, 2).map(({ id, name, typeId }) => ({ id, name, typeId })),
+    friends: demoFriends.map(({ id, name, typeId }) => ({ id, name, typeId })),
     incoming: kind === "friend-request" ? [{ id: "olga", name: "Ольга" }] : [],
     feed: [
       {
@@ -138,6 +138,10 @@ const demoFriends = [
   { id: "igor", name: "Игорь", typeId: "t2", busy: true },
   { id: "svetlana", name: "Светлана", typeId: "t3", busy: false },
   { id: "denis", name: "Денис", typeId: "t4", busy: false },
+  { id: "anna", name: "Анна", typeId: "t5", busy: false },
+  { id: "boris", name: "Борис", typeId: "t6", busy: false },
+  { id: "vera", name: "Вера", typeId: "t2", busy: false },
+  { id: "dina", name: "Дина", typeId: "t3", busy: false },
 ];
 
 const demoPractices = [practice, { id: "smile", title: "Внутренняя улыбка" }];
