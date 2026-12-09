@@ -16,7 +16,9 @@ export const getCurrentUser = cache(async () => {
   // при сборке для Pages он не выполняется.
   const { auth } = await import("./server");
   const session = await auth.api.getSession({ headers: await headers() });
-  return session?.user ?? null;
+  const person = session?.user;
+  if (person?.telegramId && isStaff(person.role)) return { ...person, role: "user" as const };
+  return person ?? null;
 });
 
 /**

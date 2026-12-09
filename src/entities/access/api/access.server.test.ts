@@ -367,8 +367,9 @@ describe("Статистика", () => {
     await extendAccess(admin, "boris@example.ru", { months: 1 }, new Date("2026-12-02T10:00:00Z"));
     await extendAccess(admin, "clara@example.ru", { months: 1 }, new Date("2027-11-30T22:00:00Z"));
 
+    const legacyStaff = await createPerson("Старая карточка", "admin");
     await db.update(user).set({ email: "stats-admin@example.ru", telegramUsername: "stats_admin", telegramId: "123" })
-      .where(eq(user.id, admin));
+      .where(eq(user.id, legacyStaff));
     const date = new Date("2026-12-05T10:00:00Z");
     await db.insert(accessPeriod).values([
       "stats-admin@example.ru", "@stats_admin", "tg:123", "@stats_admin",

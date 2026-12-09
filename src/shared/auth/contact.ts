@@ -13,6 +13,12 @@ export type ContactPerson = {
   telegramUsername?: string | null;
 };
 
+/** Только отдельный почтовый аккаунт может получить служебную роль. */
+export function staffEmail(person: ContactPerson): string | null {
+  const email = person.email?.trim().toLowerCase();
+  return !person.telegramId && email && EMAIL_PATTERN.test(email) ? email : null;
+}
+
 /** Ник в Telegram строчными и без @ или null, если такого ника быть не может. */
 export function normalizeTelegramUsername(raw: unknown): string | null {
   const username = typeof raw === "string" ? raw.trim().replace(/^@/, "").toLowerCase() : "";

@@ -18,14 +18,14 @@ describe("Владелец при входе становится админис
     process.env.OWNER_ADMINS = saved;
   });
 
-  it("по почте и по нику в Telegram", async () => {
+  it("по почте, а совпадение ника Telegram оставляет обычную роль", async () => {
     const byEmail = await createPerson("Владелец", "user", "owner@example.ru");
     const byTelegram = await createTelegramPerson("Владелец", "777", "owner_tg");
     const context = await auth.$context;
     await context.internalAdapter.createSession(byEmail);
     await context.internalAdapter.createSession(byTelegram);
     expect(await roleOf(byEmail)).toBe("admin");
-    expect(await roleOf(byTelegram)).toBe("admin");
+    expect(await roleOf(byTelegram)).toBe("user");
   });
 
   it("остальные остаются со своей ролью", async () => {

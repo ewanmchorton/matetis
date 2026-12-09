@@ -27,16 +27,16 @@ const client = new pg.Client({ connectionString: databaseUrl });
 await client.connect();
 try {
   const found = await client.query<{ role: string }>(
-    'select role from "user" where email = $1',
+    'select role from "user" where email = $1 and telegram_id is null',
     [email],
   );
   if (found.rowCount === 0) {
-    console.error(`Человек с почтой ${email} не найден. Сначала он должен зарегистрироваться.`);
+    console.error(`Служебный аккаунт с почтой ${email} не найден. Нужна отдельная учётная запись по почте.`);
     process.exitCode = 1;
   } else if (found.rows[0].role === role) {
     console.log(`${email} уже ${role}.`);
   } else {
-    await client.query(`update "user" set role = $2, updated_at = now() where email = $1`, [email, role]);
+    await client.query(`update "user" set role = $2, updated_at = now() where email = $1 and telegram_id is null`, [email, role]);
     console.log(`${email} теперь ${role}.`);
   }
 } finally {

@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 
 import { hashPassword } from "better-auth/crypto";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
 import { assertAdmin } from "@/shared/auth/assert-admin";
 import { contactOf, normalizeContact } from "@/shared/auth/contact";
@@ -85,7 +85,7 @@ export async function listStaffForAdmin(adminId: string): Promise<StaffMember[]>
       role: user.role,
     })
     .from(user)
-    .where(inArray(user.role, ["admin", "content_manager"]))
+    .where(and(isNull(user.telegramId), inArray(user.role, ["admin", "content_manager"])))
     .orderBy(asc(user.role), asc(user.email));
   const withPassword = new Set(
     (
@@ -185,13 +185,13 @@ export async function setStaffRole(
 export async function resetStaffPassword(adminId: string, input: { email?: unknown; password?: unknown }) {
   await assertAdmin(adminId);
   const { person } = await findByContact(input.email);
-  if (!person || !isStaff(person.role)) throw new AppError("not_found", "Такого сотрудника нет");
+  if (!person || person.telegramId || !isStaff(person.role)) throw new AppError("not_found", "Такого сотрудника нет");
   await storePassword(person.id, checkPassword(input.password));
   return { ok: true };
 }
 
 /** Можно ли войти по паролю с этой почтой: только сотрудникам. */
 export async function canSignInWithPassword(email: unknown): Promise<boolean> {
-  const [person] = await db.select({ role: user.role }).from(user).where(eq(user.email, normalizedEmail(email)));
+  const [person] = await db.select({ role: user.role }).from(user).where(and(eq(user.email, normalizedEmail(email)), isNull(user.telegramId)));
   return isStaff(person?.role);
 }

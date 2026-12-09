@@ -1,12 +1,8 @@
-// Команда, назначенная заранее: ник в Telegram или почта и роль в переменной STAFF_ROLES
-// (через запятую: "@editor:content_manager, owner@example.ru:admin").
-// При каждом входе человек получает эту роль, даже если аккаунта ещё не было.
-// В коде контактов нет: репозиторий открыт всем.
-import { contactOf, normalizeContact, type ContactPerson } from "./contact";
+import { staffEmail, type ContactPerson } from "./contact";
 
 export type StaffRole = "admin" | "content_manager";
 
-/** Контакты и роли из строки вида "@nick:content_manager, a@b.ru:admin". Неверные записи пропускаются. */
+/** Контакты и роли из строки вида "editor@example.ru:content_manager, a@b.ru:admin". Неверные записи пропускаются. */
 export function parseStaffRoles(raw: string | undefined): Map<string, StaffRole> {
   const roles = new Map<string, StaffRole>();
   for (const item of (raw ?? "").split(",")) {
@@ -14,11 +10,8 @@ export function parseStaffRoles(raw: string | undefined): Map<string, StaffRole>
     if (separator <= 0) continue;
     const role = item.slice(separator + 1).trim();
     if (role !== "admin" && role !== "content_manager") continue;
-    try {
-      roles.set(normalizeContact(item.slice(0, separator)), role);
-    } catch {
-      // Опечатка в переменной не должна ломать вход остальных.
-    }
+    const email = staffEmail({ email: item.slice(0, separator) });
+    if (email) roles.set(email, role);
   }
   return roles;
 }
@@ -28,9 +21,6 @@ export function staffRole(
   person: ContactPerson,
   roles = parseStaffRoles(process.env.STAFF_ROLES),
 ): StaffRole | null {
-  const email = person.email ? contactOf({ email: person.email }) : null;
-  const username = person.telegramUsername ? contactOf({ telegramUsername: person.telegramUsername }) : null;
-  if (email && roles.has(email)) return roles.get(email) ?? null;
-  if (username && roles.has(username)) return roles.get(username) ?? null;
-  return null;
+  const email = staffEmail(person);
+  return email ? roles.get(email) ?? null : null;
 }

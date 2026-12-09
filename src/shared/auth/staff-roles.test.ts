@@ -5,15 +5,15 @@ import { parseStaffRoles, staffRole } from "./staff-roles";
 describe("Команда, назначенная заранее", () => {
   const roles = parseStaffRoles(" @Editor:content_manager, Owner@Example.ru:admin, @bad, криво:user ");
 
-  it("ник и почта читаются строчными, неверные записи пропускаются", () => {
+  it("сохраняются только почтовые адреса", () => {
     expect([...roles.entries()]).toEqual([
-      ["@editor", "content_manager"],
       ["owner@example.ru", "admin"],
     ]);
   });
 
-  it("роль находится по нику или по почте", () => {
-    expect(staffRole({ telegramUsername: "Editor" }, roles)).toBe("content_manager");
+  it("роль назначается отдельной почте", () => {
+    expect(staffRole({ telegramUsername: "Editor" }, roles)).toBeNull();
+    expect(staffRole({ telegramId: "123", email: "OWNER@example.ru" }, roles)).toBeNull();
     expect(staffRole({ email: "OWNER@example.ru" }, roles)).toBe("admin");
   });
 

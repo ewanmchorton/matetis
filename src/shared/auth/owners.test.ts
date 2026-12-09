@@ -5,13 +5,13 @@ import { isOwner, parseOwnerContacts } from "./owners";
 describe("Владельцы приложения", () => {
   const owners = parseOwnerContacts(" Owner@Example.ru , @Owner_TG, не контакт ");
 
-  it("почта и ник читаются строчными, неверные записи пропускаются", () => {
-    expect([...owners]).toEqual(["owner@example.ru", "@owner_tg"]);
+  it("сохраняются только почтовые адреса", () => {
+    expect([...owners]).toEqual(["owner@example.ru"]);
   });
 
-  it("владелец узнаётся по почте или по нику в Telegram", () => {
+  it("владелец узнаётся по отдельной почте", () => {
     expect(isOwner({ email: "OWNER@example.ru" }, owners)).toBe(true);
-    expect(isOwner({ telegramId: "1", telegramUsername: "owner_tg" }, owners)).toBe(true);
+    expect(isOwner({ telegramId: "1", telegramUsername: "owner_tg", email: "OWNER@example.ru" }, owners)).toBe(false);
   });
 
   it("другой человек и пустая переменная – не владелец", () => {

@@ -5,7 +5,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins";
-import { and, desc, eq, gt, ne } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, ne } from "drizzle-orm";
 
 import { contactOf } from "@/shared/auth/contact";
 import { isStaff, personRoles } from "@/shared/auth/roles";
@@ -97,7 +97,7 @@ export const auth = betterAuth({
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path === "/sign-in/email") {
         const email = typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
-        const [person] = await db.select({ role: user.role }).from(user).where(eq(user.email, email));
+        const [person] = await db.select({ role: user.role }).from(user).where(and(eq(user.email, email), isNull(user.telegramId)));
         // Не сотруднику – тот же ответ, что при неверном пароле: не выдаём, есть ли такая почта.
         if (!isStaff(person?.role)) throw new APIError("UNAUTHORIZED", { message: "Неверная почта или пароль" });
       }
@@ -151,8 +151,10 @@ export const auth = betterAuth({
             .where(eq(user.id, session.userId));
           if (!person) return;
           // Права команды назначаются только отдельной учётной записи по почте.
-          const staffContact = { email: person.telegramId ? null : person.email };
-          const assigned = isOwner(staffContact) ? "admin" : staffRole(staffContact);
+          const assigned = isOwner(person) ? "admin" : staffRole(person);
+          if (person.telegramId && isStaff(person.role)) {
+            await db.update(user).set({ role: "user" }).where(eq(user.id, session.userId));
+          }
           if (assigned) {
             await db.update(user).set({ role: assigned }).where(and(eq(user.id, session.userId), ne(user.role, assigned)));
             return;
