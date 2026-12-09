@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { useIsClient } from "@/shared/lib/use-is-client";
 import { youTubeEmbedUrl, youTubeThumbnailUrl } from "@/shared/lib/youtube";
 import { Button } from "@/shared/ui/button";
 import { VideoCover } from "@/shared/ui/video-cover";
@@ -16,6 +17,7 @@ export function WelcomeVideo({ video, replay, onSave, onStarted, onClose }: {
   onStarted: () => void;
   onClose: () => void;
 }) {
+  const isClient = useIsClient();
   const embed = youTubeEmbedUrl(video.videoUrl);
   const [isRepeat] = useState(replay);
   const [failure, setFailure] = useState<"playback" | "save" | null>(null);
@@ -52,6 +54,7 @@ export function WelcomeVideo({ video, replay, onSave, onStarted, onClose }: {
     }
   }
 
+  if (!isClient) return null;
   return createPortal(
     <div
       role="dialog"

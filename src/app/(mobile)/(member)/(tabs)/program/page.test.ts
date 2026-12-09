@@ -24,6 +24,19 @@ it("отдаёт утреннюю практику в HTML до запуска �
   expect(getStartedProgram).toHaveBeenCalledWith("reader");
 });
 
+it.each([false, true])("отдаёт программу до открытия приветственного видео на телефоне (повтор: %s)", async (replay) => {
+  const program = demoProgram();
+  program.showWelcomeVideo = true;
+  program.welcomeReplay = replay;
+  program.welcomeVideo = { videoUrl: "https://youtu.be/abcd1234_ef", body: "" };
+  program.morning[0].title = "Утренняя практика";
+  hasAccess.mockResolvedValue(true);
+  getStartedProgram.mockResolvedValue(program);
+  const html = renderToStaticMarkup(await Program());
+  expect(html).toContain("Утренняя практика");
+  expect(html).not.toContain('aria-label="Приветственное видео"');
+});
+
 it("без доступа не загружает личную программу", async () => {
   getStartedProgram.mockClear();
   hasAccess.mockResolvedValue(false);
