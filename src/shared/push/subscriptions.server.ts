@@ -13,7 +13,7 @@ export type SubscriptionInput = { endpoint?: unknown; keys?: unknown };
 export type PushAudience = "person" | "admin";
 
 /** Сохранить устройство. Повторное сохранение того же адреса обновляет ключи и приложение. */
-export async function savePushSubscription(userId: string, input: SubscriptionInput, audience: PushAudience = "person") {
+export async function savePushSubscription(userId: string, input: SubscriptionInput, audience: PushAudience = "person", syncOnly = false) {
   const keys = (input.keys && typeof input.keys === "object" ? input.keys : {}) as Record<string, unknown>;
   const { endpoint } = input;
   if (typeof endpoint !== "string" || !endpoint.startsWith("https://")) {
@@ -23,7 +23,12 @@ export async function savePushSubscription(userId: string, input: SubscriptionIn
     throw new AppError("invalid_subscription", "Не удалось включить уведомления");
   }
   const row = { userId, audience, endpoint, p256dh: keys.p256dh, auth: keys.auth };
-  await db.insert(pushSubscription).values(row).onConflictDoUpdate({ target: pushSubscription.endpoint, set: row });
+  await db.insert(pushSubscription).values(row).onConflictDoUpdate({
+    target: pushSubscription.endpoint,
+    set: row,
+    // Фоновая сверка не переносит адрес из админки или чужого профиля.
+    setWhere: syncOnly ? and(eq(pushSubscription.userId, userId), eq(pushSubscription.audience, audience)) : undefined,
+  });
   return { ok: true };
 }
 

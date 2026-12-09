@@ -27,7 +27,7 @@ export async function readDeviceState(): Promise<Exclude<DeviceState, "checking"
   }
 }
 
-export type PushInfo = { publicKey: string | null; phraseNotifications: boolean };
+export type PushInfo = { publicKey: string | null; phraseNotifications: boolean; remindersEnabled: boolean };
 
 export function readPushInfo() {
   return request<PushInfo>("/api/push");
@@ -51,4 +51,17 @@ export async function enableOnDevice(): Promise<Exclude<DeviceState, "checking">
     body: JSON.stringify({ ...subscription.toJSON(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   });
   return "on";
+}
+
+/** Обновляем привязку только после уже выданного разрешения телефона. */
+export async function syncGrantedSubscription(userId: string, signal: AbortSignal) {
+  if (!pushSupported() || iphoneOutsideApp() || Notification.permission !== "granted") return;
+  const info = await readPushInfo();
+  if (!info.remindersEnabled || !info.publicKey || signal.aborted) return;
+  const subscription = await currentSubscription() ?? await subscribeDevice(info.publicKey);
+  if (!signal.aborted) await request("/api/push", {
+    method: "POST",
+    body: JSON.stringify({ ...subscription.toJSON(), syncFor: userId }),
+    signal,
+  });
 }
