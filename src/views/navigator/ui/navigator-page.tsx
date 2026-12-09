@@ -44,7 +44,7 @@ export function NavigatorPage() {
   const router = useRouter();
   const save = useBackgroundSave();
   const previous = useRemembered<{ program: MyProgram }>("program");
-  const [state, setState] = useTabState<State>("navigator", () => {
+  const [state, setState, remember] = useTabState<State>("navigator", () => {
     const program = isStaticPrototype ? demoProgram() : previous?.program;
     if (!program) return { status: "loading" };
     const navigator = program.navigator;
@@ -81,11 +81,14 @@ export function NavigatorPage() {
   function markRead() {
     if (!navigator || read || pending) return;
     setPending(true);
+    const readState = { status: "ready", navigator: { ...navigator, read: true } } as const;
     if (isStaticPrototype) {
       markDemoNavigatorRead();
+      remember(readState);
     } else {
       save("navigator", async () => {
         await request("/api/program/navigator", { method: "POST", keepalive: true });
+        remember(readState);
       });
     }
     router.push(routes.program);
