@@ -59,7 +59,7 @@ export function AdminMatetisPage() {
         }));
         // У члена команды могут остаться записи о доступе с тех пор, как он был учеником: показываем его один раз.
         const teamContacts = new Set(teamItems.map((item) => item.contact));
-        setState({ status: "ready", items: [...teamItems, ...items.filter((item) => !teamContacts.has(item.contact))] });
+        setState({ status: "ready", items: [...items.filter((item) => !teamContacts.has(item.contact)), ...teamItems] });
       })
       .catch((error: Error) => setState({ status: "error", message: error.message }));
   }, []);
