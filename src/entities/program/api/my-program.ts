@@ -16,8 +16,25 @@ export function programDeviceTimeZone() {
   }
 }
 
+const demoReadKey = "matetis:demo:navigator-read-day";
+
+export function markDemoNavigatorRead() {
+  localStorage.setItem(demoReadKey, demoProgram().today);
+}
+
+function demoProgramWithProgress() {
+  const program = demoProgram();
+  if (typeof window !== "undefined" && program.navigator && localStorage.getItem(demoReadKey) === program.today) {
+    program.navigator.read = true;
+    const today = program.week.find((day) => day.day === program.today);
+    if (today) today.done = true;
+    program.confirmedWeekDays = program.week.filter((day) => day.done).length;
+  }
+  return program;
+}
+
 export function loadMyProgram(zone = programDeviceTimeZone(), signal?: AbortSignal) {
-  if (isStaticPrototype) return Promise.resolve(demoProgram());
+  if (isStaticPrototype) return Promise.resolve(demoProgramWithProgress());
   return request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`, { signal });
 }
 

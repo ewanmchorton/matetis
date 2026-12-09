@@ -592,6 +592,7 @@ describe("Навигатор дня", () => {
     await markNavigatorRead(anna, day(1));
     const program = await getMyProgram(anna, day(1));
     expect(program.navigator?.read).toBe(true);
+    expect((await getMyProgram(anna, day(2))).navigator?.read).toBe(false);
     expect(program.week.find((item) => item.day === "2026-12-25")?.done).toBe(true);
   });
 });

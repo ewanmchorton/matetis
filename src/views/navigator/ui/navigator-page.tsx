@@ -4,8 +4,8 @@ import { XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { demoProgram } from "@/entities/program";
-import { useBackgroundSave, useRemembered, useTabState } from "@/shared/lib/tab-memory";
+import { demoProgram, loadMyProgram, markDemoNavigatorRead } from "@/entities/program";
+import { useBackgroundSave, usePendingSaves, useRemembered, useTabState } from "@/shared/lib/tab-memory";
 import type { MyProgram, NavigatorToday } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
@@ -53,6 +53,10 @@ export function NavigatorPage() {
   const [sourceOpen, setSourceOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
+  useEffect(() => {
+    if (isStaticPrototype) void loadMyProgram().then(({ navigator }) => setState({ status: "ready", navigator }));
+  }, [setState]);
+
   useContentRefresh(async (signal) => {
     try {
       const navigator = await request<NavigatorScreenContent | null>("/api/program/navigator", { signal });
@@ -71,11 +75,19 @@ export function NavigatorPage() {
 
   const navigator = state.status === "ready" ? state.navigator : null;
 
-  async function markRead() {
+  const readPending = usePendingSaves().includes("navigator");
+  const read = Boolean(navigator?.read) || readPending;
+
+  function markRead() {
+    if (!navigator || read || pending) return;
     setPending(true);
-    if (!isStaticPrototype) save("navigator", async () => {
-      await request("/api/program/navigator", { method: "POST", keepalive: true });
-    });
+    if (isStaticPrototype) {
+      markDemoNavigatorRead();
+    } else {
+      save("navigator", async () => {
+        await request("/api/program/navigator", { method: "POST", keepalive: true });
+      });
+    }
     router.push(routes.program);
   }
 
@@ -182,7 +194,7 @@ export function NavigatorPage() {
       actions={
         <>
           <BackButton onClick={() => router.push(routes.program)} />
-          <Button size="cta" className="flex-1" disabled={pending || !navigator} onClick={() => void markRead()}>
+          <Button size="cta" className={read ? "flex-1 bg-primary/15 text-primary disabled:opacity-100" : "flex-1"} disabled={pending || !navigator || read} onClick={markRead}>
             Прочитано
           </Button>
         </>
