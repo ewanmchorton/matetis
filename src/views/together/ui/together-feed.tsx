@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 import { CompanionAvatar } from "@/entities/companion";
 import type { FeedItem, SuggestedPerson } from "@/entities/together/server";
@@ -11,14 +12,14 @@ import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
 
-import { PeopleSearch } from "./people-search";
+const INITIAL_EVENT_COUNT = 4;
 
 const eventDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" });
 
 function eventCopy(item: FeedItem) {
   if (item.kind === "first_practice") return { tag: "Первая практика", who: item.author.name, text: "впервые занимается." };
   if (item.kind === "comeback") {
-    return { tag: "Снова в практике", who: item.author.name, text: "снова занимается после перерыва больше недели." };
+    return { tag: "Снова в практике", who: item.author.name, text: "возвращается к практике." };
   }
   const partner = item.partner?.name;
   return {
@@ -44,6 +45,8 @@ export function TogetherFeed({
   pending: boolean;
   onSupport: (eventId: string, on: boolean) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? feed : feed.slice(0, INITIAL_EVENT_COUNT);
   return (
     <section className="space-y-3" aria-labelledby="feed-title">
       <TextGlow kind="section">
@@ -59,7 +62,7 @@ export function TogetherFeed({
         </TextGlow>
       ) : (
         <ul className="space-y-3">
-          {feed.map((item) => {
+          {visible.map((item) => {
             const copy = eventCopy(item);
             const own = item.mySupport !== undefined;
             const avatar = <CompanionAvatar bare name={item.author.name} typeId={item.author.typeId} className="size-11" />;
@@ -108,12 +111,17 @@ export function TogetherFeed({
           })}
         </ul>
       )}
+      {!expanded && feed.length > INITIAL_EVENT_COUNT && (
+        <div className="flex justify-center">
+          <Button variant="outline" size="cta-sm" onClick={() => setExpanded(true)}>Показать ещё</Button>
+        </div>
+      )}
     </section>
   );
 }
 
-/** Рекомендации и поиск друзей по имени. */
-export function TogetherPeople({ people, demo }: { people: SuggestedPerson[]; demo: boolean }) {
+/** Рекомендации людей. */
+export function TogetherPeople({ people }: { people: SuggestedPerson[] }) {
   return (
     <section className="space-y-3" aria-labelledby="people-title">
       <TextGlow kind="section">
@@ -141,9 +149,6 @@ export function TogetherPeople({ people, demo }: { people: SuggestedPerson[]; de
           </ul>
         </GlassCard>
       )}
-      <GlassCard>
-        <PeopleSearch demo={demo} />
-      </GlassCard>
     </section>
   );
 }

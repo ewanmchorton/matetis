@@ -14,6 +14,7 @@ import { TextGlow } from "@/shared/ui/text-glow";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
 import { useTogether } from "../api/together-api";
+import { PeopleSearch } from "./people-search";
 import { JointCardView } from "./joint-card";
 import { TogetherFeed, TogetherPeople } from "./together-feed";
 import { TogetherFriends } from "./together-friends";
@@ -121,13 +122,15 @@ function TogetherContent({ friendId }: { friendId?: string }) {
         </Button>
       )}
 
+      {ready && <GlassCard><PeopleSearch demo={demo} /></GlassCard>}
+
       {ready && (ready.hasFriends || ready.feed.length > 0) && (
         <TogetherFeed feed={ready.feed} pending={together.pending} onSupport={(id, on) => void together.support(id, on)} />
       )}
 
-      {ready && <InviteFriendButton />}
+      {ready && <TogetherPeople people={ready.people} />}
 
-      {ready && <TogetherPeople people={ready.people} demo={demo} />}
+      {ready && <InviteFriendButton />}
 
       <InviteSheet
         open={inviteOpen}

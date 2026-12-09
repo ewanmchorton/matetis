@@ -48,6 +48,22 @@ const feed: FeedItem[] = [
     partner: null,
     supported: false,
   },
+  {
+    id: "demo-anna-first",
+    kind: "first_practice",
+    createdAt: "2026-11-14T12:00:00.000Z",
+    author: { id: "anna", name: "Анна", typeId: "t5" },
+    partner: null,
+    supported: false,
+  },
+  {
+    id: "demo-vera-joint",
+    kind: "joint_completed",
+    createdAt: "2026-11-13T12:00:00.000Z",
+    author: { id: "vera", name: "Вера", typeId: "t2" },
+    partner: { id: "dina", name: "Дина" },
+    supported: false,
+  },
 ];
 
 const people: SuggestedPerson[] = [
