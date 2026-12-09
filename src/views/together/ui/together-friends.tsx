@@ -58,7 +58,7 @@ export function TogetherFriends({ friends, incoming, pending, onAnswer }: {
         <section className="space-y-3" aria-labelledby="friends-title">
           <TextGlow kind="section"><h2 id="friends-title" className="type-section">Друзья</h2></TextGlow>
           <GlassCard>
-            <ul aria-label="Друзья" className="-mx-1 flex justify-start gap-2 overflow-x-auto px-1">
+            <ul aria-label="Друзья" className="-mx-1 flex justify-start gap-2 overflow-x-auto px-1 pb-3 -mb-3">
               {friends.map((person) => <FriendAvatar key={person.id} person={person} />)}
             </ul>
           </GlassCard>
