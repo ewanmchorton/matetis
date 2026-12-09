@@ -1,4 +1,5 @@
 ## Communication
+- Во всех чатах проекта показывай макеты обычной ссылкой «Открыть макет». Служебные теги Cursor и разметку для встраивания в ответ не выводи, даже если навык визуализации их предлагает.
 - Communicate with the user in Russian.
 - Explain technical decisions in plain language.
 - Assume the user is not a professional developer.
