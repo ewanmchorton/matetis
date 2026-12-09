@@ -1,16 +1,16 @@
 // Совместные практики и предложение месяца. Только серверный код.
 // Каждая функция получает id того, кто делает запрос; вход и доступ проверяет вызывающий код.
-import { and, desc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, notExists, notInArray, sql } from "drizzle-orm";
 
 import { hasAccess } from "@/entities/access/server";
 import { getPublicProfile, listFriends } from "@/entities/friendship/server";
-import { getMySettings } from "@/entities/person-settings/server";
+import { DEFAULT_TIME_ZONE } from "@/entities/daily-phrase";
 import { practicesVisibleTo, setPracticeDone, todayFor, type Practice } from "@/entities/program/server";
 import { getCurrentTypeIds } from "@/entities/type-test-attempt/server";
-import { db, feedEvent, jointPractice, jointPracticeMember, monthlyMatch, practice, practiceMark, user } from "@/shared/db";
+import { db, feedEvent, jointPractice, jointPracticeMember, personSettings, practice, practiceMark, programStart, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
-import { answerDeadline, answerExpired, jointEndsOn, monthlyMatchDue, monthOf } from "../model/days";
+import { answerDeadline, answerExpired, jointEndsOn, MATCH_PERIOD_DAYS, MONTHLY_MATCH_FROM_DAY } from "../model/days";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Joint = typeof jointPractice.$inferSelect;
@@ -352,25 +352,35 @@ function shuffle<T>(items: T[]): T[] {
 /** Сколько людей проверяем при подборе пары, чтобы вход на вкладку не затягивался. */
 const MATCH_CANDIDATES = 30;
 
+/** Проверяем личный период и историю предложений, включая выданные по старому календарю. */
+function eligibleForMatch(conn: Tx | typeof db, now: Date) {
+  const zone = sql`coalesce(${personSettings.timeZone}, ${DEFAULT_TIME_ZONE})`;
+  const today = sql`(${now.toISOString()}::timestamptz at time zone ${zone})::date`;
+  const elapsed = sql`(${today} - ${programStart.startedOn})`;
+  const dayOffset = sql`mod(${elapsed}, ${MATCH_PERIOD_DAYS})`;
+  const periodStart = sql`((${today} - ${dayOffset})::timestamp at time zone ${zone})`;
+  const previousOffer = conn.select({ id: jointPractice.id }).from(jointPracticeMember)
+    .innerJoin(jointPractice, eq(jointPractice.id, jointPracticeMember.jointId))
+    .where(and(eq(jointPracticeMember.userId, user.id), eq(jointPractice.source, "monthly"),
+      sql`${jointPractice.createdAt} >= ${periodStart}`));
+  return conn.select({ id: user.id }).from(user)
+    .innerJoin(programStart, eq(programStart.userId, user.id))
+    .leftJoin(personSettings, eq(personSettings.userId, user.id))
+    .where(and(eq(user.role, "user"), sql`coalesce(${personSettings.autoMatchConsent}, true)`,
+      sql`${dayOffset} >= ${MONTHLY_MATCH_FROM_DAY - 1}`, notExists(previousOffer)));
+}
+
 /**
- * Предложение месяца. С 4-го числа при входе на вкладку: если у человека включено согласие,
- * нет открытой совместной практики и в этом месяце предложения ещё не было.
+ * Предложение месяца. С четвёртого дня личного периода при входе на вкладку: если у человека включено согласие,
+ * нет открытой совместной практики и в этом периоде предложения ещё не было.
  * Пару ищем сначала среди друзей, потом среди всех с доступом и тем же согласием. Практика – общая.
  * Подходящей пары нет – предложения нет, попробуем при следующем входе.
  */
 export async function offerMonthlyMatch(userId: string, now = new Date()) {
-  const [me] = await db.select({ role: user.role }).from(user).where(eq(user.id, userId));
-  if (me?.role !== "user") return;
-  const today = await todayFor(userId, now);
-  if (!monthlyMatchDue(today)) return;
-  const month = monthOf(today);
-  if (!(await getMySettings(userId)).autoMatchConsent) return;
-  if ((await openJointOf(userId)) || (await unseenCompletedOf(userId))) return;
-  const [already] = await db
-    .select({ userId: monthlyMatch.userId })
-    .from(monthlyMatch)
-    .where(and(eq(monthlyMatch.userId, userId), eq(monthlyMatch.month, month)));
-  if (already) return;
+  const eligible = eligibleForMatch(db, now);
+  const [me] = await db.select({ id: user.id }).from(user)
+    .where(and(eq(user.id, userId), inArray(user.id, eligible)));
+  if (!me || (await openJointOf(userId)) || (await unseenCompletedOf(userId))) return;
 
   const mine = (await practicesVisibleTo(userId, now)).filter(jointCapable);
   if (mine.length === 0) return;
@@ -384,7 +394,6 @@ export async function offerMonthlyMatch(userId: string, now = new Date()) {
     .from(jointPracticeMember)
     .innerJoin(jointPractice, eq(jointPractice.id, jointPracticeMember.jointId))
     .where(unseenCompleted);
-  const offered = db.select({ userId: monthlyMatch.userId }).from(monthlyMatch).where(eq(monthlyMatch.month, month));
   const candidates = await db
     .select({
       id: user.id,
@@ -400,8 +409,7 @@ export async function offerMonthlyMatch(userId: string, now = new Date()) {
         eq(user.role, "user"),
         notInArray(user.id, taken),
         notInArray(user.id, finishing),
-        notInArray(user.id, offered),
-        sql`coalesce((select ps.auto_match_consent from person_settings ps where ps.user_id = "user"."id"), true)`,
+        inArray(user.id, eligible),
       ),
     );
   const friendIds = new Set((await listFriends(userId)).map((friend) => friend.id));
@@ -418,6 +426,12 @@ export async function offerMonthlyMatch(userId: string, now = new Date()) {
     const [chosen] = shuffle(common);
     try {
       await db.transaction(async (tx) => {
+        // При одновременных входах сериализуем подбор для обоих, включая быстрый отказ.
+        const pair = [userId, candidate.id];
+        await tx.select({ id: user.id }).from(user).where(inArray(user.id, pair)).orderBy(user.id).for("update");
+        const stillEligible = await tx.select({ id: user.id }).from(user)
+          .where(and(inArray(user.id, pair), inArray(user.id, eligibleForMatch(tx, now))));
+        if (stillEligible.length !== 2) return;
         const [joint] = await tx
           .insert(jointPractice)
           .values({ practiceId: chosen.id, source: "monthly", createdAt: now })
@@ -425,10 +439,6 @@ export async function offerMonthlyMatch(userId: string, now = new Date()) {
         await tx.insert(jointPracticeMember).values([
           { jointId: joint.id, userId },
           { jointId: joint.id, userId: candidate.id },
-        ]);
-        await tx.insert(monthlyMatch).values([
-          { userId, month, jointId: joint.id },
-          { userId: candidate.id, month, jointId: joint.id },
         ]);
       });
     } catch (error) {

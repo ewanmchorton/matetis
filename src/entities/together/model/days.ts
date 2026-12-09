@@ -6,7 +6,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const JOINT_DAYS = 7;
 /** Сколько ждём ответа на приглашение или предложение месяца. */
 export const ANSWER_DAYS = 3;
-/** С какого числа месяца приложение предлагает пару: первые дни люди приглашают сами. */
+export const MATCH_PERIOD_DAYS = 30;
+/** С какого дня личного периода приложение предлагает пару. */
 export const MONTHLY_MATCH_FROM_DAY = 4;
 /** Возвращение – отметка после перерыва, в котором больше стольких дней без практики. */
 export const COMEBACK_GAP_DAYS = 7;
@@ -30,16 +31,6 @@ export function daysBetween(a: string, b: string): number {
 /** Последний день совместной практики, которая началась в этот день. */
 export function jointEndsOn(startsOn: string): string {
   return addDays(startsOn, JOINT_DAYS - 1);
-}
-
-/** Первое число месяца: «2026-11-17» → «2026-11-01». */
-export function monthOf(day: string): string {
-  return `${day.slice(0, 7)}-01`;
-}
-
-/** Пора ли в этот день предлагать пару месяца. */
-export function monthlyMatchDue(today: string): boolean {
-  return Number(today.slice(8, 10)) >= MONTHLY_MATCH_FROM_DAY;
 }
 
 /** Срок ответа вышел: прошло 3 суток с приглашения. */

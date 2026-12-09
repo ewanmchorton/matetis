@@ -322,8 +322,22 @@ describe("Предложение месяца", () => {
     for (const id of [anna, boris, olga]) await updateMySettings(id, { autoMatchConsent: true });
   });
 
-  it("до 4-го числа не предлагается", async () => {
+  it("первые три дня программы свободны", async () => {
     expect((await getTogether(anna, day("2026-11-03"))).card).toBeNull();
+  });
+
+  it("проверяет личный период обоих, в том числе при смене календарного месяца", async () => {
+    await updateMySettings(olga, { autoMatchConsent: false });
+    await db.update(programStart).set({ startedOn: "2026-11-18" }).where(eq(programStart.userId, anna));
+    await db.update(programStart).set({ startedOn: "2026-11-25" }).where(eq(programStart.userId, boris));
+    expect((await getTogether(anna, day("2026-11-27"))).card).toBeNull();
+    const card = (await getTogether(anna, day("2026-11-28"))).card;
+    expect(card?.kind).toBe("monthly");
+    await answerJoint(anna, card!.id, false, day("2026-11-28"));
+    expect((await getTogether(boris, day("2026-12-05"))).card).toBeNull();
+    // Анна уже может получить второе предложение, Борис ещё в первых трёх днях.
+    expect((await getTogether(anna, day("2026-12-27"))).card).toBeNull();
+    expect((await getTogether(anna, day("2026-12-28"))).card?.kind).toBe("monthly");
   });
 
   it("с 4-го – пара с другом и общая практика, начинается после согласия обоих", async () => {
