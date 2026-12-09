@@ -10,6 +10,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT=standalone
 # Сборка только загружает модули и к базе не подключается, но без адреса модуль базы не загрузится.
 RUN DATABASE_URL=postgres://build:build@localhost:5432/build pnpm build
+RUN node scripts/check-practice-build.mjs
 
 FROM node:24-alpine
 WORKDIR /app

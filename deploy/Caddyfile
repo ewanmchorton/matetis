@@ -28,6 +28,29 @@
 	handle_path /app/admin/* {
 		redir https://admin.{$DOMAIN}{uri} 308
 	}
+	# Документ, который не удалось отрисовать. API и запросы навигации Next.js
+	# сохраняют свой формат ответа.
+	@document {
+		method GET
+		header Accept *text/html*
+		not header RSC *
+		not path /app/api/* /app/_next/*
+	}
+	handle @document {
+		header X-Robots-Tag "noindex"
+		reverse_proxy app:3000 {
+			@failed status 500
+			handle_response @failed {
+				rewrite * /app/server-error
+				reverse_proxy app:3000 {
+					header_up -If-None-Match
+					header_up -If-Modified-Since
+					header_down Cache-Control "no-store"
+					replace_status 500
+				}
+			}
+		}
+	}
 	handle {
 		header X-Robots-Tag "noindex"
 		reverse_proxy app:3000
