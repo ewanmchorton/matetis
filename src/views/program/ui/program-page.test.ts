@@ -10,11 +10,8 @@ import { ProgramPage } from "./program-page";
 vi.mock("next/navigation", () => ({ usePathname: () => "/program" }));
 vi.mock("../api/program-api", () => ({ useMyProgram: vi.fn() }));
 
-it("оставляет отмеченное видео до конца недели", () => {
-  const program = demoProgram();
-  program.elementVideo = { videoUrl: "https://youtu.be/example", body: "", seen: true, seenThisWeek: true };
-
-  const model: ReturnType<typeof useMyProgram> = {
+function modelFor(program: ReturnType<typeof demoProgram>): ReturnType<typeof useMyProgram> {
+  return {
     state: { status: "ready", program },
     actionError: null,
     companionScreen: null,
@@ -23,6 +20,13 @@ it("оставляет отмеченное видео до конца неде�
     markElementVideoSeen: vi.fn(),
     markWelcomeVideoSeen: vi.fn(),
   };
+}
+
+it("оставляет отмеченное видео до конца недели", () => {
+  const program = demoProgram();
+  program.elementVideo = { videoUrl: "https://youtu.be/example", body: "", seen: true, seenThisWeek: true };
+
+  const model = modelFor(program);
   vi.mocked(useMyProgram).mockReturnValue(model);
   const currentWeek = renderToStaticMarkup(createElement(ProgramPage)).replace(/\u00a0/g, " ");
   expect(currentWeek).toContain("Видео по стихии");
@@ -36,3 +40,15 @@ it("оставляет отмеченное видео до конца неде�
   });
   expect(renderToStaticMarkup(createElement(ProgramPage)).replace(/\u00a0/g, " ")).not.toContain("Видео по стихии");
 });
+
+it.each([[4, "4 недели"], [6, "6 недель"], [null, "На всю стихию"]] as const)(
+  "показывает срок медитации и частоту зарядки: %s", (weeks, label) => {
+    const program = demoProgram();
+    program.weekly[0].meditationWeeks = weeks;
+    program.weekly[1].hasVideo = true;
+    vi.mocked(useMyProgram).mockReturnValue(modelFor(program));
+    const page = renderToStaticMarkup(createElement(ProgramPage)).replace(/\u00a0/g, " ");
+    expect(page).toContain(label);
+    expect(page).toContain("Раз в неделю");
+  },
+);

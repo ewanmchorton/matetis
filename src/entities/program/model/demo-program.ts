@@ -90,7 +90,7 @@ export function demoProgram(now = new Date()): MyProgram {
       ),
     ],
     weekly: [
-      practice("meditation", "Медитация на качество силы", null, "Пробная медитация для Целителя"),
+      { ...practice("meditation", "Медитация на качество силы", null, "Пробная медитация для Целителя"), meditationWeeks: 4 },
       practice("full-exercise", "Полный цикл зарядки", null),
     ],
     awareness: [

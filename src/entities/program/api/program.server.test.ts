@@ -329,6 +329,7 @@ describe("Варианты практик", () => {
       spanWeeks: 2,
     });
     await savePractice(manager, { title: "Полный цикл зарядки", frequency: "weekly", position: 3 });
+    expect((await getMyProgram(anna, day(1))).weekly[0].meditationWeeks).toBe(3);
     const weeks = [];
     for (const programDay of [1, 8, 15, 22, 29, 36, 64]) {
       const { weekly } = await getMyProgram(anna, day(programDay));

@@ -30,6 +30,13 @@ function longDate(day: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const weeksFormat = new Intl.NumberFormat("ru", { style: "unit", unit: "week", unitDisplay: "long" });
+
+function seasonalPracticeMeta(practice: ProgramPractice) {
+  if (practice.meditationWeeks === undefined) return "Раз в неделю";
+  return practice.meditationWeeks === null ? "На всю стихию" : weeksFormat.format(practice.meditationWeeks);
+}
+
 function practiceMeta(practice: ProgramPractice) {
   if (practice.hasVideo) return "Видео";
   if (practice.hasAudio) return "Аудио";
@@ -182,7 +189,7 @@ export function ProgramPage({ initialProgram = null }: { initialProgram?: MyProg
                   <PracticeRow
                     key={practice.id}
                     title={practice.title}
-                    meta={practiceMeta(practice)}
+                    meta={seasonalPracticeMeta(practice)}
                     href={practice.hasVideo ? `${routes.practice}/${practice.id}` : undefined}
                     done={Boolean(practice.doneOn)}
                     onDone={(done) => void setDone([practice.id], done)}

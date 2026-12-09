@@ -337,6 +337,8 @@ export type ProgramPractice = {
   hasVideo: boolean;
   hasAudio: boolean;
   programAudio?: boolean;
+  /** Срок активной медитации из админки. null – на всю стихию. */
+  meditationWeeks?: number | null;
   /** Текст и видео практики или её варианта для человека. */
   body: string;
   videoUrl: string | null;
@@ -428,6 +430,9 @@ export async function getMyProgram(userId: string, now = new Date()): Promise<My
     title: variant?.title || item.title,
     daypart: item.daypart,
     ...practiceContent({ item, variant }),
+    meditationWeeks: rotationKey(item) === "meditation"
+      ? (variant ? spanOf(variant, item.spanWeeks) : item.spanWeeks)
+      : undefined,
     programAudio: item.frequency === "daily" && Boolean(item.audioPath),
     videoUrl: (variant ?? item).videoUrl,
     weakElement: variant?.weakElement ?? null,
