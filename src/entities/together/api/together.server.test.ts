@@ -64,16 +64,19 @@ beforeEach(async () => {
   anna = await person("Анна");
   boris = await person("Борис");
   olga = await person("Ольга");
-  smile = (await savePractice(manager, { title: "Улыбка", frequency: "daily", daypart: "morning", position: 1 })).id;
+  smile = (await savePractice(manager, { title: "Улыбка", body: "Улыбнитесь.", frequency: "daily", daypart: "morning", position: 1 })).id;
   sounds = (
     await savePractice(manager, {
       title: "Звуки",
+      body: "Послушайте.",
       frequency: "daily",
       daypart: "evening",
       position: 1,
       allowTogether: false,
     })
   ).id;
+  await savePractice(manager, { title: "Без материалов", frequency: "weekly", position: 2 });
+  await savePractice(manager, { title: "Откроется позже", body: "Описание", opensOnDay: 15, frequency: "weekly", position: 3 });
   await savePractice(manager, { title: "Осознание", frequency: "awareness", position: 1 });
   await befriend(anna, boris);
   // Предложение месяца проверяется отдельно, в остальных тестах оно не появляется.

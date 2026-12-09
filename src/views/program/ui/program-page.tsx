@@ -15,6 +15,8 @@ import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
+import { hasPracticeContent } from "@/entities/program/model/has-practice-content";
+
 import { useMyProgram } from "../api/program-api";
 import { CompanionScreen } from "./companion-screen";
 import { PracticeRow } from "./practice-row";
@@ -26,10 +28,6 @@ function longDate(day: string) {
   const date = new Date(`${day}T12:00:00Z`);
   const text = date.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function hasPracticeContent(practice: ProgramPractice) {
-  return Boolean(practice.body.trim() || practice.hasAudio || practice.hasVideo);
 }
 
 function practiceMeta(practice: ProgramPractice) {

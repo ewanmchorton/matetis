@@ -13,6 +13,8 @@ import { TextGlow } from "@/shared/ui/text-glow";
 
 import { PeopleSearch } from "./people-search";
 
+const eventDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+
 function eventCopy(item: FeedItem) {
   if (item.kind === "first_practice") return { tag: "Первая практика", who: item.author.name, text: "впервые занимается." };
   if (item.kind === "comeback") {
@@ -79,6 +81,9 @@ export function TogetherFeed({
                       <span className="inline-flex rounded-full bg-secondary/70 px-2.5 py-1 type-caption text-muted-foreground">
                         {copy.tag}
                       </span>
+                      <time dateTime={item.createdAt} className="block type-caption text-muted-foreground">
+                        {eventDate.format(new Date(item.createdAt))}
+                      </time>
                     </div>
                   </div>
                   {own ? (

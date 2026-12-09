@@ -25,6 +25,7 @@ import {
 } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
+import { hasPracticeContent } from "../model/has-practice-content";
 import {
   chainPosition,
   navigatorDay,
@@ -152,6 +153,14 @@ function fits(variant: PracticeVariant, person: Person, weakElement: ElementId |
 }
 
 type VisiblePractice = { item: Practice; variant: PracticeVariant | null };
+
+function practiceContent({ item, variant }: VisiblePractice) {
+  return {
+    body: (variant ?? item).body,
+    hasAudio: Boolean(item.audioPath || variant?.audioPath),
+    hasVideo: Boolean((variant ?? item).videoUrl),
+  };
+}
 
 function spanOf(variant: PracticeVariant, practiceSpan: number | null): number | null {
   return variant.spanWeeks ?? practiceSpan;
@@ -314,7 +323,9 @@ export async function practicesVisibleTo(userId: string, now = new Date()): Prom
   if (!start) return [];
   const [practices, season] = await Promise.all([listPractices(), getCurrentSeason(now)]);
   const person = await personFor(userId, season);
-  return visiblePractices(practices, person, programDayNumber(start.startedOn, today)).map(({ item }) => item);
+  return visiblePractices(practices, person, programDayNumber(start.startedOn, today))
+    .filter((entry) => hasPracticeContent(practiceContent(entry)))
+    .map(({ item }) => item);
 }
 
 export type ProgramPractice = {
@@ -416,10 +427,8 @@ export async function getMyProgram(userId: string, now = new Date()): Promise<My
     variantId: variant?.id ?? null,
     title: variant?.title || item.title,
     daypart: item.daypart,
-    hasVideo: Boolean((variant ?? item).videoUrl),
-    hasAudio: Boolean(item.audioPath || variant?.audioPath),
+    ...practiceContent({ item, variant }),
     programAudio: item.frequency === "daily" && Boolean(item.audioPath),
-    body: (variant ?? item).body,
     videoUrl: (variant ?? item).videoUrl,
     weakElement: variant?.weakElement ?? null,
     doneOn:
