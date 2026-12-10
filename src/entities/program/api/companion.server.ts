@@ -12,35 +12,37 @@ import { getCurrentSeasonPeriod, type SeasonPeriod } from "@/entities/element/se
 import { companionSeen, db, navigatorRead, practiceMark, programStart } from "@/shared/db";
 
 import { companionProgress } from "../model/companion-progress";
-import { programDayNumber, weekStart } from "../model/program-day";
+import { visitDays, visitNumber } from "./program-visits.server";
+import { weekStart } from "../model/program-day";
 import { personFor, todayFor, visiblePractices } from "./my-program.server";
 import { listPractices, type Practice } from "./program-content.server";
 
 /** Год, в котором начался период стихии: зима с декабря – год декабря. */
 const seasonYear = (period: SeasonPeriod) => Number(period.firstDay.slice(0, 4));
 
-async function startedOnOf(userIds: string[]): Promise<Map<string, string>> {
+async function startedOnOf(userIds: string[]): Promise<Map<string, typeof programStart.$inferSelect>> {
   if (userIds.length === 0) return new Map();
   const rows = await db.select().from(programStart).where(inArray(programStart.userId, userIds));
-  return new Map(rows.map((row) => [row.userId, row.startedOn]));
+  return new Map(rows.map((row) => [row.userId, row]));
 }
 
 /** Состояние спутника человека в текущий период стихии. Не начал программу – первое. */
 async function stageOf(
   userId: string,
-  startedOn: string | undefined,
+  start: typeof programStart.$inferSelect | undefined,
   period: SeasonPeriod,
   practices: Practice[],
   now: Date,
 ): Promise<CompanionStage> {
-  if (!startedOn) return 1;
+  if (!start) return 1;
+  const { startedOn } = start;
   const today = await todayFor(userId, now);
   const firstDay = startedOn > period.firstDay ? startedOn : period.firstDay;
   const lastDay = period.lastDay;
   if (today < firstDay) return 1;
   const upTo = today < lastDay ? today : lastDay;
 
-  const [marks, reads, person] = await Promise.all([
+  const [marks, reads, person, visits] = await Promise.all([
     db
       .select({ practiceId: practiceMark.practiceId, day: practiceMark.day })
       .from(practiceMark)
@@ -50,6 +52,7 @@ async function stageOf(
       .from(navigatorRead)
       .where(and(eq(navigatorRead.userId, userId), gte(navigatorRead.day, firstDay), lte(navigatorRead.day, upTo))),
     personFor(userId, period),
+    visitDays(userId, today),
   ]);
 
   const weekly = new Set(practices.filter((item) => item.frequency === "weekly").map((item) => item.id));
@@ -67,7 +70,7 @@ async function stageOf(
     weeklyAvailable: (monday) => {
       // Какие еженедельные практики были у человека на этой неделе: по дню программы её понедельника.
       const day = monday > firstDay ? monday : firstDay;
-      return visiblePractices(practices, person, programDayNumber(startedOn, day)).filter(
+      return visiblePractices(practices, person, visitNumber(start, visits, day)).filter(
         ({ item }) => item.frequency === "weekly",
       ).length;
     },
@@ -125,17 +128,18 @@ export async function getMyCompanion(userId: string, now = new Date()): Promise<
     listPractices(),
     startedOnOf([userId]),
   ]);
-  const startedOn = started.get(userId);
+  const start = started.get(userId);
+  const startedOn = start?.startedOn;
   const [stage, seen] = await Promise.all([
-    stageOf(userId, startedOn, period, practices, now),
+    stageOf(userId, start, period, practices, now),
     seenStage(userId, period),
   ]);
   if (seen === null && startedOn && startedOn < period.firstDay) {
     return { stage, screen: { kind: "new-period", elementId: period.elementId } };
   }
-  if (seen === null && startedOn) {
+  if (seen === null && start) {
     const today = await todayFor(userId, now);
-    return { stage, screen: programDayNumber(startedOn, today) >= 2 ? { kind: "intro" } : null };
+    return { stage, screen: visitNumber(start, await visitDays(userId, today), today) >= 2 ? { kind: "intro" } : null };
   }
   const from = (seen ?? 1) as CompanionStage;
   return { stage, screen: stage > from ? { kind: "transition", from, to: stage as TransitionStage } : null };

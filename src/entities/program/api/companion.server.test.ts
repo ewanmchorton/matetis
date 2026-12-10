@@ -5,6 +5,7 @@ import { db, navigatorRead, practiceMark, programStart } from "@/shared/db";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
 import { getCompanionStages, getMyCompanion, markMyCompanionSeen } from "./companion.server";
+import { enterProgram } from "./program-visits.server";
 import { savePractice } from "./program-content.server";
 
 // Металл 2026 без заданной даты: с 1 по 30 ноября – 30 дней.
@@ -34,6 +35,8 @@ describe("Спутник", () => {
     await db.insert(programStart).values({ userId: anna, startedOn: "2026-11-09" });
     const firstDay = new Date("2026-11-09T12:00:00+03:00");
     expect(await getMyCompanion(anna, firstDay)).toEqual({ stage: 1, screen: null });
+    await enterProgram(anna, "2026-11-09");
+    await enterProgram(anna, "2026-11-10");
     expect(await getMyCompanion(anna, now)).toEqual({ stage: 1, screen: { kind: "intro" } });
     await markMyCompanionSeen(anna, now);
     expect(await getMyCompanion(anna, now)).toEqual({ stage: 1, screen: null });
@@ -41,6 +44,8 @@ describe("Спутник", () => {
 
   it("растёт по дням с практикой и показывает превращение один раз", async () => {
     await db.insert(programStart).values({ userId: anna, startedOn: "2026-11-01" });
+    await enterProgram(anna, "2026-11-01");
+    await enterProgram(anna, "2026-11-02");
     await markMyCompanionSeen(anna, new Date("2026-11-02T12:00:00+03:00"));
     // 1 ноября – неделя из одного дня, 2–6 ноября – полная неделя, 9–10 ноября – 2 дня из 5.
     await mark("2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-09");
@@ -53,6 +58,8 @@ describe("Спутник", () => {
 
   it("снятые отметки уменьшают состояние, но экран не повторяется", async () => {
     await db.insert(programStart).values({ userId: anna, startedOn: "2026-11-01" });
+    await enterProgram(anna, "2026-11-01");
+    await enterProgram(anna, "2026-11-02");
     await markMyCompanionSeen(anna, new Date("2026-11-02T12:00:00+03:00"));
     await mark("2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06");
     await markMyCompanionSeen(anna, now);

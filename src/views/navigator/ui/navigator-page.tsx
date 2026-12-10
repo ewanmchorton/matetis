@@ -87,8 +87,11 @@ export function NavigatorPage() {
       remember(readState);
     } else {
       save("navigator", async () => {
-        await request("/api/program/navigator", { method: "POST", keepalive: true });
-        remember(readState);
+        const result = await request<{ marked?: boolean }>("/api/program/navigator", {
+          method: "POST", keepalive: true,
+          body: JSON.stringify({ messageId: navigator.messageId, cycleDay: navigator.cycleDay }),
+        });
+        if (result.marked !== false) remember(readState);
       });
     }
     router.push(routes.program);

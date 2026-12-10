@@ -171,13 +171,19 @@ export const navigatorMessageType = pgTable(
   (table) => [primaryKey({ columns: [table.messageId, table.typeId] })],
 );
 
-/** Первый день человека в программе (по Минску). От него считаются день программы и день навигатора. */
+/** Старт программы и дата перехода со старого календарного расписания. */
 export const programStart = pgTable("program_start", {
   userId: text("user_id")
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
   startedOn: date("started_on").notNull(),
+  trackingFrom: date("tracking_from"),
 });
+
+export const programVisit = pgTable("program_visit", {
+  userId: text("user_id").notNull().references(() => programStart.userId, { onDelete: "cascade" }),
+  day: date("day").notNull(),
+}, (table) => [primaryKey({ columns: [table.userId, table.day] })]);
 
 /** Отметка выполнения практики. Одна в день; у еженедельной – одна в неделю, это проверяет сервер. */
 export const practiceMark = pgTable(

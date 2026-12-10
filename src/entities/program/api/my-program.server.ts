@@ -1,7 +1,7 @@
 // Программа человека на сегодня: открытые практики, отметки, навигатор. Только серверный код.
 // Доступ к программе проверяет вызывающий код. Дни – по часам телефона человека (его часовой пояс
 // в настройках); пока телефон его не сообщил – по Минску.
-import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, count, eq, lt, gte, inArray, lte } from "drizzle-orm";
 
 import { getMyBirthReading, weakElements } from "@/entities/birth-reading/server";
 import { DEFAULT_TIME_ZONE, localDay } from "@/entities/daily-phrase";
@@ -30,12 +30,12 @@ import {
   chainPosition,
   navigatorDay,
   navigatorPosition,
-  programDayNumber,
   programWeek,
   weekDays,
   type NavigatorDay,
 } from "../model/program-day";
 import { listPractices, type Practice, type PracticeVariant } from "./program-content.server";
+import { enterProgram, legacyDays, visitDays, visitNumber } from "./program-visits.server";
 
 async function timeZoneFor(userId: string): Promise<string> {
   const [row] = await db
@@ -50,22 +50,9 @@ export async function todayFor(userId: string, now: Date): Promise<string> {
   return localDay(now, await timeZoneFor(userId));
 }
 
-/** Первый день человека в программе. В первый раз – сегодня. */
-async function startedOn(userId: string, today: string): Promise<string> {
-  const readStart = () => db.select().from(programStart).where(eq(programStart.userId, userId));
-  const [existing] = await readStart();
-  if (existing) return existing.startedOn;
-
-  const [created] = await db
-    .insert(programStart)
-    .values({ userId, startedOn: today })
-    .onConflictDoNothing()
-    .returning({ startedOn: programStart.startedOn });
-  if (created) return created.startedOn;
-
-  // Другой запрос мог записать дату старта между чтением и вставкой.
-  const [concurrent] = await readStart();
-  return concurrent.startedOn;
+async function startFor(userId: string) {
+  const [start] = await db.select().from(programStart).where(eq(programStart.userId, userId));
+  return start;
 }
 
 export type NavigatorToday = NavigatorDay & {
@@ -80,7 +67,7 @@ export type NavigatorToday = NavigatorDay & {
  * Послание человека на этот день программы: по порядку для его типа, по кругу.
  * null – нет типа или посланий для него.
  */
-async function navigatorFor(userId: string, programDay: number, today: string): Promise<NavigatorToday | null> {
+async function navigatorFor(userId: string, start: typeof programStart.$inferSelect, today: string): Promise<NavigatorToday | null> {
   const type = await getMyCurrentType(userId);
   if (!type) return null;
   const messages = await db
@@ -99,7 +86,11 @@ async function navigatorFor(userId: string, programDay: number, today: string): 
     .orderBy(asc(navigatorMessage.position), asc(navigatorMessage.createdAt));
   if (messages.length === 0) return null;
 
-  const { messageNumber, cycleDay } = navigatorPosition(programDay);
+  const [{ completed }] = await db.select({ completed: count() }).from(navigatorRead).where(and(
+    eq(navigatorRead.userId, userId), lt(navigatorRead.day, today),
+    start.trackingFrom ? gte(navigatorRead.day, start.trackingFrom) : undefined,
+  ));
+  const { messageNumber, cycleDay } = navigatorPosition(legacyDays(start, today) + completed + 1);
   const message = messages[messageNumber % messages.length];
   const day = navigatorDay(
     message,
@@ -323,7 +314,7 @@ export async function practicesVisibleTo(userId: string, now = new Date()): Prom
   if (!start) return [];
   const [practices, season] = await Promise.all([listPractices(), getCurrentSeason(now)]);
   const person = await personFor(userId, season);
-  return visiblePractices(practices, person, programDayNumber(start.startedOn, today))
+  return visiblePractices(practices, person, visitNumber(start, await visitDays(userId, today), today))
     .filter((entry) => hasPracticeContent(practiceContent(entry)))
     .map(({ item }) => item);
 }
@@ -379,18 +370,24 @@ type LibraryVideo = { videoUrl: string; body: string };
 /** Предпросмотр страницы не должен начинать программу до получения часового пояса телефона. */
 export async function getStartedProgram(userId: string): Promise<MyProgram | null> {
   const [start] = await db.select({ day: programStart.startedOn }).from(programStart).where(eq(programStart.userId, userId));
-  return start ? getMyProgram(userId) : null;
+  return start ? getMyProgram(userId, new Date(), false) : null;
 }
 
 /** Программа человека на сегодня. В первый раз запоминает его первый день. */
-export async function getMyProgram(userId: string, now = new Date()): Promise<MyProgram> {
+export async function getMyProgram(userId: string, now = new Date(), recordVisit = true): Promise<MyProgram> {
   const timeZone = await timeZoneFor(userId);
   const today = localDay(now, timeZone);
   const days = weekDays(today);
-  const programDay = programDayNumber(await startedOn(userId, today), today);
+  if (recordVisit) await enterProgram(userId, today);
+  const start = await startFor(userId);
+  if (!start) throw new AppError("no_program", "Программа ещё не началась");
+  const visits = await visitDays(userId, today);
+  // При предварительной загрузке ссылки показываем ожидаемый шаг, сам визит запишет открытый экран.
+  if (!recordVisit && !visits.includes(today)) visits.push(today);
+  const programDay = visitNumber(start, visits, today);
   const [season, navigator, practices, marks, reads, [welcome], videos, pictures] = await Promise.all([
     getCurrentSeason(now),
-    navigatorFor(userId, programDay, today),
+    navigatorFor(userId, start, today),
     listPractices(),
     db
       .select({ practiceId: practiceMark.practiceId, day: practiceMark.day })
@@ -470,8 +467,10 @@ export async function getMyProgram(userId: string, now = new Date()): Promise<My
 /** Навигатор на сегодня для экрана послания. */
 export async function getMyNavigator(userId: string, now = new Date()) {
   const today = await todayFor(userId, now);
-  const programDay = programDayNumber(await startedOn(userId, today), today);
-  return navigatorFor(userId, programDay, today);
+  await enterProgram(userId, today);
+  const start = await startFor(userId);
+  if (!start) return null;
+  return navigatorFor(userId, start, today);
 }
 
 /**
@@ -481,7 +480,10 @@ export async function getMyNavigator(userId: string, now = new Date()) {
 export async function setPracticeDone(userId: string, practiceId: unknown, done: boolean, now = new Date()) {
   if (typeof practiceId !== "string") throw new AppError("not_found", "Практика не найдена");
   const today = await todayFor(userId, now);
-  const programDay = programDayNumber(await startedOn(userId, today), today);
+  await enterProgram(userId, today);
+  const start = await startFor(userId);
+  if (!start) throw new AppError("no_program", "Программа ещё не началась");
+  const programDay = visitNumber(start, await visitDays(userId, today), today);
   const [practices, season] = await Promise.all([listPractices(), getCurrentSeason(now)]);
   const visible = visiblePractices(practices, await personFor(userId, season), programDay);
   const item = visible.find((entry) => entry.item.id === practiceId)?.item;
@@ -503,12 +505,20 @@ export async function setPracticeDone(userId: string, practiceId: unknown, done:
 }
 
 /** «Прочитано» на экране навигатора. */
-export async function markNavigatorRead(userId: string, now = new Date()) {
+export async function markNavigatorRead(
+  userId: string,
+  now = new Date(),
+  expected?: { messageId: unknown; cycleDay: unknown },
+) {
   const today = await todayFor(userId, now);
   const navigator = await getMyNavigator(userId, now);
   if (!navigator) throw new AppError("no_navigator", "Послание пока не готово");
+  // Повтор вчерашнего запроса не должен отметить следующее задание.
+  if (expected && (navigator.messageId !== expected.messageId || navigator.cycleDay !== expected.cycleDay)) {
+    return { ok: true, marked: false };
+  }
   await db.insert(navigatorRead).values({ userId, day: today, messageId: navigator.messageId }).onConflictDoNothing();
-  return { ok: true };
+  return { ok: true, marked: true };
 }
 
 /** Заметка для себя к практике на сегодня. Пустая – удаляется. */

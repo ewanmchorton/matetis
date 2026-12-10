@@ -1,5 +1,5 @@
 // Дни программы и цикл навигатора. Без обращений к базе.
-// Дни считаются от первого дня человека в программе: первый день – 1.
+// Шаги начинаются с 1. У практик шаг зависит от посещений, у Навигатора – от чтений.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -12,7 +12,7 @@ function dayNumber(day: string): number {
   return Math.round(Date.UTC(year, month - 1, date) / DAY_MS);
 }
 
-/** Какой сегодня день программы: в первый день – 1. */
+/** Календарный шаг до перехода на учёт посещений: в первый день – 1. */
 export function programDayNumber(startedOn: string, today: string): number {
   return Math.max(1, dayNumber(today) - dayNumber(startedOn) + 1);
 }
