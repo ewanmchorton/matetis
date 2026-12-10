@@ -2,12 +2,12 @@
 // Ключи – VAPID_* в .env.local (см. .env.example).
 import webpush from "web-push";
 
-import { pushPayload } from "./payload";
+import { pushPayload, type PushContent } from "./payload";
 
 export type PushTarget = { endpoint: string; p256dh: string; auth: string };
 
 /** Что покажет телефон. url – что открыть по нажатию. topic – чтобы повтор того же напоминания заменил предыдущее. */
-export type PushMessage = { title: string; body: string; url: string; icon?: string; topic?: string };
+export type PushMessage = PushContent;
 
 /** Адрес приложения, как его открывает человек. На сервере это https://matetis.ru/app. */
 export function appPublicBase(): string {

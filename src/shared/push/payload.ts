@@ -5,7 +5,7 @@
 
 import { appPath } from "@/shared/config/app-path";
 
-export type PushContent = { title: string; body: string; url: string; icon?: string; topic?: string };
+export type PushContent = { title: string; body: string; url: string; icon?: string; topic?: string; receiptId?: string };
 
 type DeclarativeNotification = {
   title: string;
@@ -20,6 +20,7 @@ type DeclarativeNotification = {
 };
 
 export type PushPayload = {
+  receiptId?: string;
   web_push: 8030;
   mutable: false;
   notification: DeclarativeNotification;
@@ -59,6 +60,7 @@ export function pushPayload(message: PushContent, base: string): PushPayload {
     mutable: false,
   };
   return {
+    ...(message.receiptId ? { receiptId: message.receiptId } : {}),
     web_push: 8030,
     mutable: false,
     notification,

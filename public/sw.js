@@ -140,13 +140,28 @@ function readPush(event) {
   const body = note.body || data.body || "";
   const url = note.navigate || data.url || "/";
   const icon = note.icon || data.icon || new URL("icon-192.png", self.registration.scope).href;
-  return { title, body, url, icon };
+  return { title, body, url, icon, receiptId: data.receiptId };
+}
+
+// Отчёт идёт параллельно с показом. Ошибка сети не мешает уведомлению.
+async function reportPhrase(receiptId, stage) {
+  if (!receiptId) return;
+  try {
+    await fetch(new URL("api/push/receipt", self.registration.scope), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ receiptId, stage }),
+    });
+  } catch {
+    // Без сети сервер не получит отметку.
+  }
 }
 
 self.addEventListener("push", (event) => {
   const message = readPush(event);
   const icon = new URL(message.icon, self.registration.scope).href;
   const target = notificationUrl(message.url);
+  event.waitUntil(reportPhrase(message.receiptId, "received"));
   event.waitUntil(
     self.registration
       .showNotification(message.title, {
@@ -161,6 +176,13 @@ self.addEventListener("push", (event) => {
           lang: "ru",
           data: { url: target },
         }),
+      )
+      .then(
+        () => reportPhrase(message.receiptId, "display-accepted"),
+        async (error) => {
+          await reportPhrase(message.receiptId, "display-failed");
+          throw error;
+        },
       ),
   );
 });

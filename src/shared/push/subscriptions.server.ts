@@ -1,5 +1,6 @@
 // Устройства, на которые человек разрешил уведомления (web-push). Только серверный код.
 // Одно устройство – один браузер; у человека их может быть несколько.
+import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { db, pushSubscription } from "@/shared/db";
@@ -59,7 +60,11 @@ export async function sendPushToUser(
   await Promise.all(
     targets.map(async (target) => {
       try {
-        const result = await sendPush(target, message);
+        const receiptId = message.topic === "phrase" ? randomUUID() : undefined;
+        const result = await sendPush(target, receiptId ? { ...message, receiptId } : message);
+        if (receiptId && result === "sent") {
+          console.info("phrase-push", { userId, receiptId, stage: "provider-accepted" });
+        }
         if (result === "gone") gone.push(target.endpoint);
         if (result === "sent") delivered++;
       } catch (error) {
