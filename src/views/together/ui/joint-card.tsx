@@ -92,7 +92,6 @@ export function JointCardView({
   if (card.kind === "incoming") {
     return (
       <GlassCard className={cn(surface, attention)} aria-label="Приглашение">
-        <Label>Вас пригласили</Label>
         <div className="flex items-center gap-3">
           <CompanionAvatar bare name={card.partner.name} typeId={card.partner.typeId} className="size-11" />
           <div>
@@ -100,10 +99,7 @@ export function JointCardView({
             <p className="type-caption text-muted-foreground">Пройти практику вместе</p>
           </div>
         </div>
-        <div className="space-y-1">
-          <h2 className="type-section">{typograph(card.practice.title)}</h2>
-          <p className="type-secondary text-muted-foreground">{typograph("7 дней с дня, когда вы примете.")}</p>
-        </div>
+        <h2 className="type-section">{typograph(card.practice.title)}</h2>
         {friendButton}
         <div className="flex gap-3">
           <Button size="cta" className="flex-1" disabled={pending} onClick={() => onAnswer(true)}>
@@ -173,11 +169,22 @@ export function JointCardView({
   }
 
   return (
-    <GlassCard className={cn(surface, !card.myDone && attention)} aria-label="Идёт практика">
-      <Label>Идёт практика</Label>
-      <div className="space-y-1">
-        <h2 className="type-section">{typograph(card.practice.title)}</h2>
-        <p className="type-secondary text-muted-foreground">{typograph(`${name} · до ${dayMonth(card.endsOn)}`)}</p>
+    <GlassCard className={cn("space-y-2 bg-background/86", !card.myDone && attention)} aria-label="Идёт практика">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 space-y-1">
+          <h2 className="type-section">{typograph(card.practice.title)}</h2>
+          <p className="type-secondary text-muted-foreground">{typograph(`${name} · до ${dayMonth(card.endsOn)}`)}</p>
+        </div>
+        <Button
+          variant="ghost"
+          size="cta-sm"
+          className="-mr-2 size-11 shrink-0 px-0 text-muted-foreground"
+          aria-label="Действия с практикой"
+          aria-expanded={confirmStop}
+          onClick={() => setConfirmStop(!confirmStop)}
+        >
+          …
+        </Button>
       </div>
       <ul className="divide-y divide-foreground/10">
         <li className="flex min-h-11 items-center justify-between gap-3">
@@ -201,7 +208,7 @@ export function JointCardView({
         </li>
       </ul>
       {friendButton}
-      {confirmStop ? (
+      {confirmStop && (
         <div className="space-y-3">
           <p className="type-secondary">{typograph(`Прекратить практику? У ${name} она тоже закрыется. Отметки останутся.`)}</p>
           <div className="flex gap-3">
@@ -213,14 +220,6 @@ export function JointCardView({
             </Button>
           </div>
         </div>
-      ) : (
-        <button
-          type="button"
-          className="min-h-11 text-left type-secondary text-muted-foreground underline underline-offset-4"
-          onClick={() => setConfirmStop(true)}
-        >
-          Прекратить
-        </button>
       )}
     </GlassCard>
   );
