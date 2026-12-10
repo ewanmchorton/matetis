@@ -34,7 +34,8 @@ export function LaunchReady({ background }: { background?: string }) {
 
 export function LaunchSplash({ children }: { children: ReactNode }) {
   const [alreadyShown] = useState(() => shownInThisDocument);
-  const eligible = useIsClient() && !alreadyShown && openedFromHomeScreen();
+  const isClient = useIsClient();
+  const eligible = isClient && !alreadyShown && openedFromHomeScreen();
   const [waveDone, setWaveDone] = useState(false);
   const [screenReady, setScreenReady] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -65,7 +66,7 @@ export function LaunchSplash({ children }: { children: ReactNode }) {
   }, [playing]);
 
   return <Ready.Provider value={visible ? ready : null}>
-    {visible && <div role="status" aria-label="Загружается приложение" className={styles.splash}>
+    {(!isClient || visible) && <div role="status" aria-label="Загружается приложение" className={styles.splash} data-before-hydration={!isClient}>
       <div className={styles.spirit} data-playing={playing} style={{ "--character": `url("${character}")` } as CSSProperties}>
         <div className={styles.mask} />
       </div>

@@ -1,4 +1,7 @@
 .splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #faf7f2 }
+/* До запуска React режим окна определяет сам браузер, уже при первом кадре. */
+@media not all and (display-mode: standalone) { .splash[data-before-hydration="true"] { display: none } }
+@media (scripting: none) { .splash[data-before-hydration="true"] { display: none } }
 .spirit { position: relative; width: min(250px, 69vw); aspect-ratio: 1; background: var(--character) center/contain no-repeat }
 .spirit[data-playing="true"] { animation: hover 1.6s ease-in-out infinite alternate }
 .mask { position: absolute; inset: 0; -webkit-mask: var(--character) center/contain no-repeat; mask: var(--character) center/contain no-repeat; overflow: hidden }
