@@ -55,7 +55,6 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   const edited = useRef(false);
   const [savedNote, setSavedNote] = useState("");
   const [pending, setPending] = useState(false);
-  const [markError, setMarkError] = useState<string | null>(null);
   const markRequest = useRef<{ id: string; promise: Promise<unknown> } | null>(null);
   const notePath = `/api/program/notes/${encodeURIComponent(practiceId)}`;
 
@@ -93,7 +92,10 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
 
   async function markDone() {
     if (state.status !== "ready" || state.practice.doneOn || isStaticPrototype) return;
-    if (markRequest.current?.id === practiceId) return markRequest.current.promise;
+    if (markRequest.current?.id === practiceId) {
+      await markRequest.current.promise;
+      return;
+    }
     const promise = request(`/api/program/practices/${encodeURIComponent(practiceId)}`, {
       method: "POST",
       body: JSON.stringify({ done: true }),
@@ -113,13 +115,14 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   }
 
   function mediaEnded() {
-    setMarkError(null);
-    void markDone().catch((error: Error) => setMarkError(error.message));
+    if (practice && !practice.doneOn && !isStaticPrototype) {
+      save(`done:${practiceId}`, markDone);
+    }
   }
 
   async function finish(done: boolean) {
     setPending(true);
-    if (!isStaticPrototype) {
+    if (!isStaticPrototype && (done || (withNotes && edited.current))) {
       save(`${done ? "done" : "note"}:${practiceId}`, async () => {
         await saveNote();
         if (done) await markDone();
@@ -162,7 +165,6 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
           </p>
         </GlassCard>
       )}
-      {markError && <GlassCard><p role="alert" className="type-secondary text-destructive">{markError}</p></GlassCard>}
       {practice?.videoUrl && <FullscreenVideo onEnded={reading ? undefined : mediaEnded} videoUrl={practice.videoUrl} title={`Смотреть «${practice.title}»`} />}
       {practice && reading && (
         <GlassCard className="bg-background/80">
