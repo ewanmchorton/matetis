@@ -216,14 +216,6 @@ export async function cancelInvite(userId: string, jointId: unknown, now = new D
   return { ok: true };
 }
 
-/** Прекратить совместную практику. Закрывается у обоих, личные отметки остаются. */
-export async function stopJoint(userId: string, jointId: unknown, now = new Date()) {
-  const { joint } = await jointForMember(userId, jointId);
-  if (joint.status !== "active") throw notFound();
-  await closeJoint(db, joint.id, "stopped", now);
-  return { ok: true };
-}
-
 /** Закрыть карточку «Завершили». */
 export async function dismissCompleted(userId: string, jointId: unknown, now = new Date()) {
   const { joint } = await jointForMember(userId, jointId);

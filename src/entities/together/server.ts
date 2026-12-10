@@ -8,7 +8,6 @@ export {
   dismissCompleted,
   getInviteOptions,
   inviteFriend,
-  stopJoint,
 } from "./api/joint.server";
 export type { Together } from "./api/together.server";
 export { afterPracticeMarked, getTogether, markJointPractice } from "./api/together.server";

@@ -109,7 +109,6 @@ function TogetherContent({ friendId }: { friendId?: string }) {
           pending={together.pending}
           onAnswer={(accept) => void together.answer(accept)}
           onCancel={() => void together.cancel()}
-          onStop={() => void together.stop()}
           onDismiss={() => void together.dismiss()}
           onMark={(done) => void together.mark(done)}
           onAddFriend={() => void together.addFriend(ready.card!.partner.id)}

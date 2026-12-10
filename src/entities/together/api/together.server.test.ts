@@ -16,7 +16,6 @@ import {
   getTogether,
   inviteFriend,
   markJointPractice,
-  stopJoint,
   supportEvent,
 } from "../server";
 
@@ -210,14 +209,6 @@ describe("Совместная практика идёт", () => {
     await mark(anna, smile, nov2);
     await mark(boris, smile, day("2026-11-03"));
     expect(await statusOf(jointId)).toBe("active");
-  });
-
-  it("прекратить – закрывается у обоих, личные отметки остаются", async () => {
-    await markJointPractice(anna, jointId, true, nov2);
-    await stopJoint(boris, jointId, nov2);
-    expect(await statusOf(jointId)).toBe("stopped");
-    expect((await getTogether(anna, nov2)).card).toBeNull();
-    expect(await db.select().from(practiceMark).where(eq(practiceMark.userId, anna))).toHaveLength(1);
   });
 
   it("7 дней прошли, а сделал один – карточка пропадает, отметки остаются", async () => {

@@ -1,7 +1,6 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useState } from "react";
 
 import { CompanionAvatar } from "@/entities/companion";
 import type { JointCard } from "@/entities/together/server";
@@ -68,7 +67,6 @@ export function JointCardView({
   pending,
   onAnswer,
   onCancel,
-  onStop,
   onDismiss,
   onMark,
   onAddFriend,
@@ -78,12 +76,10 @@ export function JointCardView({
   pending: boolean;
   onAnswer: (accept: boolean) => void;
   onCancel: () => void;
-  onStop: () => void;
   onDismiss: () => void;
   onMark: (done: boolean) => void;
   onAddFriend: () => void;
 }) {
-  const [confirmStop, setConfirmStop] = useState(false);
   const name = card.partner.name;
   const friendButton = !card.partner.isFriend && (
     <Button size="cta" variant="outline" disabled={pending || asked} onClick={onAddFriend}>
@@ -172,21 +168,9 @@ export function JointCardView({
 
   return (
     <GlassCard className={cn("space-y-2 bg-background/86", !card.myDone && attention)} aria-label="Идёт практика">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
-          <h2 className="type-section">{typograph(card.practice.title)}</h2>
-          <p className="type-secondary text-muted-foreground">{typograph(`${name} · до ${dayMonth(card.endsOn)}`)}</p>
-        </div>
-        <Button
-          variant="ghost"
-          size="cta-sm"
-          className="-mr-2 size-11 shrink-0 px-0 text-muted-foreground"
-          aria-label="Действия с практикой"
-          aria-expanded={confirmStop}
-          onClick={() => setConfirmStop(!confirmStop)}
-        >
-          …
-        </Button>
+      <div className="space-y-1">
+        <h2 className="type-section">{typograph(card.practice.title)}</h2>
+        <p className="type-secondary text-muted-foreground">{typograph(`${name} · до ${dayMonth(card.endsOn)}`)}</p>
       </div>
       <ul>
         <li className="flex min-h-11 items-center justify-between gap-3">
@@ -210,19 +194,6 @@ export function JointCardView({
         </li>
       </ul>
       {friendButton}
-      {confirmStop && (
-        <div className="space-y-3">
-          <p className="type-secondary">{typograph(`Прекратить практику? У ${name} она тоже закрыется. Отметки останутся.`)}</p>
-          <div className="flex gap-3">
-            <Button size="cta" variant="outline" className="flex-1" disabled={pending} onClick={onStop}>
-              Прекратить
-            </Button>
-            <Button size="cta" variant="ghost" className="flex-1" disabled={pending} onClick={() => setConfirmStop(false)}>
-              Оставить
-            </Button>
-          </div>
-        </div>
-      )}
     </GlassCard>
   );
 }

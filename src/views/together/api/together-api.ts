@@ -109,11 +109,6 @@ export function useTogether() {
     return run(`/api/together/${card.id}/cancel`, {}, (data) => ({ ...data, card: null, canInvite: data.hasFriends }));
   }
 
-  function stop() {
-    if (!card || card.kind !== "active") return;
-    return run(`/api/together/${card.id}/stop`, {}, (data) => ({ ...data, card: null, canInvite: data.hasFriends }));
-  }
-
   function dismiss() {
     if (!card || card.kind !== "completed") return;
     return run(`/api/together/${card.id}/dismiss`, {}, (data) => ({ ...data, card: null, canInvite: data.hasFriends }));
@@ -203,7 +198,6 @@ export function useTogether() {
     demo,
     answer,
     cancel,
-    stop,
     dismiss,
     mark,
     support,
