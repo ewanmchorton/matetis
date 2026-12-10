@@ -1,14 +1,14 @@
 // Доступ по подписке: статус человека, продление, закрытие и настройки. Только серверный код.
 // Периоды и настройки видит и меняет только администратор. Сам человек видит свой статус.
 // Проверку входа делает вызывающий код.
-import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 
 import { getPersonTypeByCode } from "@/entities/person-type";
 import { assertAdmin } from "@/shared/auth/assert-admin";
 import { contactOf, normalizeContact, normalizeTelegramUsername, type ContactPerson } from "@/shared/auth/contact";
 import { isStaff } from "@/shared/auth/roles";
 import { staffRole } from "@/shared/auth/staff-roles";
-import { accessPeriod, accessSettings, db, personReach, removedMatetisContact, typeTestAttempt, user } from "@/shared/db";
+import { accessExpiryReminder, accessPeriod, accessSettings, db, personReach, removedMatetisContact, typeTestAttempt, user, verification } from "@/shared/db";
 import { personByContact } from "@/shared/db/person-by-contact";
 import { AppError } from "@/shared/lib/app-error";
 
@@ -352,6 +352,31 @@ export async function removeMatetisContact(adminId: string, rawContact: unknown)
       throw new AppError("contact_in_use", "У контакта есть история доступа");
     }
     await tx.insert(removedMatetisContact).values({ contact }).onConflictDoNothing();
+  });
+  return { ok: true };
+}
+
+/** Удаление привязано к ID открытой карточки: тот же контакт после повторной регистрации получит новый ID. */
+export async function deleteMatetisProfile(adminId: string, rawContact: unknown, userId: unknown) {
+  await assertAdmin(adminId);
+  const contact = normalizeContact(rawContact);
+  if (typeof userId !== "string" || !userId) throw new AppError("missing_profile", "Выберите профиль");
+  await db.transaction(async (tx) => {
+    const [person] = await tx.select().from(user).where(eq(user.id, userId)).for("update");
+    if (!person || contactOf(person) !== contact) {
+      throw new AppError("profile_changed", "Карточка изменилась. Откройте её заново.");
+    }
+    const contacts = person.telegramId ? [contact, `tg:${person.telegramId}`] : [contact];
+    await tx.delete(accessExpiryReminder).where(inArray(accessExpiryReminder.contact, contacts));
+    await tx.delete(personReach).where(inArray(personReach.contact, contacts));
+    await tx.delete(accessPeriod).where(inArray(accessPeriod.contact, contacts));
+    await tx.delete(removedMatetisContact).where(inArray(removedMatetisContact.contact, contacts));
+    if (staffRole(person)) await tx.insert(removedMatetisContact).values({ contact });
+    if (person.email) {
+      await tx.delete(verification).where(eq(verification.identifier, `sign-in-otp-${person.email}`));
+    }
+    // Связанные по user_id записи, включая сессии, тест и журнал, удаляет PostgreSQL.
+    await tx.delete(user).where(eq(user.id, person.id));
   });
   return { ok: true };
 }

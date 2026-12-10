@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getMyProgram } from "@/entities/program/server";
 import { getStudentForAdmin } from "@/entities/student/server";
@@ -11,6 +11,7 @@ import {
   addMonths,
   accessMonthlyStats,
   closeAccess,
+  deleteMatetisProfile,
   extendAccess,
   savePersonReach,
   getAccessCardForAdmin,
@@ -21,6 +22,8 @@ import {
   statusFromPeriods,
   updateAccessSettings,
 } from "./access.server";
+
+vi.mock("./access-opened.server", () => ({ notifyAccessOpened: vi.fn() }));
 
 const DAY = 24 * 60 * 60 * 1000;
 const jan10 = new Date("2026-01-10T12:00:00Z");
@@ -400,4 +403,21 @@ describe("Роли", () => {
     const person = await registerAnna();
     await expect(extendAccess(person.id, anna.email, { months: 1 })).rejects.toThrow("Доступно только администратору");
   });
+});
+
+it("удаляет только подтверждённый профиль вместе с доступом и тестом", async () => {
+  const old = await registerAnna();
+  const nextId = await createTelegramPerson("Анна", "123", "anna_new");
+  await saveMyTypeTest(old.id, { group1: "А", group2: "2" });
+  await saveMyTypeTest(nextId, { group1: "В", group2: "2" });
+  await extendAccess(admin, old.email, { months: 1 }, jan10);
+  await extendAccess(admin, "@anna_new", { months: 1 }, jan10);
+  await expect(deleteMatetisProfile(manager, old.email, old.id)).rejects.toThrow("администратору");
+  await expect(deleteMatetisProfile(admin, old.email, nextId)).rejects.toThrow("Карточка изменилась");
+  await deleteMatetisProfile(admin, old.email, old.id);
+  expect(await getAccessCardForAdmin(admin, old.email, jan10)).toMatchObject({ userId: null, periods: [], status: { kind: "none" } });
+  expect(await getAccessCardForAdmin(admin, "@anna_new", jan10)).toMatchObject({ userId: nextId, status: { kind: "active" } });
+  const visible = await listAccessForAdmin(admin, "", jan10);
+  expect(visible.some(({ contact }) => contact === old.email)).toBe(false);
+  expect(visible.find(({ contact }) => contact === "@anna_new")?.typeId).toBe("t2");
 });

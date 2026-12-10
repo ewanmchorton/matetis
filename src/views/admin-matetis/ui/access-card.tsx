@@ -133,14 +133,19 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
     void act("/api/admin/access/close", {});
   }
 
-  async function removeContact() {
-    if (!card || !window.confirm(`Скрыть ${card.contact} из списка «Матэтисы»? Учётная запись сохранится.`)) return;
+  async function removeContact(deleteProfile: boolean) {
+    if (!card) return;
+    const label = card.name ? `${card.name} (${card.contact})` : card.contact;
+    const confirmation = deleteProfile
+      ? `Удалить профиль ${label}? Доступ, история оплат, тест, прогресс и журнал будут удалены безвозвратно.`
+      : `Скрыть ${card.contact} из списка «Матэтисы»? Учётная запись сохранится.`;
+    if (!window.confirm(confirmation)) return;
     setPending(true);
     setError(null);
     try {
       await request("/api/admin/access/person", {
         method: "DELETE",
-        body: JSON.stringify({ contact: card.contact }),
+        body: JSON.stringify(deleteProfile ? { action: "delete-profile", contact: card.contact, userId: card.userId } : { contact: card.contact }),
       });
       onChanged();
       onBack();
@@ -433,6 +438,12 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
             </Button>
           )}
 
+          {card.userId && !isStaticPrototype && (
+            <Button variant="ghost" className="w-full text-destructive" disabled={pending} onClick={() => removeContact(true)}>
+              Удалить профиль
+            </Button>
+          )}
+
           {card.userId && <PersonInfo userId={card.userId} />}
           <TeamBlock
             contact={card.contact}
@@ -445,7 +456,7 @@ export function AccessCard({ contact, onBack, onChanged }: { contact: string; on
             }}
           />
           {!isStaticPrototype && card.periods.length === 0 && (
-            <Button variant="ghost" className="w-full text-destructive" disabled={pending} onClick={removeContact}>
+            <Button variant="ghost" className="w-full text-destructive" disabled={pending} onClick={() => removeContact(false)}>
               Скрыть контакт
             </Button>
           )}

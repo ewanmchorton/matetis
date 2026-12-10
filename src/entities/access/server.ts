@@ -15,6 +15,7 @@ export {
   accessMonthlyStats,
   addMonths,
   closeAccess,
+  deleteMatetisProfile,
   EXPIRING_DAYS,
   extendAccess,
   getAccessCardForAdmin,
