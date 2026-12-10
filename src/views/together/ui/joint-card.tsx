@@ -38,20 +38,22 @@ function Mark({
   onClick?: () => void;
   disabled?: boolean;
 }) {
-  const className = cn(
-    "grid size-11 place-items-center rounded-full border-2 border-primary",
-    done ? "bg-primary text-primary-foreground" : "text-transparent",
+  const target = "grid size-11 shrink-0 place-items-center rounded-full";
+  const circle = (
+    <span aria-hidden className={cn("grid size-8 place-items-center rounded-full border-2 border-primary", done && "bg-primary text-primary-foreground")}>
+      {done && <Check className="size-4" />}
+    </span>
   );
   if (!onClick) {
     return (
-      <span className={className} aria-label={done ? `${label}: готово` : `${label}: ещё нет`}>
-        <Check className="size-5" />
+      <span className={target} role="img" aria-label={done ? `${label}: готово` : `${label}: ещё нет`}>
+        {circle}
       </span>
     );
   }
   return (
-    <button type="button" className={className} aria-pressed={done} aria-label={label} disabled={disabled} onClick={onClick}>
-      <Check className="size-5" />
+    <button type="button" className={target} aria-pressed={done} aria-label={label} disabled={disabled} onClick={onClick}>
+      {circle}
     </button>
   );
 }
@@ -186,7 +188,7 @@ export function JointCardView({
           …
         </Button>
       </div>
-      <ul className="divide-y divide-foreground/10">
+      <ul>
         <li className="flex min-h-11 items-center justify-between gap-3">
           <span className="type-body">Вы</span>
           <Mark
