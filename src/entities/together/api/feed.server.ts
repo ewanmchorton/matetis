@@ -21,7 +21,7 @@ export type FeedItem = {
   partner: { id: string; name: string } | null;
   /** Я уже поддержал. */
   supported: boolean;
-  /** Есть только у автора события; null – пока без поддержки. */
+  /** Видно автору личного события или обоим участникам совместной. */
   mySupport?: { latestName: string; others: number } | null;
 };
 
@@ -81,6 +81,8 @@ export async function listFeed(viewerId: string): Promise<FeedItem[]> {
   if (events.length === 0) return [];
 
   const jointIds = [...new Set(events.flatMap(({ event }) => (event.jointId ? [event.jointId] : [])))];
+  const ownEvents = events.filter(({ event }) => event.userId === viewerId);
+  const ownJointIds = ownEvents.flatMap(({ event }) => event.jointId ? [event.jointId] : []);
   const [members, reactions, typeIds, mySupport] = await Promise.all([
     jointIds.length === 0
       ? []
@@ -90,13 +92,16 @@ export async function listFeed(viewerId: string): Promise<FeedItem[]> {
           .innerJoin(user, eq(user.id, jointPracticeMember.userId))
           .where(and(inArray(jointPracticeMember.jointId, jointIds), eq(user.role, "user"))),
     db
-      .select({ eventId: feedReaction.eventId })
+      .select({ eventId: feedEvent.id, jointId: feedEvent.jointId })
       .from(feedReaction)
-      .where(and(eq(feedReaction.userId, viewerId), inArray(feedReaction.eventId, events.map(({ event }) => event.id)))),
+      .innerJoin(feedEvent, eq(feedReaction.eventId, feedEvent.id))
+      .where(and(eq(feedReaction.userId, viewerId), or(
+        inArray(feedEvent.id, events.map(({ event }) => event.id)), inArray(feedEvent.jointId, jointIds),
+      ))),
     getCurrentTypeIds([...new Set(events.map(({ event }) => event.userId))]),
-    listMySupport(viewerId, events.filter(({ event }) => event.userId === viewerId).map(({ event }) => event.id)),
+    listMySupport(ownEvents.map(({ event }) => event.id), ownJointIds),
   ]);
-  const supported = new Set(reactions.map((row) => row.eventId));
+  const supported = new Set(reactions.map((row) => row.jointId ?? row.eventId));
 
   const seenJoints = new Set<string>();
   return events.flatMap(({ event, authorName }): FeedItem[] => {
@@ -118,28 +123,33 @@ export async function listFeed(viewerId: string): Promise<FeedItem[]> {
           typeId: typeIds.get(event.userId) ?? null,
         },
         partner: partner && { id: partner.id, name: partner.name },
-        supported: supported.has(event.id),
-        ...(event.userId === viewerId ? { mySupport: mySupport.get(event.id) ?? null } : {}),
+        supported: supported.has(event.jointId ?? event.id),
+        ...(event.userId === viewerId ? { mySupport: mySupport.get(event.jointId ?? event.id) ?? null } : {}),
       },
     ];
   });
 }
 
-/** Последняя поддержка и число остальных – только для собственных событий из ленты. */
-async function listMySupport(viewerId: string, eventIds: string[]) {
+/** На входе только собственные события. Старые реакции на обе записи пары объединяем по человеку. */
+async function listMySupport(eventIds: string[], jointIds: string[]) {
   if (eventIds.length === 0) return new Map<string, NonNullable<FeedItem["mySupport"]>>();
-  const rows = await db
-    .selectDistinctOn([feedReaction.eventId], {
-      eventId: feedReaction.eventId,
-      latestName: user.name,
-      others: sql<number>`count(*) over (partition by ${feedReaction.eventId}) - 1`.mapWith(Number),
-    })
-    .from(feedReaction)
+  const group = sql<string>`coalesce(${feedEvent.jointId}, ${feedEvent.id})`;
+  const supporters = db.select({
+    groupId: group.as("group_id"),
+    userId: user.id,
+    name: user.name,
+    lastAt: sql`max(${feedReaction.createdAt})`.as("last_at"),
+  }).from(feedReaction)
     .innerJoin(feedEvent, eq(feedEvent.id, feedReaction.eventId))
     .innerJoin(user, eq(user.id, feedReaction.userId))
-    .where(and(eq(feedEvent.userId, viewerId), inArray(feedReaction.eventId, eventIds), eq(user.role, "user")))
-    .orderBy(feedReaction.eventId, desc(feedReaction.createdAt), user.id);
-  return new Map(rows.map(({ eventId, latestName, others }) => [eventId, { latestName, others }]));
+    .where(and(or(inArray(feedEvent.id, eventIds), inArray(feedEvent.jointId, jointIds)), eq(user.role, "user")))
+    .groupBy(group, user.id, user.name).as("supporters");
+  const rows = await db.selectDistinctOn([supporters.groupId], {
+    groupId: supporters.groupId,
+    latestName: supporters.name,
+    others: sql<number>`count(*) over (partition by ${supporters.groupId}) - 1`.mapWith(Number),
+  }).from(supporters).orderBy(supporters.groupId, desc(supporters.lastAt), supporters.userId);
+  return new Map(rows.map(({ groupId, latestName, others }) => [groupId, { latestName, others }]));
 }
 
 /** «Поддержать» событие друга или снять поддержку. Чужое событие, которое мне не видно, – не найдено. */
@@ -147,15 +157,20 @@ export async function supportEvent(viewerId: string, eventId: unknown, on: boole
   const notFound = new AppError("not_found", "Событие не найдено");
   if (typeof eventId !== "string" || !/^[0-9a-f-]{36}$/i.test(eventId)) throw notFound;
   const [event] = await db
-    .select({ id: feedEvent.id, userId: feedEvent.userId })
+    .select({ id: feedEvent.id, userId: feedEvent.userId, jointId: feedEvent.jointId })
     .from(feedEvent)
     .where(eq(feedEvent.id, eventId));
   if (!event) throw notFound;
   if ((await getPublicProfile(viewerId, event.userId))?.friendship !== "friend") throw notFound;
+  const copies = event.jointId
+    ? await db.select({ id: feedEvent.id, userId: feedEvent.userId }).from(feedEvent)
+        .where(eq(feedEvent.jointId, event.jointId)).orderBy(feedEvent.id)
+    : [event];
+  if (!copies.length || copies.some((copy) => copy.userId === viewerId)) throw notFound;
   if (on) {
-    await db.insert(feedReaction).values({ eventId: event.id, userId: viewerId }).onConflictDoNothing();
+    await db.insert(feedReaction).values({ eventId: copies[0].id, userId: viewerId }).onConflictDoNothing();
   } else {
-    await db.delete(feedReaction).where(and(eq(feedReaction.eventId, event.id), eq(feedReaction.userId, viewerId)));
+    await db.delete(feedReaction).where(and(inArray(feedReaction.eventId, copies.map((copy) => copy.id)), eq(feedReaction.userId, viewerId)));
   }
   return { supported: on };
 }

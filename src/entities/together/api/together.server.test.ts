@@ -295,6 +295,30 @@ describe("Лента событий друзей", () => {
     ]);
   });
 
+  it("поддержка любой записи пары видна обоим участникам, но только им", async () => {
+    await befriend(olga, boris);
+    const { id } = await inviteFriend(anna, boris, smile, nov2);
+    await answerJoint(boris, id, true, nov2);
+    await mark(anna, smile, nov2);
+    await mark(boris, smile, nov2);
+    const jointEvent = async (viewer: string) =>
+      (await getTogether(viewer, nov2)).feed.find((item) => item.kind === "joint_completed")!;
+    const a = await jointEvent(anna);
+    const b = await jointEvent(boris);
+    await supportEvent(olga, b.id, true);
+    for (const viewer of [anna, boris]) {
+      expect((await jointEvent(viewer)).mySupport).toEqual({ latestName: "Ольга", others: 0 });
+    }
+    // До объединения одна реакция могла попасть в каждую запись пары.
+    await db.insert(feedReaction).values([a, b].map((event) => ({ eventId: event.id, userId: olga }))).onConflictDoNothing();
+    expect((await jointEvent(anna)).mySupport?.others).toBe(0);
+    expect(await jointEvent(olga)).toMatchObject({ supported: true });
+    expect(await jointEvent(olga)).not.toHaveProperty("mySupport");
+    await supportEvent(olga, b.id, false);
+    expect((await jointEvent(anna)).mySupport).toBeNull();
+    expect((await jointEvent(boris)).mySupport).toBeNull();
+  });
+
   it("«Люди в МАТЭТИС» – только кто занимался последние 7 дней", async () => {
     await mark(anna, smile, day("2026-11-02"));
     await mark(boris, smile, day("2026-11-02"));
