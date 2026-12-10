@@ -1,0 +1,10 @@
+.splash { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #faf7f2 }
+.spirit { position: relative; width: min(250px, 69vw); aspect-ratio: 1; background: var(--character) center/contain no-repeat }
+.spirit[data-playing="true"] { animation: hover 1.6s ease-in-out infinite alternate }
+.mask { position: absolute; inset: 0; -webkit-mask: var(--character) center/contain no-repeat; mask: var(--character) center/contain no-repeat; overflow: hidden }
+.mask::after { content: ''; position: absolute; inset: 0; transform-origin: 50% 65%; background: radial-gradient(circle closest-side at 50% 65%, rgba(255,244,218,.08) 8%, rgba(255,247,221,.55) 58%, transparent 100%); opacity: 0 }
+.spirit[data-playing="true"] .mask::after { animation: expand 1.5s cubic-bezier(.2,.52,.45,.95) both, shine 1.5s ease-in-out both }
+@keyframes hover { from { transform: translateY(0) } to { transform: translateY(-4px) } }
+@keyframes expand { from { transform: scale(.08) } to { transform: scale(2.6) } }
+@keyframes shine { 0%,100% { opacity: 0 } 32% { opacity: .9 } }
+@media (prefers-reduced-motion: reduce) { .spirit[data-playing="true"],.spirit[data-playing="true"] .mask::after { animation: none } .mask::after { opacity: 0 } }

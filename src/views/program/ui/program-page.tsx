@@ -13,7 +13,9 @@ import { typograph } from "@/shared/lib/typograph";
 import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
-import { ScreenLayout } from "@/widgets/screen-layout";
+import { LaunchReady } from "@/shared/ui/launch-splash/launch-splash";
+import { appPath } from "@/shared/config/app-path";
+import { backgroundSrc, ScreenLayout } from "@/widgets/screen-layout";
 
 import { hasPracticeContent } from "@/entities/program/model/has-practice-content";
 
@@ -151,6 +153,8 @@ export function ProgramPage({ initialProgram = null }: { initialProgram?: MyProg
 
   const content = (
       <>
+      {program && <LaunchReady background={program.backgrounds.main ? appPath(program.backgrounds.main) : backgroundSrc("04_earth_01_program")} />}
+      {state.status === "error" && <LaunchReady />}
       {state.status === "loading" && <GlassCard aria-hidden className="h-72 animate-pulse" />}
       {state.status === "error" && (
         <GlassCard>
