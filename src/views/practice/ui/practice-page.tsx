@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckIcon } from "lucide-react";
+
 import { TextGlow } from "@/shared/ui/text-glow";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +15,7 @@ import {
   programAudioSrc,
   demoProgram,
 } from "@/entities/program";
-import { useBackgroundSave, useRemembered, useTabState } from "@/shared/lib/tab-memory";
+import { useBackgroundSave, usePendingSaves, useRemembered } from "@/shared/lib/tab-memory";
 import type { MyProgram, ProgramPractice } from "@/entities/program/server";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
@@ -47,7 +49,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   const router = useRouter();
   const save = useBackgroundSave();
   const previous = useRemembered<{ program: MyProgram }>("program");
-  const [state, setState] = useTabState<State>(`practice:${practiceId}`, () => {
+  const [state, setState] = useState<State>(() => {
     const program = isStaticPrototype ? demoProgram() : previous?.program;
     return program ? practiceState(program, practiceId) : { status: "loading" };
   });
@@ -81,6 +83,8 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   }, [notePath, withNotes]);
 
   const practice = state.status === "ready" ? state.practice : null;
+  const savingDone = usePendingSaves().includes(`done:${practiceId}`);
+  const completed = Boolean(practice?.doneOn) || savingDone;
   const withAudio = practice ? isAudioPractice(practice) : false;
   const reading = practice ? isAwarenessPractice(practice) : false;
   const practiceImage = state.status === "ready" ? state.imageSrc : null;
@@ -115,7 +119,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   }
 
   function mediaEnded() {
-    if (practice && !practice.doneOn && !isStaticPrototype) {
+    if (practice && !completed && !isStaticPrototype) {
       save(`done:${practiceId}`, markDone);
     }
   }
@@ -150,7 +154,13 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
         ) : (
           <>
             <BackButton onClick={() => void finish(false)} />
-            <Button size="cta" className="flex-1" disabled={pending || !practice} onClick={() => void finish(true)}>
+            <Button
+              size="cta"
+              className={completed ? "flex-1 bg-primary/15 text-primary disabled:opacity-100" : "flex-1"}
+              disabled={pending || !practice || completed}
+              onClick={() => void finish(true)}
+            >
+              {completed && <CheckIcon aria-hidden />}
               Выполнено
             </Button>
           </>

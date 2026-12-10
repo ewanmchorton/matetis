@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 
 import { demoProgram } from "@/entities/program";
 import { request } from "@/shared/api/request";
-import { useBackgroundSave, useRemembered } from "@/shared/lib/tab-memory";
+import { useBackgroundSave, usePendingSaves, useRemembered } from "@/shared/lib/tab-memory";
 import { BackButton } from "@/shared/ui/back-button";
 import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
 
@@ -16,6 +16,7 @@ vi.mock("@/shared/api/request", () => ({ request: vi.fn() }));
 vi.mock("@/shared/lib/tab-memory", async (original) => ({
   ...await original<typeof import("@/shared/lib/tab-memory")>(),
   useBackgroundSave: vi.fn(),
+  usePendingSaves: vi.fn(() => []),
   useRemembered: vi.fn(),
 }));
 vi.mock("@/shared/ui/fullscreen-video", () => ({ FullscreenVideo: vi.fn(() => null) }));
@@ -44,4 +45,21 @@ it("досмотр зарядки сохраняется, даже если ве
   expect(request).toHaveBeenCalledWith("/api/program/practices/full-exercise", expect.objectContaining({
     method: "POST", body: JSON.stringify({ done: true }),
   }));
+});
+
+it.each([
+  { doneOn: null, saves: [], disabled: false },
+  { doneOn: null, saves: ["done:full-exercise"], disabled: true },
+  { doneOn: "2026-12-07", saves: [], disabled: true },
+])("отметка зарядки в карточке: $doneOn, $saves", ({ doneOn, saves, disabled }) => {
+  const program = demoProgram();
+  const charge = program.weekly.find((practice) => practice.id === "full-exercise")!;
+  charge.doneOn = doneOn;
+  vi.mocked(useRemembered).mockReturnValue({ program });
+  vi.mocked(usePendingSaves).mockReturnValue(saves);
+  const html = renderToStaticMarkup(createElement(PracticePage, { practiceId: charge.id }));
+  const button = html.match(/<button[^>]*>(?:(?!<\/button>)[\s\S])*?Выполнено<\/button>/)?.[0];
+  expect(button).toBeDefined();
+  expect(button!.includes("disabled=")).toBe(disabled);
+  expect(button!.includes("<svg")).toBe(disabled);
 });
