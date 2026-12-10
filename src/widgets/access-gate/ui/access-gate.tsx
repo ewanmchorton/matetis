@@ -7,7 +7,6 @@ import { type MyAccess, useMyAccess } from "@/entities/access";
 import { ContactAdminButtons, ContactAdminText } from "@/features/contact-admin";
 import { routes } from "@/shared/config/routes";
 import { GlassCard } from "@/shared/ui/glass-card";
-import { LaunchReady } from "@/shared/ui/launch-splash/launch-splash";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
 const tabTitles: [string, string][] = [
@@ -42,7 +41,6 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
   const title = tabTitles.find(([href]) => pathname.startsWith(href))?.[1] ?? "Программа";
   return (
     <ScreenLayout variant="page" background="04_expired" title={title}>
-      <LaunchReady />
       <GlassCard aria-labelledby="access-expired-title" className="space-y-2">
         <h2 id="access-expired-title" className="type-section text-foreground">
           Срок подписки истёк

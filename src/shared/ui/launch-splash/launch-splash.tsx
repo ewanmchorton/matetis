@@ -1,12 +1,15 @@
 "use client";
 
 import { preload } from "react-dom";
-import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import { appPath } from "@/shared/config/app-path";
-import { routes } from "@/shared/config/routes";
+import { openedFromHomeScreen } from "@/features/install-app/model/install-prompt";
+import { useIsClient } from "@/shared/lib/use-is-client";
 import styles from "./launch-splash.module.css";
+
+// Сбрасывается при новом открытии документа, сохраняется при переходах по вкладкам.
+let shownInThisDocument = false;
 
 const Ready = createContext<(() => void) | null>(null);
 const character = appPath("/character/launch-spirit-v1.webp");
@@ -29,20 +32,19 @@ export function LaunchReady({ background }: { background?: string }) {
   return null;
 }
 
-export function OtherScreenReady() {
-  const pathname = usePathname();
-  return pathname?.replace(/\/$/, "") === routes.program ? null : <LaunchReady />;
-}
-
 export function LaunchSplash({ children }: { children: ReactNode }) {
-  preload(character, { as: "image", fetchPriority: "high" });
+  const [alreadyShown] = useState(() => shownInThisDocument);
+  const eligible = useIsClient() && !alreadyShown && openedFromHomeScreen();
   const [waveDone, setWaveDone] = useState(false);
   const [screenReady, setScreenReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const ready = useCallback(() => setScreenReady(true), []);
-  const visible = !(waveDone && screenReady);
+  const visible = eligible && !(waveDone && screenReady);
+  if (visible) preload(character, { as: "image", fetchPriority: "high" });
 
   useEffect(() => {
+    if (!eligible) return;
+    shownInThisDocument = true;
     const image = new Image();
     image.src = character;
     let active = true;
@@ -54,7 +56,7 @@ export function LaunchSplash({ children }: { children: ReactNode }) {
       setPlaying(true);
     }, () => { if (active) setWaveDone(true); });
     return () => { active = false; clearTimeout(deadline); };
-  }, []);
+  }, [eligible]);
 
   useEffect(() => {
     if (!playing) return;
