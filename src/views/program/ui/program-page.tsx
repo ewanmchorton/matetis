@@ -19,7 +19,8 @@ import { backgroundSrc, ScreenLayout } from "@/widgets/screen-layout";
 
 import { hasPracticeContent } from "@/entities/program/model/has-practice-content";
 
-import { useMyProgram } from "../api/program-api";
+import { useRemembered } from "@/shared/lib/tab-memory";
+import { useMyProgram, type ProgramState } from "../api/program-api";
 import { CompanionScreen } from "./companion-screen";
 import { PracticeRow } from "./practice-row";
 import { WeekCard } from "./week-card";
@@ -132,6 +133,12 @@ function NavigatorCard({ navigator }: { navigator: NonNullable<MyProgram["naviga
       </GlassCard>
     </Link>
   );
+}
+
+export function ProgramLoading() {
+  const saved = useRemembered<ProgramState>("program");
+  return <ScreenLayout variant="page" background={saved?.status === "ready" ? "04_earth_01_program" : undefined}
+    imageSrc={saved?.status === "ready" ? saved.program.backgrounds.main : undefined} title={null} />;
 }
 
 /** Главный экран программы: навигатор, утро, вечер, неделя, практики на стихию, осознания. */
@@ -254,7 +261,7 @@ export function ProgramPage({ initialProgram = null }: { initialProgram?: MyProg
   return (
     <ScreenLayout
       variant="page"
-      background={program ? "04_earth_01_program" : undefined}
+      background="04_earth_01_program"
       imageSrc={program?.backgrounds.main}
       title={program ? greeting(program.person.name) : "Программа"}
       subtitle={

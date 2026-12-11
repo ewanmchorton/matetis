@@ -32,34 +32,36 @@ function inviteHint(card: JointCard | null): string | null {
   return null;
 }
 
-function TogetherLoading() {
+function TogetherLoading({ imageSrc }: { imageSrc?: string | null }) {
   return (
-    <ScreenLayout variant="page" title="Вместе">
-      <GlassCard aria-hidden className="h-48 animate-pulse" />
+    <ScreenLayout variant="page" background="08_together" imageSrc={imageSrc} title="Вместе">
+      {imageSrc === undefined && <GlassCard aria-hidden className="h-48 animate-pulse" />}
     </ScreenLayout>
   );
 }
 
-function TogetherWithLink() {
+type BackgroundProps = { initialBackground?: string | null };
+
+function TogetherWithLink({ initialBackground }: BackgroundProps) {
   const friend = useSearchParams().get("friend") ?? undefined;
-  return <TogetherContent key={friend} friendId={friend} />;
+  return <TogetherContent key={friend} friendId={friend} initialBackground={initialBackground} />;
 }
 
 /**
  * Вкладка «Вместе». `?friend=` читается в браузере (через Suspense),
  * потому что статический сайт-макет не может читать адрес на сервере.
  */
-export function TogetherPage() {
+export function TogetherPage({ initialBackground }: BackgroundProps = {}) {
   return (
-    <Suspense fallback={<TogetherLoading />}>
-      <TogetherWithLink />
+    <Suspense fallback={<TogetherLoading imageSrc={initialBackground} />}>
+      <TogetherWithLink initialBackground={initialBackground} />
     </Suspense>
   );
 }
 
 /** Карточка практики, события друзей и предложение новой. */
-function TogetherContent({ friendId }: { friendId?: string }) {
-  const background = useScreenBackground("together");
+function TogetherContent({ friendId, initialBackground }: BackgroundProps & { friendId?: string }) {
+  const background = useScreenBackground("together", initialBackground);
   const together = useTogether();
   const [manualOpen, setManualOpen] = useState(false);
   const [autoClosed, setAutoClosed] = useState(false);
@@ -74,7 +76,7 @@ function TogetherContent({ friendId }: { friendId?: string }) {
   const demo = together.state.status === "ready" && together.state.demo;
   const hint = ready && !ready.canInvite ? inviteHint(ready.card) : null;
 
-  if (together.state.status === "loading" || background === undefined) return <TogetherLoading />;
+  if (together.state.status === "loading") return <TogetherLoading imageSrc={background} />;
 
   return (
     <ScreenLayout variant="page" background={background ? "08_together" : undefined} imageSrc={background} title="Вместе">

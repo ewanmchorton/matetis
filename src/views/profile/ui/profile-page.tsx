@@ -26,9 +26,9 @@ import { ProfileJournal } from "./profile-journal";
 
 const checkboxClass = "size-6 rounded-md border-primary/40 bg-background/70 [&_svg]:size-4!";
 
-export function ProfilePage() {
+export function ProfilePage({ initialBackground }: { initialBackground?: string | null } = {}) {
   const router = useRouter();
-  const background = useScreenBackground("profile");
+  const background = useScreenBackground("profile", initialBackground);
   const { state, actionError, setActionError, setPhraseSettings, setName, setBirthDate } = useProfile();
   const journal = useJournal();
 
@@ -49,10 +49,10 @@ export function ProfilePage() {
     window.location.replace(appPath(routes.auth));
   }
 
-  if (state.status === "loading" || journal.status === "loading" || background === undefined) {
+  if (state.status === "loading" || journal.status === "loading") {
     return (
-      <ScreenLayout variant="page" title="Профиль">
-        <GlassCard aria-hidden className="h-96 animate-pulse" />
+      <ScreenLayout variant="page" background="09_profile" imageSrc={background} title="Профиль">
+        {initialBackground === undefined && <GlassCard aria-hidden className="h-96 animate-pulse" />}
       </ScreenLayout>
     );
   }

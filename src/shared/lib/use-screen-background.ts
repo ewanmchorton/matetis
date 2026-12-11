@@ -12,12 +12,12 @@ import { useContentRefresh } from "./use-content-refresh";
 
 type BackgroundState = { status: "loading" } | { status: "ready"; image: string | null };
 
-export function useScreenBackground(slot: ScreenBackgroundSlot) {
+export function useScreenBackground(slot: ScreenBackgroundSlot, initialImage?: string | null) {
   const fallback = screenBackgrounds[slot].bundled;
   const storageKey = `matetis-screen-background:${slot}`;
   const [state, setState, remember] = useTabState<BackgroundState>(
     storageKey,
-    isStaticPrototype ? { status: "ready", image: fallback } : { status: "loading" },
+    initialImage !== undefined || isStaticPrototype ? { status: "ready", image: initialImage ?? fallback } : { status: "loading" },
   );
 
   useEffect(() => {
@@ -67,5 +67,5 @@ export function useScreenBackground(slot: ScreenBackgroundSlot) {
     }
   }, slot);
 
-  return state.status === "ready" ? state.image : undefined;
+  return state.status === "ready" ? state.image ?? fallback : fallback;
 }

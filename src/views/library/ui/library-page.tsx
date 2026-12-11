@@ -498,7 +498,7 @@ type LibraryState =
 
 const demoLibrary = { status: "ready", pictures: null, catalog: null } as const;
 
-export function LibraryPage({ elementFrom }: { elementFrom?: "program" | "library" }) {
+export function LibraryPage({ elementFrom, initialBackground }: { elementFrom?: "program" | "library"; initialBackground?: string | null }) {
   const [state, setState] = useTabState<LibraryState>("library", isStaticPrototype ? demoLibrary : { status: "loading" });
 
   useContentRefresh(async (signal) => {
@@ -521,9 +521,9 @@ export function LibraryPage({ elementFrom }: { elementFrom?: "program" | "librar
 
   if (state.status !== "ready") {
     return (
-      <ScreenLayout variant="page" title={elementFrom ? "Стихия" : "Библиотека"}>
+      <ScreenLayout variant="page" background={initialBackground === undefined ? "11_library" : "11_water"} imageSrc={initialBackground} title={elementFrom ? "Стихия" : "Библиотека"}>
         {state.status === "loading" ? (
-          <GlassCard aria-hidden className="h-72 animate-pulse" />
+          initialBackground === undefined && <GlassCard aria-hidden className="h-72 animate-pulse" />
         ) : (
           <GlassCard><p role="alert" className="type-secondary text-destructive">{typograph(state.message)}</p></GlassCard>
         )}
