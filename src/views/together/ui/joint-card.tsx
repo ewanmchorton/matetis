@@ -21,6 +21,17 @@ function dayMonth(isoDate: string) {
   });
 }
 
+/** Для произвольного ника сохраняем написание из профиля. */
+function monthlyInvitation(name: string) {
+  const instrumental: Record<string, string> = {
+    Марина: "Мариной", Павел: "Павлом", Кэт: "Кэт", Игорь: "Игорем",
+    Ваня: "Ваней", Жанна: "Жанной", Светлана: "Светланой", Денис: "Денисом",
+  };
+  return Object.hasOwn(instrumental, name)
+    ? `Пройти практику вместе с ${instrumental[name]}`
+    : `Пройти практику вместе. Ваш партнёр – ${name}`;
+}
+
 function Label({ children }: { children: string }) {
   return <p className="type-caption text-primary">{children}</p>;
 }
@@ -133,11 +144,13 @@ export function JointCardView({
 
   if (card.kind === "monthly") {
     return (
-      <GlassCard className={cn(surface, attention)} aria-label="Предложение месяца">
-        <Label>Предложение месяца</Label>
+      <GlassCard className={cn(surface, attention)} aria-label="МАТЭТИС предлагает">
         <div className="flex items-center gap-3">
           <CompanionAvatar bare name={card.partner.name} typeId={card.partner.typeId} className="size-11" />
-          <p className="type-block">{name}</p>
+          <div>
+            <p className="type-block">МАТЭТИС предлагает</p>
+            <p className="type-caption text-muted-foreground">{typograph(monthlyInvitation(name))}</p>
+          </div>
         </div>
         <h2 className="type-section">{typograph(card.practice.title)}</h2>
         {friendButton}

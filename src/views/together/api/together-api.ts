@@ -24,7 +24,7 @@ function demoKind(): DemoKind {
   const state = params.get("state");
   if (isDemoKind(state)) return state;
   if (params.get("friend")) return "quiet";
-  return "invite";
+  return isDevelopment ? "monthly" : "invite";
 }
 
 /** Данные вкладки «Вместе» и действия с ними. */
@@ -37,6 +37,10 @@ export function useTogether() {
   const load = useCallback(async (signal?: AbortSignal) => {
     const showDemo = (kind: DemoKind) => setState({ status: "ready", data: demoTogether(kind), demo: true });
     if (isStaticPrototype) return showDemo(demoKind());
+    if (isDevelopment) {
+      const preview = new URLSearchParams(window.location.search).get("state");
+      if (isDemoKind(preview)) return showDemo(preview);
+    }
     try {
       const data = await request<Together>("/api/together", { signal });
       if (!signal?.aborted) setState({ status: "ready", data, demo: false });
