@@ -25,6 +25,16 @@ export function useRemembered<T>(key: string) {
 
 const TabCache = createContext<Map<string, unknown> | null>(null);
 
+export function useTabPreparation() {
+  const cache = useContext(TabCache);
+  const owner = useContext(Owner);
+  if (!cache || !owner) return null;
+  return {
+    read: <T,>(key: string) => (cache.get(key) as T | undefined) ?? readSnapshot<T>(owner, key),
+    save: (key: string, value: unknown) => cache.set(key, value),
+  };
+}
+
 /** Данные живут только в открытой части приложения с проверенным доступом. */
 export function TabMemory({ children, owner }: { children: ReactNode; owner?: string }) {
   const [cache] = useState(() => new Map<string, unknown>());
