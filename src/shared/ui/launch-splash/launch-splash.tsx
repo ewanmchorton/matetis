@@ -1,6 +1,5 @@
 "use client";
 
-import { preload } from "react-dom";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { appPath } from "@/shared/config/app-path";
@@ -12,7 +11,27 @@ import styles from "./launch-splash.module.css";
 let shownInThisDocument = false;
 
 const Ready = createContext<(() => void) | null>(null);
-const character = appPath("/character/launch-spirit-v1.webp");
+const version = process.env.NEXT_PUBLIC_LAUNCH_SPIRIT_VERSION;
+const character = appPath("/character/launch-spirit-v1.webp") + (version ? `?v=${version}` : "");
+
+// Исполняется при разборе HTML. Время первого кадра сохраняется на элементе,
+// чтобы после запуска React не начинать те же полторы секунды заново.
+const earlyWave = `(() => {
+  if (!matchMedia("(display-mode: standalone)").matches && !navigator.standalone) return;
+  const spirit = document.currentScript.previousElementSibling;
+  const image = new Image();
+  image.src = spirit.dataset.src;
+  image.decode().then(() => {
+    if (!spirit.isConnected || spirit.dataset.started) return;
+    const frame = spirit.parentElement;
+    if (!frame.clientWidth || !spirit.offsetWidth) return;
+    spirit.style.left = frame.clientWidth / 2 + "px";
+    spirit.style.top = frame.clientHeight / 2 + "px";
+    spirit.style.width = spirit.offsetWidth + "px";
+    spirit.dataset.started = String(performance.now());
+    spirit.dataset.playing = "true";
+  }).catch(() => {});
+})();`;
 
 /** Signals that the destination has committed. Only the initial view waits for its background. */
 export function LaunchReady({ background }: { background?: string }) {
@@ -42,11 +61,14 @@ export function LaunchSplash({ children }: { children: ReactNode }) {
   const [playing, setPlaying] = useState(false);
   const ready = useCallback(() => setScreenReady(true), []);
   const visible = eligible && !(waveDone && screenReady);
-  if (visible) preload(character, { as: "image", fetchPriority: "high" });
 
   useEffect(() => {
     if (!eligible) return;
     shownInThisDocument = true;
+    if (spiritRef.current?.dataset.started) {
+      setPlaying(true);
+      return;
+    }
     const image = new Image();
     image.src = character;
     let active = true;
@@ -59,9 +81,12 @@ export function LaunchSplash({ children }: { children: ReactNode }) {
       const frame = spirit?.parentElement;
       if (!spirit || !frame) return;
       // Центр фиксируется до первого видимого кадра, даже если iOS затем изменит высоту окна.
-      spirit.style.left = `${frame.clientWidth / 2}px`;
-      spirit.style.top = `${frame.clientHeight / 2}px`;
-      spirit.style.width = `${spirit.offsetWidth}px`;
+      if (!spirit.dataset.started) {
+        spirit.style.left = `${frame.clientWidth / 2}px`;
+        spirit.style.top = `${frame.clientHeight / 2}px`;
+        spirit.style.width = `${spirit.offsetWidth}px`;
+        spirit.dataset.started = String(performance.now());
+      }
       setPlaying(true);
     }, () => { if (active) setWaveDone(true); });
     return () => { active = false; clearTimeout(deadline); };
@@ -69,7 +94,8 @@ export function LaunchSplash({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!playing) return;
-    const timer = setTimeout(() => setWaveDone(true), 1500);
+    const started = Number(spiritRef.current?.dataset.started ?? performance.now());
+    const timer = setTimeout(() => setWaveDone(true), Math.max(0, started + 1500 - performance.now()));
     return () => clearTimeout(timer);
   }, [playing]);
 
@@ -93,9 +119,10 @@ export function LaunchSplash({ children }: { children: ReactNode }) {
 
   return <Ready.Provider value={visible ? ready : null}>
     {(!isClient || visible) && <div role="status" aria-label="Загружается приложение" className={styles.splash} data-before-hydration={!isClient}>
-      <div ref={spiritRef} className={styles.spirit} data-playing={playing} style={{ "--character": `url("${character}")` } as CSSProperties}>
+      <div suppressHydrationWarning data-src={character} ref={spiritRef} className={styles.spirit} data-playing={playing} style={{ "--character": `url("${character}")` } as CSSProperties}>
         <div className={styles.mask} />
       </div>
+      <script dangerouslySetInnerHTML={{ __html: earlyWave }} />
     </div>}
     <div className="contents" inert={visible}>{children}</div>
   </Ready.Provider>;

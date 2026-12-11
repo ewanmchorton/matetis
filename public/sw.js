@@ -8,6 +8,40 @@ const IMAGE_CACHE = "matetis-images-v1";
 const IMAGE_FOLDERS = ["backgrounds", "character", "nav", "onboarding"];
 const BACKGROUND_LIMIT = 64;
 
+// На сайте заранее сохраняем первые две картинки. После установки – остальные комплектные фоны.
+const pendingLaunchImages = new Set();
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "prepare-launch-images" || !Array.isArray(event.data.paths)) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(IMAGE_CACHE);
+    for (const path of event.data.paths.slice(0, BACKGROUND_LIMIT)) {
+      if (typeof path !== "string" || !/^(?:character\/launch-spirit-v1|backgrounds\/[a-zA-Z0-9_-]+)\.webp\?v=[a-f0-9]{16}$/.test(path)) continue;
+      const url = new URL(path, self.registration.scope).href;
+      if (await cache.match(url) || pendingLaunchImages.has(url)) continue;
+      pendingLaunchImages.add(url);
+      try {
+        const response = await fetch(url, { priority: "low" });
+        if (response.ok && response.headers.get("content-type")?.startsWith("image/")) await cache.put(url, response);
+      } catch {
+        // Скачивание продолжится при следующем запуске.
+        break;
+      } finally {
+        pendingLaunchImages.delete(url);
+      }
+    }
+    await trimLaunchImages(cache);
+  })().catch(() => {}));
+});
+
+async function trimLaunchImages(cache) {
+  const scope = new URL(self.registration.scope).pathname;
+  const keys = (await cache.keys()).filter(({ url }) => {
+    const path = new URL(url).pathname;
+    return path.startsWith(scope + "backgrounds/") || path === scope + "character/launch-spirit-v1.webp";
+  });
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - BACKGROUND_LIMIT)).map((key) => cache.delete(key)));
+}
+
 // Код приложения (/_next/static/): у каждого файла в адресе отпечаток содержимого, новая версия – новый адрес.
 // Поэтому файл берём с телефона без проверки: повторный запуск не качает код заново.
 // Старые версии вытесняются: храним не больше SCRIPT_LIMIT файлов.
@@ -67,9 +101,11 @@ function isDesignImage(request) {
 async function freshImageOrOffline(event) {
   const cache = await caches.open(IMAGE_CACHE);
   const url = new URL(event.request.url);
-  const versionedBackground = url.pathname.startsWith(`${new URL(self.registration.scope).pathname}backgrounds/`) &&
+  const scope = new URL(self.registration.scope).pathname;
+  const launchPath = scope + "character/launch-spirit-v1.webp";
+  const versionedImage = (url.pathname.startsWith(scope + "backgrounds/") || url.pathname === launchPath) &&
     /^[a-f0-9]{16}$/.test(url.searchParams.get("v") ?? "");
-  if (versionedBackground) {
+  if (versionedImage) {
     const saved = await cache.match(event.request);
     if (saved) return saved;
   }
@@ -78,15 +114,14 @@ async function freshImageOrOffline(event) {
     response = await fetch(event.request, { cache: "no-cache" });
   } catch (error) {
     const saved = await cache.match(event.request) ??
-      await (await caches.open(OFFLINE_READER_CACHE)).match(event.request, { ignoreSearch: versionedBackground });
+      await (await caches.open(OFFLINE_READER_CACHE)).match(event.request, { ignoreSearch: versionedImage });
     if (!saved) throw error;
     return saved;
   }
   if (response.ok) {
     event.waitUntil(cache.put(event.request, response.clone()).then(async () => {
-      if (!versionedBackground) return;
-      const backgrounds = (await cache.keys()).filter(({ url: key }) => new URL(key).pathname.includes("/backgrounds/"));
-      await Promise.all(backgrounds.slice(0, Math.max(0, backgrounds.length - BACKGROUND_LIMIT)).map((key) => cache.delete(key)));
+      if (!versionedImage) return;
+      await trimLaunchImages(cache);
     }).catch(() => {}));
   }
   return response;

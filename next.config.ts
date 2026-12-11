@@ -18,12 +18,17 @@ const backgroundVersions = isStandalone ? Object.fromEntries(
   ]),
 ) : {};
 
+const launchSpiritVersion = isStandalone
+  ? createHash("sha256").update(readFileSync(join(process.cwd(), "public/character/launch-spirit-v1.webp"))).digest("hex").slice(0, 16)
+  : "";
+
 const nextConfig: NextConfig = {
   // Открыть локальный сервер с телефона в той же Wi-Fi-сети.
   allowedDevOrigins: ["127.0.0.1", "*.local", "192.168.*.*", "10.*.*.*", "172.*.*.*"],
   devIndicators: false,
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
+    NEXT_PUBLIC_LAUNCH_SPIRIT_VERSION: launchSpiritVersion,
     NEXT_PUBLIC_BACKGROUND_VERSIONS: JSON.stringify(backgroundVersions),
     // На GitHub Pages нет сервера: проверки входа там пропускаются (см. src/shared/auth/session.ts).
     NEXT_PUBLIC_STATIC_PROTOTYPE: isGithubPages ? "true" : "",
