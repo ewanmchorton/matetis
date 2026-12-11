@@ -73,7 +73,7 @@ export function BottomNav() {
                 href={tab.href}
                 onNavigate={(event) => {
                   pending.current?.abort();
-                  if (!memory || pathname !== routes.program || !tab.destination) return;
+                  if (!memory || active || !tab.destination) return;
                   event.preventDefault();
                   const controller = new AbortController();
                   pending.current = controller;

@@ -2,7 +2,7 @@
 
 import { appPath } from "@/shared/config/app-path";
 import { bundledBackgroundPath } from "@/shared/config/screen-backgrounds";
-import { Children, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { Children, type CSSProperties, type ReactNode } from "react";
 import { createPortal, preload } from "react-dom";
 
 import { typograph } from "@/shared/lib/typograph";
@@ -249,27 +249,10 @@ export function ScreenLayout({
   // Фон задан в стилях, и без подсказки браузер начинает качать его последним – после кода страницы.
   if (imageHref) preload(imageHref, { as: "image", fetchPriority: "high" });
   const layer = imageHref ? `url(${imageHref})` : "";
-  const screenRef = useRef<HTMLDivElement>(null);
-  const tabBackground = variant === "page" && (background === "04_earth_01_program" ||
-    background === "08_together" || background === "09_profile" || background === "11_library" || background === "11_water");
-  useEffect(() => {
-    const tabs = screenRef.current?.closest<HTMLElement>("[data-tab-backgrounds]");
-    if (!tabBackground || !tabs || !imageHref) return;
-    let active = true;
-    const picture = new Image();
-    picture.src = imageHref;
-    void picture.decode().then(() => {
-      if (active) tabs.style.setProperty("--previous-tab-background", `url("${imageHref}")`);
-    }, () => {});
-    return () => { active = false; };
-  }, [tabBackground, imageHref]);
-  // Уже декодированный фон остаётся нижним слоем до первого кадра новой картинки.
-  const pageLayer = tabBackground ? `${layer}, var(--previous-tab-background, none)` : layer;
   const belowTitle = `calc(${screenWidth} * ${BACKGROUND_RATIO - textLine})`;
 
   return (
     <div
-      ref={screenRef}
       className={cn(
         "relative isolate flex min-h-dvh flex-1 flex-col overflow-clip",
         clearNav && "pb-[calc(max(var(--nav-bottom),var(--safe-bottom)-12px)+var(--nav-height)+12px+48px)]",
@@ -279,7 +262,7 @@ export function ScreenLayout({
         <div
           aria-hidden
           className="pointer-events-none fixed top-(--app-viewport-top) left-1/2 -z-10 h-(--app-viewport-height) w-full max-w-[440px] -translate-x-1/2 bg-background bg-cover bg-top"
-          style={pageBackgroundStyle(background, pageLayer)}
+          style={pageBackgroundStyle(background, layer)}
         />
       )}
 
