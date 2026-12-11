@@ -33,7 +33,7 @@ let rememberedDemo = demoProfile;
 
 /** Данные профиля и действия с ними. */
 export function useProfile() {
-  const [state, setState] = useTabState<ProfileState>("profile", { status: "loading" });
+  const [state, setState, , accept] = useTabState<ProfileState>("profile", { status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
   const loadVersion = useRef(0);
 
@@ -47,7 +47,7 @@ export function useProfile() {
     const isCurrent = () => !signal?.aborted && version === loadVersion.current;
     try {
       const data = await request<ProfileData>("/api/profile", { signal });
-      if (isCurrent()) setState({ status: "ready", data, demo: false });
+      if (isCurrent()) accept({ status: "ready", data, demo: false });
     } catch (error) {
       if (!isCurrent()) return;
       const { status, message } = error as RequestError;
@@ -58,7 +58,7 @@ export function useProfile() {
         setState((current) => current.status === "ready" && status !== 403 ? current : { status: "error", message });
       }
     }
-  }, [setState]);
+  }, [setState, accept]);
 
   useEffect(() => {
     const controller = new AbortController();

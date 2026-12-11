@@ -9,6 +9,7 @@ const { hasAccess, getStartedProgram } = vi.hoisted(() => ({
   getStartedProgram: vi.fn(),
 }));
 
+vi.mock("next/headers", () => ({ cookies: async () => new Map() }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/program" }));
 vi.mock("@/shared/auth/session", () => ({ getCurrentUser: async () => ({ id: "reader" }), isStaticPrototype: false }));
 vi.mock("@/entities/access/server", () => ({ hasAccess }));

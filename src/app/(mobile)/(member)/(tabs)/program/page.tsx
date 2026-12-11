@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { programSnapshotCookie } from "@/shared/lib/member-snapshots";
 import { Suspense } from "react";
 import { hasAccess } from "@/entities/access/server";
 import { getStartedProgram } from "@/entities/program/server";
@@ -7,7 +9,8 @@ import { ProgramPage } from "@/views/program";
 
 export default async function Program() {
   const user = isStaticPrototype ? null : await getCurrentUser();
-  const program = user && await hasAccess(user) ? await getStartedProgram(user.id) : null;
+  const returning = user && (await cookies()).get(programSnapshotCookie)?.value === "1";
+  const program = user && !returning && await hasAccess(user) ? await getStartedProgram(user.id) : null;
   return <>
     <ProgramPage initialProgram={program} />
     <Suspense fallback={null}><PhraseNotificationCard /></Suspense>

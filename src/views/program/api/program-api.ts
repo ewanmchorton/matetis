@@ -7,6 +7,7 @@ import { loadMyProgram, programDeviceTimeZone } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
+import { toDateKey } from "@/shared/lib/date";
 import { useContentRefresh } from "@/shared/lib/use-content-refresh";
 import { usePendingSaves, useTabState } from "@/shared/lib/tab-memory";
 
@@ -37,7 +38,7 @@ async function loadCompanionScreen(signal?: AbortSignal): Promise<CompanionScree
 
 /** Программа на сегодня и действия с ней: отметки практик, просмотр видео, экран спутника. */
 export function useMyProgram(initialProgram: MyProgram | null = null) {
-  const [state, setState] = useTabState<ProgramState>("program",
+  const [state, setState, , accept] = useTabState<ProgramState>("program",
     initialProgram ? { status: "ready", program: initialProgram } : { status: "loading" },
   );
   const [actionError, setActionError] = useState<string | null>(null);
@@ -46,13 +47,13 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
   const reload = useCallback(async () => {
     const companion = loadCompanionScreen().then(setCompanionScreen);
     try {
-      setState({ status: "ready", program: await loadMyProgram() });
+      accept({ status: "ready", program: await loadMyProgram() });
     } catch (loadError) {
       const { status, message } = loadError as RequestError;
       setState((current) => current.status === "ready" && status !== 401 && status !== 403 ? current : { status: "error", message });
     }
     await companion;
-  }, [setState]);
+  }, [setState, accept]);
 
   const markCompanionSeen = async () => {
     const demo = demoCompanionScreen() !== null;
@@ -64,7 +65,30 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
   useEffect(() => {
     if (!isStaticPrototype) return;
     void loadCompanionScreen().then(setCompanionScreen);
-    void loadMyProgram().then((program) => setState({ status: "ready", program }));
+    void loadMyProgram().then((program) => accept({ status: "ready", program }));
+  }, [setState, accept]);
+
+  const [day, setDay] = useState(() => toDateKey(new Date()));
+  useEffect(() => {
+    if (isStaticPrototype) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function checkDay() {
+      const now = new Date();
+      const today = toDateKey(now);
+      setDay(today);
+      setState(current => current.status === "ready" && current.program.today !== today
+        ? { status: "loading" } : current);
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      clearTimeout(timer);
+      timer = setTimeout(checkDay, midnight.getTime() - now.getTime());
+    }
+    checkDay();
+    document.addEventListener("visibilitychange", checkDay);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkDay);
+    };
   }, [setState]);
 
   useContentRefresh(async (signal) => {
@@ -73,7 +97,7 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
     try {
       const program = await loadMyProgram(zone === savedZone ? "" : zone, signal);
       if (signal.aborted) return;
-      setState({ status: "ready", program });
+      accept({ status: "ready", program });
       const screen = await loadCompanionScreen(signal);
       if (!signal.aborted) setCompanionScreen(screen);
     } catch (error) {
@@ -81,7 +105,7 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
       const { status, message } = error as RequestError;
       setState((current) => current.status === "ready" && status !== 401 && status !== 403 ? current : { status: "error", message });
     }
-  }, "program");
+  }, `program:${day}`);
 
   async function run(action: () => Promise<unknown>) {
     // На GitHub Pages сервера нет: отметки живут только на экране.

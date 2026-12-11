@@ -16,7 +16,7 @@ export type JournalState =
 
 /** Свои заметки журнала. На GitHub Pages и без входа при разработке – тестовые записи. */
 export function useJournal() {
-  const [state, setState] = useTabState<JournalState>("journal", { status: "loading" });
+  const [state, setState, , accept] = useTabState<JournalState>("journal", { status: "loading" });
 
   useEffect(() => {
     // На GitHub Pages сервера нет: записи заданы заранее.
@@ -27,7 +27,7 @@ export function useJournal() {
     const controller = new AbortController();
     request<{ notes: JournalNote[] }>("/api/profile/journal", { signal: controller.signal })
       .then((data) => {
-        if (!controller.signal.aborted) setState({ status: "ready", notes: data.notes });
+        if (!controller.signal.aborted) accept({ status: "ready", notes: data.notes });
       })
       .catch((error: RequestError) => {
         if (controller.signal.aborted) return;
@@ -38,7 +38,7 @@ export function useJournal() {
         }
       });
     return () => controller.abort();
-  }, [setState]);
+  }, [setState, accept]);
 
   return state;
 }

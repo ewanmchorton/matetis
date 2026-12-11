@@ -7,6 +7,7 @@ import { CompanionAvatar, CompanionImage } from "@/entities/companion";
 import { getPersonType } from "@/entities/person-type";
 import { PhraseSettings } from "@/features/phrase-notifications";
 import { enableOnDevice } from "@/features/phrase-notifications/model/device";
+import { clearMemberSnapshots } from "@/shared/lib/member-snapshots";
 import { authClient } from "@/shared/auth/client";
 import { isTelegramContact } from "@/shared/auth/contact";
 import { appPath } from "@/shared/config/app-path";
@@ -46,6 +47,7 @@ export function ProfilePage({ initialBackground }: { initialBackground?: string 
       setActionError(result.error.message ?? "Не удалось выйти. Попробуйте ещё раз.");
       return;
     }
+    clearMemberSnapshots();
     window.location.replace(appPath(routes.auth));
   }
 

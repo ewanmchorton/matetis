@@ -29,7 +29,7 @@ function demoKind(): DemoKind {
 
 /** Данные вкладки «Вместе» и действия с ними. */
 export function useTogether() {
-  const [state, setState] = useTabState<TogetherState>("together", { status: "loading" });
+  const [state, setState, , accept] = useTabState<TogetherState>("together", { status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [asked, setAsked] = useState<string[]>([]);
@@ -43,14 +43,14 @@ export function useTogether() {
     }
     try {
       const data = await request<Together>("/api/together", { signal });
-      if (!signal?.aborted) setState({ status: "ready", data, demo: false });
+      if (!signal?.aborted) accept({ status: "ready", data, demo: false });
     } catch (error) {
       if (signal?.aborted) return;
       const { status, message } = error as RequestError;
       if (status === 401 && isDevelopment) showDemo(demoKind());
       else setState((current) => current.status === "ready" && status !== 401 && status !== 403 ? current : { status: "error", message });
     }
-  }, [setState]);
+  }, [setState, accept]);
 
   useEffect(() => {
     const controller = new AbortController();

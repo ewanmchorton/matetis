@@ -499,7 +499,7 @@ type LibraryState =
 const demoLibrary = { status: "ready", pictures: null, catalog: null } as const;
 
 export function LibraryPage({ elementFrom, initialBackground }: { elementFrom?: "program" | "library"; initialBackground?: string | null }) {
-  const [state, setState] = useTabState<LibraryState>("library", isStaticPrototype ? demoLibrary : { status: "loading" });
+  const [state, setState, , accept] = useTabState<LibraryState>("library", isStaticPrototype ? demoLibrary : { status: "loading" });
 
   useContentRefresh(async (signal) => {
     try {
@@ -507,7 +507,7 @@ export function LibraryPage({ elementFrom, initialBackground }: { elementFrom?: 
         request<LibraryPictures>("/api/element-images", { signal }),
         request<LibraryCatalog>("/api/library/catalog", { signal }),
       ]);
-      if (!signal.aborted) setState({ status: "ready", pictures, catalog });
+      if (!signal.aborted) accept({ status: "ready", pictures, catalog });
     } catch (error) {
       if (signal.aborted) return;
       const { status, message } = error as RequestError;

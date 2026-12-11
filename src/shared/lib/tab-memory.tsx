@@ -1,6 +1,10 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+
+import { currentProgram, openMemberSnapshots, readSnapshot, snapshotOwnerKey, writeSnapshot } from "./member-snapshots";
+
+const Owner = createContext<string | undefined>(undefined);
 
 type Save = { key: string; resource: string; write: () => Promise<void>; failed: boolean };
 const PendingSaves = createContext<readonly string[]>([]);
@@ -22,8 +26,24 @@ export function useRemembered<T>(key: string) {
 const TabCache = createContext<Map<string, unknown> | null>(null);
 
 /** Данные живут только в открытой части приложения с проверенным доступом. */
-export function TabMemory({ children }: { children: ReactNode }) {
+export function TabMemory({ children, owner }: { children: ReactNode; owner?: string }) {
   const [cache] = useState(() => new Map<string, unknown>());
+  useLayoutEffect(() => {
+    if (!owner) return;
+    openMemberSnapshots(owner);
+    function changed(event: StorageEvent) {
+      if (event.key === snapshotOwnerKey && event.newValue !== owner) window.location.reload();
+    }
+    function restored(event: PageTransitionEvent) {
+      if (event.persisted) window.location.reload();
+    }
+    window.addEventListener("storage", changed);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [owner]);
   const [saves, setSaves] = useState<Save[]>([]);
   const writes = useRef(new Map<string, Promise<void>>());
   function save(key: string, write: Save["write"]) {
@@ -43,7 +63,7 @@ export function TabMemory({ children }: { children: ReactNode }) {
     });
   }
   const failure = saves.find((task) => task.failed);
-  return <TabCache.Provider value={cache}><SaveContext.Provider value={save}>
+  return <Owner.Provider value={owner}><TabCache.Provider value={cache}><SaveContext.Provider value={save}>
     <PendingSaves.Provider value={saves.filter((task) => !task.failed).map((task) => task.key)}>
       {children}
     </PendingSaves.Provider>
@@ -52,18 +72,38 @@ export function TabMemory({ children }: { children: ReactNode }) {
         Не удалось сохранить изменения. <button onClick={() => save(failure.key, failure.write)}>Повторить</button>
       </div>
     )}
-  </SaveContext.Provider></TabCache.Provider>;
+  </SaveContext.Provider></TabCache.Provider></Owner.Provider>;
 }
 
 export function useTabState<T extends { status: string }>(key: string, initial: T | (() => T)) {
   const cache = useContext(TabCache);
-  const [state, setState] = useState<T>(() => (cache?.get(key) as T | undefined) ?? (typeof initial === "function" ? initial() : initial));
+  const owner = useContext(Owner);
+  const [state, setState] = useState<T>(() => {
+    const saved = cache?.get(key) as T | undefined;
+    if (saved && (key !== "program" || !owner || currentProgram(saved, owner))) return saved;
+    return typeof initial === "function" ? initial() : initial;
+  });
+  useLayoutEffect(() => {
+    if (!owner) return;
+    const frame = requestAnimationFrame(() => {
+      const saved = readSnapshot<T>(owner, key);
+      if (saved) setState(current => current.status === "loading" ? saved : current);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [key, owner]);
+  const accept = useCallback((value: T) => {
+    if (owner) writeSnapshot(owner, key, value);
+    setState(current => JSON.stringify(current) === JSON.stringify(value) ? current : value);
+  }, [key, owner]);
 
   const remember = useCallback((value: T) => {
     if (value.status === "ready") cache?.set(key, value);
     else cache?.delete(key);
   }, [cache, key]);
-  useEffect(() => remember(state), [remember, state]);
+  useEffect(() => {
+    remember(state);
+    if (owner && (state.status === "error" || state.status === "signed-out")) writeSnapshot(owner, key, state);
+  }, [remember, state, owner, key]);
 
-  return [state, setState, remember] as const;
+  return [state, setState, remember, accept] as const;
 }

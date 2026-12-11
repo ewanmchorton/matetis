@@ -11,7 +11,7 @@ export default async function MemberLayout({ children }: LayoutProps<"/">) {
   return (
     <AccessGate initial={access}>
       {user && !isStaff(user.role) && <PushSubscriptionSync userId={user.id} />}
-      <TabMemory key={user?.id}>{children}</TabMemory>
+      <TabMemory key={user?.id} owner={user?.id}>{children}</TabMemory>
     </AccessGate>
   );
 }

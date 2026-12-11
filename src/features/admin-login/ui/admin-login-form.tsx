@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { clearMemberSnapshots } from "@/shared/lib/member-snapshots";
 import { authClient } from "@/shared/auth/client";
 import { APP_NAME } from "@/shared/config/brand";
 import { routes } from "@/shared/config/routes";
@@ -40,7 +41,8 @@ export function AdminLoginForm({ signedInEmail }: { signedInEmail: string | null
 
   async function handleSignOut() {
     setPending(true);
-    await authClient.signOut();
+    const result = await authClient.signOut();
+    if (!result.error) clearMemberSnapshots();
     setPending(false);
     router.refresh();
   }
