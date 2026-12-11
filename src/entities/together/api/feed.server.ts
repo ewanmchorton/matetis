@@ -18,7 +18,7 @@ export type FeedItem = {
   createdAt: string;
   author: { id: string; name: string; typeId: string | null };
   /** С кем прошли совместную практику. */
-  partner: { id: string; name: string } | null;
+  partner: { id: string; name: string; typeId: string | null } | null;
   /** Я уже поддержал. */
   supported: boolean;
   /** Видно автору личного события или обоим участникам совместной. */
@@ -83,7 +83,7 @@ export async function listFeed(viewerId: string): Promise<FeedItem[]> {
   const jointIds = [...new Set(events.flatMap(({ event }) => (event.jointId ? [event.jointId] : [])))];
   const ownEvents = events.filter(({ event }) => event.userId === viewerId);
   const ownJointIds = ownEvents.flatMap(({ event }) => event.jointId ? [event.jointId] : []);
-  const [members, reactions, typeIds, mySupport] = await Promise.all([
+  const [members, reactions, mySupport] = await Promise.all([
     jointIds.length === 0
       ? []
       : db
@@ -98,9 +98,12 @@ export async function listFeed(viewerId: string): Promise<FeedItem[]> {
       .where(and(eq(feedReaction.userId, viewerId), or(
         inArray(feedEvent.id, events.map(({ event }) => event.id)), inArray(feedEvent.jointId, jointIds),
       ))),
-    getCurrentTypeIds([...new Set(events.map(({ event }) => event.userId))]),
     listMySupport(ownEvents.map(({ event }) => event.id), ownJointIds),
   ]);
+  const typeIds = await getCurrentTypeIds([...new Set([
+    ...events.map(({ event }) => event.userId),
+    ...members.map((member) => member.id),
+  ])]);
   const supported = new Set(reactions.map((row) => row.jointId ?? row.eventId));
 
   const seenJoints = new Set<string>();
@@ -122,7 +125,7 @@ export async function listFeed(viewerId: string): Promise<FeedItem[]> {
           name: authorName,
           typeId: typeIds.get(event.userId) ?? null,
         },
-        partner: partner && { id: partner.id, name: partner.name },
+        partner: partner && { id: partner.id, name: partner.name, typeId: typeIds.get(partner.id) ?? null },
         supported: supported.has(event.jointId ?? event.id),
         ...(event.userId === viewerId ? { mySupport: mySupport.get(event.jointId ?? event.id) ?? null } : {}),
       },

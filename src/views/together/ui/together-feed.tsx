@@ -12,6 +12,8 @@ import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
 
+import { JointEventAvatar } from "./joint-event-avatar";
+
 const INITIAL_EVENT_COUNT = 4;
 
 const eventDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" });
@@ -65,7 +67,11 @@ export function TogetherFeed({
           {visible.map((item) => {
             const copy = eventCopy(item);
             const own = item.mySupport !== undefined;
-            const avatar = <CompanionAvatar bare name={item.author.name} typeId={item.author.typeId} className="size-11" />;
+            const avatar = item.kind === "joint_completed" && item.partner ? (
+              <JointEventAvatar author={item.author} partner={item.partner} />
+            ) : (
+              <CompanionAvatar bare name={item.author.name} typeId={item.author.typeId} className="size-11" />
+            );
             return (
               <li key={item.id}>
                 <GlassCard className="space-y-3">

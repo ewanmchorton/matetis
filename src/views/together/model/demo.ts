@@ -37,7 +37,7 @@ const feed: FeedItem[] = [
     kind: "joint_completed",
     createdAt: "2026-11-16T12:00:00.000Z",
     author: { id: "marina", name: "Марина", typeId: "t1" },
-    partner: { id: "igor", name: "Игорь" },
+    partner: { id: "igor", name: "Игорь", typeId: "t2" },
     supported: false,
   },
   {
@@ -61,7 +61,7 @@ const feed: FeedItem[] = [
     kind: "joint_completed",
     createdAt: "2026-11-13T12:00:00.000Z",
     author: { id: "vera", name: "Вера", typeId: "t2" },
-    partner: { id: "dina", name: "Дина" },
+    partner: { id: "dina", name: "Дина", typeId: "t3" },
     supported: false,
   },
 ];
