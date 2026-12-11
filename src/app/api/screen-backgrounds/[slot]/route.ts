@@ -14,7 +14,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/scree
   return new Response(new Uint8Array(image), {
     headers: {
       "Content-Type": "image/webp",
-      "Cache-Control": new URL(request.url).searchParams.has("v") ? "private, max-age=604800, immutable" : "private, max-age=3600",
+      "Cache-Control": new URL(request.url).searchParams.has("v") ? "private, max-age=2592000, immutable" : "private, max-age=3600",
       "X-Content-Type-Options": "nosniff",
     },
   });
