@@ -67,9 +67,31 @@ export function applyMarks(program: MyProgram, items: Pending[]) {
   return { ...program, morning, evening, weekly, navigator, week };
 }
 
+/** Недельная копия не должна отменять только что подтверждённую отметку. */
+export function reconcileProgram(program: MyProgram) {
+  try {
+    if (offlineMember()?.owner !== program.userId) return program;
+    const pending = pendingMarks(program.userId);
+    if (pending.length) return applyMarks(program, pending.map(entry => entry.item));
+    const raw = localStorage.getItem(weekKey);
+    if (!raw) return program;
+    const pack: OfflineWeek = JSON.parse(raw);
+    if (pack.base.userId !== program.userId || pack.base.today !== program.today ||
+        pack.base.timeZone !== program.timeZone || pack.base.programDay !== program.programDay ||
+        pack.base.navigator?.messageId !== program.navigator?.messageId ||
+        pack.base.navigator?.cycleDay !== program.navigator?.cycleDay) return program;
+    if (JSON.stringify(pack.base) !== JSON.stringify(program)) {
+      pack.base = program;
+      if (program.navigator) pack.messages[0] = program.navigator;
+      localStorage.setItem(weekKey, JSON.stringify(pack));
+    }
+  } catch { /* Отказ хранилища не должен блокировать онлайн-программу. */ }
+  return program;
+}
+
 let sending: Promise<void> | undefined;
 export async function syncOfflineMarks() {
-  if (!navigator.onLine || inOfflineShell()) return;
+  if (!navigator.onLine) return;
   if (sending) return sending;
   async function send() {
     const owner = localStorage.getItem(snapshotOwnerKey);
@@ -77,7 +99,10 @@ export async function syncOfflineMarks() {
     for (const { name, raw } of pendingMarks(owner)) {
       if (localStorage.getItem(snapshotOwnerKey) !== owner) break;
       if (localStorage.getItem(name) !== raw) continue;
-      await request("/api/program/offline", { method: "POST", body: raw });
+      const result = await request<{ ok: boolean }>("/api/program/offline", {
+        method: "POST", body: raw, redirect: "error", signal: AbortSignal.timeout(12000),
+      });
+      if (result?.ok !== true) throw new Error("Сервер не подтвердил отметку");
       if (localStorage.getItem(name) === raw) localStorage.removeItem(name);
     }
   }

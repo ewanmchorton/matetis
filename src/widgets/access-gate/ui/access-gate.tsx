@@ -35,11 +35,21 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
 
   useEffect(() => {
     if (!isServerBuild || kind !== "active") return;
+    let retry: ReturnType<typeof setTimeout>;
+    let delay = 3000;
+    let disposed = false;
     function sync() {
-      void syncOfflineMarks().catch(() => undefined);
+      clearTimeout(retry);
+      if (disposed || document.hidden || !navigator.onLine) return;
+      void syncOfflineMarks().then(() => { delay = 3000; }).catch(error => {
+        if (disposed || (error?.status >= 400 && error.status < 500)) return;
+        retry = setTimeout(sync, delay);
+        delay = Math.min(delay * 2, 60000);
+      });
     }
     sync();
     window.addEventListener("online", sync);
+    document.addEventListener("visibilitychange", sync);
     function navigate(event: MouseEvent) {
       if (navigator.onLine || event.defaultPrevented || event.button !== 0) return;
       const link = event.target instanceof Element && event.target.closest("a");
@@ -55,7 +65,10 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
     document.addEventListener("click", navigate, true);
     const handle = window.setTimeout(() => void prepareOfflineShell().catch(() => undefined), 1500);
     return () => {
+      disposed = true;
+      clearTimeout(retry);
       window.removeEventListener("online", sync);
+      document.removeEventListener("visibilitychange", sync);
       document.removeEventListener("click", navigate, true);
       window.clearTimeout(handle);
     };

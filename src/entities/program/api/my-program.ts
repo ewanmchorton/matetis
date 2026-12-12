@@ -3,7 +3,7 @@ import { appPath } from "@/shared/config/app-path";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 
-import { syncOfflineMarks } from "./offline-marks";
+import { reconcileProgram, syncOfflineMarks } from "./offline-marks";
 import { demoProgram } from "../model/demo-program";
 
 import type { MyProgram } from "./my-program.server";
@@ -37,7 +37,8 @@ function demoProgramWithProgress() {
 export async function loadMyProgram(zone = programDeviceTimeZone(), signal?: AbortSignal) {
   if (isStaticPrototype) return Promise.resolve(demoProgramWithProgress());
   await syncOfflineMarks().catch(() => undefined);
-  return request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`, { signal });
+  const program = await request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`, { signal });
+  return signal?.aborted ? program : reconcileProgram(program);
 }
 
 export function programAudioSrc(practiceId: string, version?: string) {

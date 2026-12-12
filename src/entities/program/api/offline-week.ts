@@ -2,13 +2,14 @@ import { request } from "@/shared/api/request";
 import type { Together } from "@/entities/together/server";
 import { offlineMember, readSnapshot, writeSnapshot } from "@/shared/lib/member-snapshots";
 import { toDateKey } from "@/shared/lib/date";
+import { inOfflineShell } from "@/shared/pwa/offline-navigation";
 import { saveAudio } from "@/shared/pwa/offline-audio";
 import { programFromWeek, type OfflineWeek } from "../model/offline-week";
 import { programAudioSrc, programDeviceTimeZone } from "./my-program";
 import { applyMarks, pendingMarks, saveOfflineMarks, weekKey } from "./offline-marks";
 
 export async function prepareWeek(owner: string, signal: AbortSignal) {
-  if (!navigator.onLine || offlineMember()?.owner !== owner || pendingMarks(owner).length) return;
+  if (inOfflineShell() || !navigator.onLine || offlineMember()?.owner !== owner || pendingMarks(owner).length) return;
   const pack = await request<OfflineWeek>("/api/program/offline", { signal, priority: "low" });
   if (signal.aborted || pack.base.userId !== owner || offlineMember()?.owner !== owner) return;
   if (pendingMarks(owner).length) return;

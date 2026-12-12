@@ -84,9 +84,54 @@ export default function OfflinePage() {
       check();
       setRevision(value => value + 1);
     }
-    function reconnect() {
-      location.replace(appPath(currentPath()));
+    // Wi-Fi может работать всё время, даже если сервер временно недоступен.
+    // Возвращаемся к обычной странице только после ответа приложения.
+    let retry: ReturnType<typeof setTimeout>;
+    let probe: AbortController | undefined;
+    let delay = 3000;
+    let disposed = false;
+    function schedule() {
+      clearTimeout(retry);
+      if (disposed || document.hidden || !navigator.onLine) return;
+      retry = setTimeout(reconnect, delay);
+      delay = Math.min(delay * 2, 60000);
     }
+    async function reconnect() {
+      if (disposed || probe || document.hidden || !navigator.onLine) return;
+      clearTimeout(retry);
+      const controller = new AbortController();
+      probe = controller;
+      const timeout = setTimeout(() => controller.abort(), 6000);
+      try {
+        const response = await fetch(appPath("/api/access"), {
+          signal: controller.signal, cache: "no-store", redirect: "error",
+        });
+        if (response.status !== 401 && response.status !== 403) {
+          if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return;
+          const access = await response.json();
+          if (!access?.status?.kind) return;
+        }
+        if (disposed || document.hidden || controller.signal.aborted) return;
+        if (Array.from(document.querySelectorAll("audio,video")).some(media =>
+          media instanceof HTMLMediaElement && !media.paused && !media.ended)) return;
+        location.replace(appPath(currentPath()));
+        return;
+      } catch {
+        // Сохранённые данные остаются на устройстве до успешного подключения.
+      } finally {
+        clearTimeout(timeout);
+        probe = undefined;
+        schedule();
+      }
+    }
+    function resume() {
+      check();
+      if (!document.hidden) {
+        delay = 3000;
+        void reconnect();
+      }
+    }
+    schedule();
     check();
     window.addEventListener("matetis-offline-navigation", check);
     window.addEventListener("popstate", check);
@@ -94,8 +139,11 @@ export default function OfflinePage() {
     window.addEventListener("online", reconnect);
     window.addEventListener("storage", changed);
     window.addEventListener("pageshow", check);
-    document.addEventListener("visibilitychange", check);
+    document.addEventListener("visibilitychange", resume);
     return () => {
+      disposed = true;
+      probe?.abort();
+      clearTimeout(retry);
       clearTimeout(timer);
       window.removeEventListener("matetis-offline-navigation", check);
       window.removeEventListener("popstate", check);
@@ -103,7 +151,7 @@ export default function OfflinePage() {
       window.removeEventListener("online", reconnect);
       window.removeEventListener("storage", changed);
       window.removeEventListener("pageshow", check);
-      document.removeEventListener("visibilitychange", check);
+      document.removeEventListener("visibilitychange", resume);
     };
   }, []);
   return <div data-offline-shell className="flex flex-1 flex-col">
