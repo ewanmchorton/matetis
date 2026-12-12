@@ -10,7 +10,11 @@ function hint(present: boolean) {
   document.cookie = `${programSnapshotCookie}=${present ? "1" : ""}; Path=${appPath("/program")}; Max-Age=${present ? 2592000 : 0}; SameSite=Lax`;
 }
 
-export function clearMemberSnapshots() {
+export function clearMemberSnapshots(reason: "logout" | "expired" = "logout") {
+  clearSnapshots(reason === "expired" ? "keep-pending" : "discard-pending");
+}
+
+function clearSnapshots(mode: "keep-pending" | "discard-pending", returningOwner?: string) {
   try {
     const owner = localStorage.getItem(snapshotOwnerKey);
     localStorage.removeItem(snapshotOwnerKey);
@@ -18,9 +22,13 @@ export function clearMemberSnapshots() {
     localStorage.removeItem(accessKey);
     localStorage.removeItem(prefix + "week");
     localStorage.removeItem(prefix + "visits");
-    if (owner) {
-      const pending = prefix + "pending:" + encodeURIComponent(owner) + ":";
-      for (const key of Object.keys(localStorage)) if (key.startsWith(pending)) localStorage.removeItem(key);
+    // При 401 удаляем доступ и материалы сразу. После входа оставляем только очередь того же участника.
+    if (mode === "discard-pending") {
+      const pending = prefix + "pending:";
+      const keep = returningOwner ? pending + encodeURIComponent(returningOwner) + ":" : null;
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(pending) && !(keep && key.startsWith(keep))) localStorage.removeItem(key);
+      }
     }
     for (const section of sections) localStorage.removeItem(prefix + section);
     hint(false);
@@ -30,7 +38,7 @@ export function clearMemberSnapshots() {
 export function openMemberSnapshots(owner: string) {
   try {
     if (localStorage.getItem(snapshotOwnerKey) === owner) return;
-    clearMemberSnapshots();
+    clearSnapshots("discard-pending", owner);
     localStorage.setItem(snapshotOwnerKey, owner);
   } catch { /* Разделы продолжают работать через сеть. */ }
 }

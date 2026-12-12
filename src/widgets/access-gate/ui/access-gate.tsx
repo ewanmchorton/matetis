@@ -75,7 +75,7 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
   }, [kind]);
 
   useEffect(() => {
-    if (state.status === "signed-out") clearMemberSnapshots();
+    if (state.status === "signed-out") clearMemberSnapshots("expired");
     if (state.status !== "ready" || !state.access.owner) return;
     if (initial?.owner && initial.owner !== state.access.owner) {
       clearMemberSnapshots();

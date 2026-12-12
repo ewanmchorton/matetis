@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { confirmOfflineAccess, snapshotOwnerKey } from "@/shared/lib/member-snapshots";
+import { clearMemberSnapshots, confirmOfflineAccess, offlineMember, openMemberSnapshots, snapshotOwnerKey } from "@/shared/lib/member-snapshots";
 import { demoProgram } from "../model/demo-program";
 import { pendingMarks, reconcileProgram, saveOfflineMarks, syncOfflineMarks, weekKey } from "./offline-marks";
 
@@ -49,4 +49,34 @@ it("не отправляет очередь предыдущего аккаун
   vi.stubGlobal("fetch", post);
   await syncOfflineMarks();
   expect(post).not.toHaveBeenCalled();
+});
+
+it("после истечения сессии отправляет отметку только при возвращении владельца", async () => {
+  vi.stubGlobal("document", { cookie: "" });
+  expect(saveOfflineMarks([mark])).toBe(true);
+  const send = vi.fn(async () => Response.json({ ok: true }));
+  vi.stubGlobal("fetch", send);
+  vi.stubGlobal("navigator", { onLine: true });
+  clearMemberSnapshots("expired");
+  clearMemberSnapshots("expired");
+  expect(offlineMember()).toBeUndefined();
+  expect(localStorage.getItem(weekKey)).toBeNull();
+  await syncOfflineMarks();
+  expect(send).not.toHaveBeenCalled();
+  openMemberSnapshots(base.userId);
+  await syncOfflineMarks();
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(pendingMarks(base.userId)).toHaveLength(0);
+});
+
+it.each(["logout", "change"])("очищает очередь при выходе или смене владельца (%s)", async mode => {
+  vi.stubGlobal("document", { cookie: "" });
+  expect(saveOfflineMarks([mark])).toBe(true);
+  if (mode === "logout") clearMemberSnapshots();
+  else {
+    clearMemberSnapshots("expired");
+    openMemberSnapshots("other");
+  }
+  expect(pendingMarks(base.userId)).toHaveLength(0);
+  expect(pendingMarks("other")).toHaveLength(0);
 });
