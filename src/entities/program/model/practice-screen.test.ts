@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { demoProgram } from "./demo-program";
-import { awarenessPreview, isAudioPractice, numberedSteps, opensPracticeScreen } from "./practice-screen";
+import { awarenessPreview, isAudioPractice, isAwarenessPractice, numberedSteps, opensPracticeScreen } from "./practice-screen";
 
 describe("экран практики", () => {
+  it("выбирает экран чтения по разделу программы независимо от заголовка", () => {
+    const program = demoProgram();
+    const item = { ...program.awareness[0], title: "Сила мысли" };
+    expect(isAwarenessPractice({ awareness: [item] }, item.id)).toBe(true);
+    expect(isAwarenessPractice(program, program.morning[0].id)).toBe(false);
+  });
+
   it("пронумерованный текст превращается в шаги без номеров", () => {
     expect(numberedSteps("1. Закрываю глаза.\n2. Благодарю Космос и Землю.\n")).toEqual([
       "Закрываю глаза.",
