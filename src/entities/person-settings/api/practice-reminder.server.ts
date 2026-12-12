@@ -2,11 +2,11 @@
 // Обычно утро в 8:00 и вечер в 20:00 по часам телефона.
 // Если этот час не входит в промежуток уведомлений из профиля, напоминание уходит на границу промежутка:
 // утро – в час «с», вечер – в час «до».
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, lte } from "drizzle-orm";
 
 import { hasAccess } from "@/entities/access/server";
 import { DEFAULT_TIME_ZONE, localDay, localHour } from "@/entities/daily-phrase/model/zoned-time";
-import { isInTheApp, openedTheAppToday, reminderDueNow } from "@/entities/person-settings/model/reminder-time";
+import { isInTheApp, countsAsMorningActivity, reminderDueNow } from "@/entities/person-settings/model/reminder-time";
 import type { ContactPerson } from "@/shared/auth/contact";
 import { APP_NAME } from "@/shared/config/brand";
 import { routes } from "@/shared/config/routes";
@@ -43,7 +43,7 @@ type Part = keyof typeof texts;
  * Отправить утренние и вечерние напоминания тем, кто включил их и разрешил уведомления
  * в главном приложении. Проверка идёт раз в несколько минут, но только в свой час:
  * прошедшее утро днём не досылается.
- * Утро не уходит, если человек в этот день уже сам открыл приложение или отметил практику.
+ * Утро не уходит, если человек с 03:00 этого дня уже сам открыл приложение или отметил практику.
  * Пока он в приложении, не уходит ни утро, ни вечер. Возвращает, сколько напоминаний ушло.
  */
 export async function sendPracticeReminders(now = new Date()): Promise<number> {
@@ -81,8 +81,8 @@ export async function sendPracticeReminders(now = new Date()): Promise<number> {
     for (const part of due) {
       try {
         if (isInTheApp(person.appOpenedAt, now)) continue;
-        if (part === "morning" && openedTheAppToday(person.appOpenedAt, now, timeZone)) continue;
-        if (part === "morning" && (await practicedOn(person.id, day))) continue;
+        if (part === "morning" && countsAsMorningActivity(person.appOpenedAt, now, timeZone)) continue;
+        if (part === "morning" && countsAsMorningActivity(await lastPracticeAt(person.id, day, now), now, timeZone)) continue;
         if (await sendReminder(person, part, day, now)) sentCount++;
       } catch (error) {
         console.error("Напоминание о практике не отправлено", error);
@@ -94,14 +94,15 @@ export async function sendPracticeReminders(now = new Date()): Promise<number> {
 
 type Recipient = ContactPerson & { id: string; role: string | null };
 
-/** Сегодня по часам телефона уже есть хотя бы одна отметка практики. */
-async function practicedOn(userId: string, day: string): Promise<boolean> {
+/** Последняя отметка практики на этот день к моменту проверки. */
+async function lastPracticeAt(userId: string, day: string, now: Date): Promise<Date | null> {
   const [row] = await db
-    .select({ day: practiceMark.day })
+    .select({ createdAt: practiceMark.createdAt })
     .from(practiceMark)
-    .where(and(eq(practiceMark.userId, userId), eq(practiceMark.day, day)))
+    .where(and(eq(practiceMark.userId, userId), eq(practiceMark.day, day), lte(practiceMark.createdAt, now)))
+    .orderBy(desc(practiceMark.createdAt))
     .limit(1);
-  return Boolean(row);
+  return row?.createdAt ?? null;
 }
 
 async function sendReminder(person: Recipient, part: Part, day: string, now: Date): Promise<boolean> {

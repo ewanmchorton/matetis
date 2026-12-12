@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { IN_APP_MS, isInTheApp, openedTheAppToday, reminderDueNow } from "./reminder-time";
+import { IN_APP_MS, isInTheApp, countsAsMorningActivity, reminderDueNow } from "./reminder-time";
 
 describe("Когда приходит напоминание о практике", () => {
   it("только в назначенный час, прошедший час не досылается", () => {
@@ -23,8 +23,8 @@ describe("Когда приходит напоминание о практике
   it("утренний заход относится к этому дню, вчерашний – нет", () => {
     const morning = new Date("2026-12-25T05:30:00Z");
     const yesterday = new Date("2026-12-24T06:00:00Z");
-    expect(openedTheAppToday(morning, new Date("2026-12-25T06:00:00Z"), "Europe/Minsk")).toBe(true);
-    expect(openedTheAppToday(yesterday, new Date("2026-12-25T06:00:00Z"), "Europe/Minsk")).toBe(false);
-    expect(openedTheAppToday(null, new Date("2026-12-25T06:00:00Z"), "Europe/Minsk")).toBe(false);
+    expect(countsAsMorningActivity(morning, new Date("2026-12-25T06:00:00Z"), "Europe/Minsk")).toBe(true);
+    expect(countsAsMorningActivity(yesterday, new Date("2026-12-25T06:00:00Z"), "Europe/Minsk")).toBe(false);
+    expect(countsAsMorningActivity(null, new Date("2026-12-25T06:00:00Z"), "Europe/Minsk")).toBe(false);
   });
 });

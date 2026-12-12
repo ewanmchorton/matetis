@@ -58,14 +58,17 @@ describe("Напоминания о практиках", () => {
     expect(sent.messages).toEqual([]);
   });
 
-  it("утро не приходит, если сегодня уже отмечена практика", async () => {
+  it.each([
+    ["2026-12-24T23:59:59Z", 1], // 02:59:59 по Минску
+    ["2026-12-25T00:00:00Z", 0], // 03:00:00 по Минску
+  ] as const)("учитывает время отметки практики %s", async (stamp, expected) => {
     const [row] = await db
       .insert(practice)
       .values({ title: "Улыбка", frequency: "daily", daypart: "morning", position: 1 })
       .returning({ id: practice.id });
-    await db.insert(practiceMark).values({ userId: anna, practiceId: row.id, day: "2026-12-25" });
-    expect(await sendPracticeReminders(at9)).toBe(0);
-    expect(sent.messages).toEqual([]);
+    await db.insert(practiceMark).values({ userId: anna, practiceId: row.id, day: "2026-12-25", createdAt: new Date(stamp) });
+    await rememberAppOpen(anna, new Date("2026-12-24T21:51:00Z"));
+    expect(await sendPracticeReminders(at9)).toBe(expected);
   });
 
   it("пока человек в приложении, вечернее напоминание не приходит и уходит, когда он вышел", async () => {

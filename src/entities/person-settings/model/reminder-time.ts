@@ -1,4 +1,4 @@
-import { localDay } from "@/entities/daily-phrase/model/zoned-time";
+import { localDay, localHour } from "@/entities/daily-phrase/model/zoned-time";
 
 /**
  * Напоминание уходит только в тот час по часам телефона, на который оно назначено.
@@ -8,10 +8,10 @@ export function reminderDueNow(hour: number, slot: number): boolean {
   return hour === slot;
 }
 
-/** Человек уже сам открывал приложение в этот день по своим часам. */
-export function openedTheAppToday(openedAt: Date | null, now: Date, timeZone: string): boolean {
-  if (!openedAt) return false;
-  return localDay(openedAt, timeZone) === localDay(now, timeZone);
+/** Для утреннего напоминания учитываем действия с 03:00 по часам человека. */
+export function countsAsMorningActivity(activityAt: Date | null, now: Date, timeZone: string): boolean {
+  if (!activityAt || activityAt > now) return false;
+  return localDay(activityAt, timeZone) === localDay(now, timeZone) && localHour(activityAt, timeZone) >= 3;
 }
 
 /** Сколько времени после последнего захода ещё считаем, что человек в приложении. Проверка уведомлений идёт раз в 5 минут. */
