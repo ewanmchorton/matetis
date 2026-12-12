@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { CompanionScreen } from "@/entities/companion";
-import { saveAudio } from "@/shared/pwa/offline-audio";
-import { loadMyProgram, programAudioSrc, programDeviceTimeZone } from "@/entities/program";
+import { prepareWeek } from "@/entities/program/api/offline-week";
+import { loadMyProgram, programDeviceTimeZone } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
@@ -44,14 +44,14 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
   );
   useEffect(() => {
     if (state.status !== "ready" || isStaticPrototype) return;
-    const { program } = state;
+    const controller = new AbortController();
     const handle = window.setTimeout(() => {
-      for (const practice of [...program.morning, ...program.evening]) {
-        if (!practice.programAudio || !practice.audioVersion) continue;
-        void saveAudio(program.userId, programAudioSrc(practice.id, practice.audioVersion)).catch(() => undefined);
-      }
+      void prepareWeek(state.program.userId, controller.signal).catch(() => undefined);
     }, 1000);
-    return () => window.clearTimeout(handle);
+    return () => {
+      controller.abort();
+      window.clearTimeout(handle);
+    };
   }, [state]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [companionScreen, setCompanionScreen] = useState<CompanionScreen | null>(null);

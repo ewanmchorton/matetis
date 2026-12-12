@@ -4,7 +4,7 @@
 import { and, asc, count, eq, lt, gte, inArray, lte } from "drizzle-orm";
 
 import { getMyBirthReading, weakElements } from "@/entities/birth-reading/server";
-import { DEFAULT_TIME_ZONE, localDay } from "@/entities/daily-phrase";
+import { DEFAULT_TIME_ZONE, localDay, localHourToMoment } from "@/entities/daily-phrase";
 import type { ElementId } from "@/entities/element";
 import { currentElementPictures, getCurrentSeason, type Season } from "@/entities/element/server";
 import { getMyCurrentType } from "@/entities/type-test-attempt/server";
@@ -35,6 +35,7 @@ import {
   type NavigatorDay,
 } from "../model/program-day";
 import { listPractices, type Practice, type PracticeVariant } from "./program-content.server";
+import type { DailyPractices, OfflineWeek } from "../model/offline-week";
 import { enterProgram, legacyDays, visitDays, visitNumber } from "./program-visits.server";
 
 async function timeZoneFor(userId: string): Promise<string> {
@@ -68,8 +69,13 @@ export type NavigatorToday = NavigatorDay & {
  * null – нет типа или посланий для него.
  */
 async function navigatorFor(userId: string, start: typeof programStart.$inferSelect, today: string): Promise<NavigatorToday | null> {
+  const [current] = await navigatorSequence(userId, start, today, 1);
+  return current ?? null;
+}
+
+async function navigatorSequence(userId: string, start: typeof programStart.$inferSelect, today: string, length: number) {
   const type = await getMyCurrentType(userId);
-  if (!type) return null;
+  if (!type) return [];
   const messages = await db
     .select({
       id: navigatorMessage.id,
@@ -84,24 +90,25 @@ async function navigatorFor(userId: string, start: typeof programStart.$inferSel
     .innerJoin(navigatorMessageType, eq(navigatorMessageType.messageId, navigatorMessage.id))
     .where(eq(navigatorMessageType.typeId, type.id))
     .orderBy(asc(navigatorMessage.position), asc(navigatorMessage.createdAt));
-  if (messages.length === 0) return null;
+  if (messages.length === 0) return [];
 
   const [{ completed }] = await db.select({ completed: count() }).from(navigatorRead).where(and(
     eq(navigatorRead.userId, userId), lt(navigatorRead.day, today),
     start.trackingFrom ? gte(navigatorRead.day, start.trackingFrom) : undefined,
   ));
-  const { messageNumber, cycleDay } = navigatorPosition(legacyDays(start, today) + completed + 1);
-  const message = messages[messageNumber % messages.length];
-  const day = navigatorDay(
-    message,
-    await db.select().from(navigatorPart).where(eq(navigatorPart.messageId, message.id)),
-    cycleDay,
-  );
+  const first = legacyDays(start, today) + completed + 1;
+  const positions = Array.from({ length }, (_, index) => navigatorPosition(first + index));
+  const ids = new Set(positions.map(pos => messages[pos.messageNumber % messages.length].id));
+  const parts = await db.select().from(navigatorPart).where(inArray(navigatorPart.messageId, [...ids]));
   const [read] = await db
     .select({ day: navigatorRead.day })
     .from(navigatorRead)
     .where(and(eq(navigatorRead.userId, userId), eq(navigatorRead.day, today)));
-  return { ...day, messageId: message.id, masterName: message.masterName, givenOn: message.givenOn, read: Boolean(read) };
+  return positions.map(({ messageNumber, cycleDay }, index) => {
+    const message = messages[messageNumber % messages.length];
+    const day = navigatorDay(message, parts.filter(part => part.messageId === message.id), cycleDay);
+    return { ...day, messageId: message.id, masterName: message.masterName, givenOn: message.givenOn, read: index === 0 && Boolean(read) };
+  });
 }
 
 type Person = {
@@ -422,23 +429,6 @@ export async function getMyProgram(userId: string, now = new Date(), recordVisit
           ),
         )
     : [];
-  const view = ({ item, variant }: VisiblePractice): ProgramPractice => ({
-    id: item.id,
-    variantId: variant?.id ?? null,
-    title: variant?.title || item.title,
-    daypart: item.daypart,
-    ...practiceContent({ item, variant }),
-    meditationWeeks: rotationKey(item) === "meditation"
-      ? (variant ? spanOf(variant, item.spanWeeks) : item.spanWeeks)
-      : undefined,
-    programAudio: item.frequency === "daily" && Boolean(item.audioPath),
-    audioVersion: item.frequency === "daily" ? item.audioPath ?? undefined : undefined,
-    videoUrl: (variant ?? item).videoUrl,
-    weakElement: variant?.weakElement ?? null,
-    doneOn:
-      marks.find((mark) => mark.practiceId === item.id && (item.frequency === "weekly" || mark.day === today))?.day ??
-      null,
-  });
   const doneDays = new Set([...marks.map((mark) => mark.day), ...reads.map((read) => read.day)]);
   return {
     today,
@@ -446,10 +436,7 @@ export async function getMyProgram(userId: string, now = new Date(), recordVisit
     programDay,
     season,
     navigator,
-    morning: open.filter(({ item }) => item.daypart === "morning").map(view),
-    evening: open.filter(({ item }) => item.daypart === "evening").map(view),
-    weekly: open.filter(({ item }) => item.frequency === "weekly").map(view),
-    awareness: open.filter(({ item }) => item.frequency === "awareness").map(view),
+    ...dailyPractices(open, today, marks),
     userId,
     confirmedWeekDays: days.filter((day) => doneDays.has(day)).length,
     week: days.map((day) => ({ day, done: doneDays.has(day) })),
@@ -577,3 +564,62 @@ export async function markWelcomeVideoSeen(userId: string) {
   return { ok: true };
 }
 
+
+function dailyPractices(open: VisiblePractice[], today: string, marks: { practiceId: string; day: string }[]): DailyPractices {
+  const view = ({ item, variant }: VisiblePractice): ProgramPractice => ({
+    id: item.id,
+    variantId: variant?.id ?? null,
+    title: variant?.title || item.title,
+    daypart: item.daypart,
+    ...practiceContent({ item, variant }),
+    meditationWeeks: rotationKey(item) === "meditation"
+      ? (variant ? spanOf(variant, item.spanWeeks) : item.spanWeeks)
+      : undefined,
+    programAudio: item.frequency === "daily" && Boolean(item.audioPath),
+    audioVersion: item.frequency === "daily" ? item.audioPath ?? undefined : undefined,
+    videoUrl: (variant ?? item).videoUrl,
+    weakElement: variant?.weakElement ?? null,
+    doneOn:
+      marks.find((mark) => mark.practiceId === item.id && (item.frequency === "weekly" || mark.day === today))?.day ??
+      null,
+  });
+  return {
+    morning: open.filter(({ item }) => item.daypart === "morning").map(view),
+    evening: open.filter(({ item }) => item.daypart === "evening").map(view),
+    weekly: open.filter(({ item }) => item.frequency === "weekly").map(view),
+    awareness: open.filter(({ item }) => item.frequency === "awareness").map(view),
+  };
+}
+
+/** Сегодня и семь следующих дней. Прогноз не записывает посещения и отметки. */
+export async function offlineWeek(userId: string, until: Date, now = new Date()): Promise<OfflineWeek> {
+  const base = await getMyProgram(userId, now, false);
+  const start = await startFor(userId);
+  if (!start) throw new AppError("no_program", "Программа ещё не началась");
+  const dates = Array.from({ length: 8 }, (_, offset) =>
+    new Date(Date.parse(base.today) + offset * 86400000).toISOString().slice(0, 10),
+  ).filter(date => localHourToMoment(date, 0, base.timeZone) < until);
+  const [messages, practices, person] = await Promise.all([
+    navigatorSequence(userId, start, base.today, dates.length),
+    listPractices(),
+    personFor(userId, base.season),
+  ]);
+  const days: OfflineWeek["days"] = [];
+  const variants: OfflineWeek["variants"] = {};
+  let backgrounds = base.backgrounds;
+  for (const date of dates) {
+    const moment = date === base.today ? now : localHourToMoment(date, 12, base.timeZone);
+    const season = date === base.today ? base.season : await getCurrentSeason(moment);
+    if (season.elementId !== (days.at(-1)?.season.elementId ?? base.season.elementId)) {
+      const pictures = await currentElementPictures(moment);
+      backgrounds = { main: pictures.main?.url ?? null, element: pictures.element?.url ?? null, practice: pictures.practice.map(p => p.url) };
+    }
+    days.push({ date, season, backgrounds });
+    const options = variants[season.elementId] ??= [];
+    while (options.length < days.length) {
+      const open = visiblePractices(practices, { ...person, seasonElement: season.elementId }, base.programDay + options.length);
+      options.push(dailyPractices(open, date, []));
+    }
+  }
+  return { base, days, messages, variants };
+}

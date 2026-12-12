@@ -28,7 +28,9 @@ import {
   saveProgramVideo,
 } from "./program-content.server";
 
-import { enterProgram } from "./program-visits.server";
+import { programFromWeek } from "../model/offline-week";
+import { offlineWeek } from "./my-program.server";
+import { enterProgram, visitDays } from "./program-visits.server";
 
 async function visitThrough(userId: string, last: number) {
   for (let n = 1; n <= last; n++) await enterProgram(userId, day(n).toISOString().slice(0, 10));
@@ -674,4 +676,27 @@ describe("Видео библиотеки", () => {
   it("видео – только ссылка на YouTube", async () => {
     await expect(saveProgramVideo(manager, { slot: "welcome", videoUrl: "https://vimeo.com/1" })).rejects.toThrow("YouTube");
   });
+});
+
+it("готовит неделю без фиктивных посещений и продвигает Навигатор только после чтения", async () => {
+  await addMessage("Сурия", 1);
+  await savePractice(manager, { title: "Третья", body: "Текст", frequency: "daily", daypart: "morning", opensOnDay: 3 });
+  await getMyProgram(anna, day(1));
+  const pack = await offlineWeek(anna, day(10), day(1));
+  expect(pack.days).toHaveLength(8);
+  expect(await visitDays(anna, "2027-01-01")).toEqual(["2026-12-25"]);
+  expect(await db.select().from(navigatorRead)).toHaveLength(0);
+  const skipped = programFromWeek(pack, "2026-12-27", [], []);
+  expect(skipped?.programDay).toBe(2);
+  expect(skipped?.morning).toHaveLength(0);
+  expect(skipped?.navigator?.cycleDay).toBe(1);
+  const resumed = programFromWeek(pack, "2026-12-27", ["2026-12-26"], ["2026-12-25"]);
+  expect(resumed?.programDay).toBe(3);
+  expect(resumed?.morning[0].title).toBe("Третья");
+  expect(resumed?.navigator?.cycleDay).toBe(2);
+  expect(programFromWeek(pack, "2027-01-02", [], [])).toBeUndefined();
+  await markNavigatorRead(anna, day(1));
+  const short = await offlineWeek(anna, day(2), day(1));
+  expect(short.days).toHaveLength(2);
+  expect(programFromWeek(short, "2026-12-26", [], [])?.navigator?.cycleDay).toBe(2);
 });

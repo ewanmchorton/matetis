@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
+import { restoreDay } from "@/entities/program/api/offline-week";
+import { toDateKey } from "@/shared/lib/date";
 import { appPath } from "@/shared/config/app-path";
 import { offlineMember, readSnapshot, snapshotOwnerKey } from "@/shared/lib/member-snapshots";
 import { TabMemory } from "@/shared/lib/tab-memory";
@@ -54,7 +56,7 @@ function SavedScreen({ owner, path }: { owner: string; path: string }) {
 }
 
 export default function OfflinePage() {
-  const [session, setSession] = useState<{ owner: string; path: string } | null>();
+  const [session, setSession] = useState<{ owner: string; path: string; day: string } | null>();
   useEffect(() => {
 
     const owner = offlineMember()?.owner;
@@ -66,8 +68,12 @@ export default function OfflinePage() {
         setSession(null);
         return;
       }
-      setSession({ owner: member.owner, path: currentPath() });
-      timer = setTimeout(check, Math.min(2147000000, Math.max(1, member.expires - Date.now())));
+      const now = new Date();
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      restoreDay(member.owner, now);
+      setSession({ owner: member.owner, path: currentPath(), day: toDateKey(now) });
+      timer = setTimeout(check, Math.min(2147000000, Math.max(1, Math.min(member.expires, midnight.getTime()) - Date.now())));
     }
     function changed(event: StorageEvent) {
       if (!event.key || event.key === snapshotOwnerKey) setSession(null);
@@ -94,7 +100,7 @@ export default function OfflinePage() {
     };
   }, []);
   return <div data-offline-shell className="flex flex-1 flex-col">
-    {session ? <SavedScreen {...session} /> : session === null && <div className="p-6">
+    {session ? <SavedScreen key={session.day} {...session} /> : session === null && <div className="p-6">
       <p>Подключитесь к интернету, чтобы проверить доступ.</p>
       <a href={appPath("/program")}>Повторить</a>
     </div>}
