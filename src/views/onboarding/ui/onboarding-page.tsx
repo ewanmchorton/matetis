@@ -1,7 +1,7 @@
 "use client";
 
 import { TextGlow } from "@/shared/ui/text-glow";
-import { appPath } from "@/shared/config/app-path";
+import { designImageSrc } from "@/shared/config/screen-backgrounds";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType, type MouseEvent, type ReactNode, type TouchEvent } from "react";
 import { Share, SquarePlus } from "lucide-react";
@@ -29,7 +29,7 @@ import { GlassCard } from "@/shared/ui/glass-card";
 import { backgroundSrc, ScreenLayout, type ScreenBackground } from "@/widgets/screen-layout";
 
 /** Значок, вырезанный из макета в design/screens, а не нарисованный заново. */
-const mockIcon = (name: string) => appPath(`/onboarding/${name}.png`);
+const mockIcon = (name: string) => designImageSrc(`/onboarding/${name}.png`);
 
 type Slide = {
   /** page – заголовок сверху, картинка видна целиком под карточками (как в макете 02_3). */

@@ -18,9 +18,16 @@ const backgroundVersions = isStandalone ? Object.fromEntries(
   ]),
 ) : {};
 
-const launchSpiritVersion = isStandalone
-  ? createHash("sha256").update(readFileSync(join(process.cwd(), "public/character/launch-spirit-v1.webp"))).digest("hex").slice(0, 16)
-  : "";
+const designFolders = ["character", "merkaba", "onboarding"];
+const designVersions: Record<string, string> = Object.fromEntries(
+  (isStandalone || isGithubPages ? designFolders : []).flatMap(folder =>
+    readdirSync(join(process.cwd(), "public", folder)).filter(file => /\.(webp|png)$/.test(file)).map(file => [
+      `/${folder}/${file}`, createHash("sha256").update(readFileSync(join(process.cwd(), "public", folder, file))).digest("hex").slice(0, 16),
+    ]),
+  ),
+);
+
+const launchSpiritVersion = isStandalone ? designVersions["/character/launch-spirit-v1.webp"] : "";
 
 const nextConfig: NextConfig = {
   // Открыть локальный сервер с телефона в той же Wi-Fi-сети.
@@ -28,6 +35,7 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
+    NEXT_PUBLIC_DESIGN_VERSIONS: JSON.stringify(designVersions),
     NEXT_PUBLIC_LAUNCH_SPIRIT_VERSION: launchSpiritVersion,
     NEXT_PUBLIC_BACKGROUND_VERSIONS: JSON.stringify(backgroundVersions),
     // На GitHub Pages нет сервера: проверки входа там пропускаются (см. src/shared/auth/session.ts).
@@ -50,9 +58,13 @@ const nextConfig: NextConfig = {
         skipTrailingSlashRedirect: true,
         // Адрес картинки может остаться прежним после замены: браузер сверяет её с сервером.
         async headers() {
-          return ["backgrounds", "character", "nav", "onboarding"].map((folder) => ({
-            source: `/${folder}/:file*`,
-            headers: [{ key: "Cache-Control", value: "public, no-cache" }],
+          const images = { ...designVersions, ...Object.fromEntries(
+            Object.entries(backgroundVersions).map(([file, version]) => [`/backgrounds/${file}`, version]),
+          ) };
+          return Object.entries(images).map(([source, version]) => ({
+            source,
+            has: [{ type: "query" as const, key: "v", value: version }],
+            headers: [{ key: "Cache-Control", value: "public, max-age=2592000, immutable" }],
           }));
         },
       }

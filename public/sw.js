@@ -5,7 +5,7 @@ self.addEventListener("install", () => {
 // Картинки с неизменным адресом сначала проверяем на сервере.
 // Сохранённая копия нужна только при отсутствии связи.
 const IMAGE_CACHE = "matetis-images-v1";
-const IMAGE_FOLDERS = ["backgrounds", "character", "nav", "onboarding"];
+const IMAGE_FOLDERS = ["backgrounds", "character", "nav", "onboarding", "merkaba"];
 const BACKGROUND_LIMIT = 64;
 
 // На сайте заранее сохраняем первые две картинки. После установки – остальные комплектные фоны.
@@ -35,10 +35,16 @@ self.addEventListener("message", (event) => {
 
 async function trimLaunchImages(cache) {
   const scope = new URL(self.registration.scope).pathname;
-  const keys = (await cache.keys()).filter(({ url }) => {
+  const allKeys = await cache.keys();
+  const keys = allKeys.filter(({ url }) => {
     const path = new URL(url).pathname;
     return path.startsWith(scope + "backgrounds/") || path === scope + "character/launch-spirit-v1.webp";
   });
+  const designKeys = allKeys.filter(({ url }) =>
+    ["character/", "onboarding/", "merkaba/"].some(folder => new URL(url).pathname.startsWith(scope + folder)) &&
+    !new URL(url).pathname.endsWith("/launch-spirit-v1.webp"),
+  );
+  await Promise.all(designKeys.slice(0, Math.max(0, designKeys.length - BACKGROUND_LIMIT)).map(key => cache.delete(key)));
   await Promise.all(keys.slice(0, Math.max(0, keys.length - BACKGROUND_LIMIT)).map((key) => cache.delete(key)));
 }
 
@@ -102,8 +108,8 @@ async function freshImageOrOffline(event) {
   const cache = await caches.open(IMAGE_CACHE);
   const url = new URL(event.request.url);
   const scope = new URL(self.registration.scope).pathname;
-  const launchPath = scope + "character/launch-spirit-v1.webp";
-  const versionedImage = (url.pathname.startsWith(scope + "backgrounds/") || url.pathname === launchPath) &&
+  const versionedFolders = ["backgrounds", "character", "onboarding", "merkaba"];
+  const versionedImage = versionedFolders.some(folder => url.pathname.startsWith(scope + folder + "/")) &&
     /^[a-f0-9]{16}$/.test(url.searchParams.get("v") ?? "");
   if (versionedImage) {
     const saved = await cache.match(event.request);

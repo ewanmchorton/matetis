@@ -1,14 +1,14 @@
 import { useId } from "react";
 
 import { avatarLetter, merkabaLook } from "@/entities/companion";
-import { appPath } from "@/shared/config/app-path";
+import { designImageSrc } from "@/shared/config/screen-backgrounds";
 
 type Person = { name: string; typeId: string | null };
 
 function layers(person: Person) {
   const look = merkabaLook(person.typeId);
-  const base = appPath(`/merkaba/${look.file}`);
-  return { back: `${base}-back.webp`, front: `${base}-front.webp`, ink: look.ink, initial: avatarLetter(person.name) };
+  const base = `/merkaba/${look.file}`;
+  return { back: designImageSrc(`${base}-back.webp`), front: designImageSrc(`${base}-front.webp`), ink: look.ink, initial: avatarLetter(person.name) };
 }
 
 /** Координаты в системе увеличенного фрагмента макета. Буквы лежат поверх общего стыка. */

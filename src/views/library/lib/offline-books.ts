@@ -1,4 +1,5 @@
 import { formatLabel, type ReadableBook } from "@/entities/library/model/readable-books";
+import { bundledBackgroundPath } from "@/shared/config/screen-backgrounds";
 import { appPath } from "@/shared/config/app-path";
 import { isStaticPrototype } from "@/shared/config/env";
 
@@ -67,7 +68,7 @@ export async function saveBook(book: ReadableBook, data: ArrayBuffer) {
   }
   if (book.format === "djvu") assets.push(appPath("/vendor/djvu.js"));
 
-  assets.push(appPath("/backgrounds/11_books.webp"));
+  assets.push(appPath(bundledBackgroundPath("11_books")));
 
   const shell = await caches.open(SHELL_CACHE);
   const urls = [...new Set(assets.map((url) => new URL(url, location.origin).href))];

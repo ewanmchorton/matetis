@@ -1,6 +1,7 @@
 import { request } from "@/shared/api/request";
 import { appPath } from "@/shared/config/app-path";
 import { bundledBackgroundPath, screenBackgrounds, type ScreenBackgroundUrls } from "@/shared/config/screen-backgrounds";
+import { companionImageSrc } from "@/entities/companion";
 import type { Together } from "@/entities/together/server";
 import type { ProfileData } from "@/views/profile/model/types";
 import type { JournalNote } from "@/views/profile/model/journal";
@@ -58,7 +59,8 @@ export async function prepareTab(tab: Destination, memory: Memory, signal: Abort
 
   await Promise.all([
     prepareBackground(tab),
-    ready("profile", async () => ({ status: "ready", demo: false, data: await request<ProfileData>("/api/profile", { signal }) })),
+    ready("profile", async () => ({ status: "ready", demo: false, data: await request<ProfileData>("/api/profile", { signal }) }))
+      .then(profile => picture(companionImageSrc(profile.data.me.companionStage))),
     ready("journal", async () => ({ status: "ready", ...(await request<{ notes: JournalNote[] }>("/api/profile/journal", { signal })) })),
   ]);
 }

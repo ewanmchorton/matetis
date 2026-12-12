@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { PHRASE_MAX_LENGTH, phraseFields } from "@/entities/daily-phrase";
 import { request } from "@/shared/api/request";
+import { bundledBackgroundPath } from "@/shared/config/screen-backgrounds";
 import { appPath } from "@/shared/config/app-path";
 import { Button } from "@/shared/ui/button";
 
@@ -44,7 +45,7 @@ function PhraseDialog({ day, text }: { day: string; text: string }) {
   return (
     <dialog ref={dialog} onClose={dismiss} aria-labelledby="phrase-title"
       className="fixed inset-0 m-auto max-h-[85dvh] w-full max-w-[440px] overflow-y-auto border-0 bg-transparent bg-[length:100%_100%] px-[clamp(24px,8vw,36px)] pt-[clamp(48px,16vw,72px)] pb-[clamp(32px,10vw,44px)] text-foreground backdrop:bg-black/35"
-      style={{ backgroundImage: `url("${appPath("/backgrounds/daily-phrase.webp")}")` }}>
+      style={{ backgroundImage: `url("${appPath(bundledBackgroundPath("daily-phrase"))}")` }}>
       <h2 id="phrase-title" tabIndex={-1} autoFocus className="type-title mx-2 text-primary outline-none">Фраза дня</h2>
       <div className="mx-2 mt-6 mb-6 space-y-4 break-words" aria-live="polite">
         {phrase ? <>
