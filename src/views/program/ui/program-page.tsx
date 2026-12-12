@@ -109,7 +109,7 @@ function DayBlock({
             key={practice.id}
             title={practice.title}
             meta={practiceMeta(practice)}
-            audioSrc={practice.programAudio ? programAudioSrc(practice.id) : undefined}
+            audioSrc={practice.programAudio ? programAudioSrc(practice.id, practice.audioVersion) : undefined}
             done={Boolean(practice.doneOn)}
             onDone={(done) => onDone([practice.id], done)}
             href={opensPracticeScreen(practice) ? `${routes.practice}/${practice.id}` : undefined}

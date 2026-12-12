@@ -186,7 +186,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
           {practice.programAudio ? (
             <AudioPlayer
               key={practice.id}
-              src={programAudioSrc(practice.id)}
+              src={programAudioSrc(practice.id, practice.audioVersion)}
               onEnded={mediaEnded}
             />
           ) : isStaticPrototype ? (

@@ -38,6 +38,6 @@ export function loadMyProgram(zone = programDeviceTimeZone(), signal?: AbortSign
   return request<MyProgram>(`/api/program${zone ? `?tz=${encodeURIComponent(zone)}` : ""}`, { signal });
 }
 
-export function programAudioSrc(practiceId: string) {
-  return appPath(`/api/program/practices/${encodeURIComponent(practiceId)}/audio`);
+export function programAudioSrc(practiceId: string, version?: string) {
+  return appPath(`/api/program/practices/${encodeURIComponent(practiceId)}/audio${version ? `?v=${encodeURIComponent(version)}` : ""}`);
 }

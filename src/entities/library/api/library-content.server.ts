@@ -477,10 +477,22 @@ export async function savePracticeAudio(viewerId: string, input: { id: unknown; 
   const [row] = await db.select().from(libraryPractice).where(eq(libraryPractice.id, input.id)).limit(1);
   if (!row || row.kind !== "audio") throw new AppError("invalid_kind", "Аудио прикладывается к аудиопрактике");
   await mkdir(audioRoot, { recursive: true });
-  const fileName = `${row.id}${extension}`;
-  await writeFile(path.join(audioRoot, fileName), Buffer.from(await input.file.arrayBuffer()));
-  if (row.audioPath && row.audioPath !== fileName) await rm(path.join(audioRoot, row.audioPath), { force: true });
-  await db.update(libraryPractice).set({ audioPath: fileName }).where(eq(libraryPractice.id, row.id));
+  const fileName = `${randomUUID()}${extension}`;
+  await writeFile(path.join(audioRoot, fileName), Buffer.from(await input.file.arrayBuffer()), { flag: "wx" });
+  let previous: string | null;
+  try {
+    previous = await db.transaction(async tx => {
+      const [current] = await tx.select({ audio: libraryPractice.audioPath }).from(libraryPractice)
+        .where(and(eq(libraryPractice.id, row.id), eq(libraryPractice.kind, "audio"))).for("update");
+      if (!current) throw new AppError("not_found", "Аудиопрактика не найдена");
+      await tx.update(libraryPractice).set({ audioPath: fileName }).where(eq(libraryPractice.id, row.id));
+      return current.audio;
+    });
+  } catch (error) {
+    await rm(path.join(audioRoot, fileName), { force: true });
+    throw error;
+  }
+  if (previous) await rm(path.join(audioRoot, previous), { force: true });
   return libraryCatalog();
 }
 
