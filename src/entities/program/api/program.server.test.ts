@@ -700,3 +700,23 @@ it("готовит неделю без фиктивных посещений и 
   expect(short.days).toHaveLength(2);
   expect(programFromWeek(short, "2026-12-26", [], [])?.navigator?.cycleDay).toBe(2);
 });
+
+it("показывает те же части, задания и следующее послание все восемь дней без сети", async () => {
+  await addMessage("Первый", 1);
+  await addMessage("Второй", 2);
+  await getMyProgram(anna, day(1));
+  const pack = await offlineWeek(anna, day(10), day(1));
+  const reads: string[] = [];
+  for (const [index, { date }] of pack.days.entries()) {
+    const saved = programFromWeek(pack, date, reads, reads);
+    const online = await getMyProgram(anna, day(index + 1));
+    expect(saved?.navigator).toEqual(online.navigator);
+    expect(saved?.navigator?.cycleDay).toBe(index % 7 + 1);
+    expect(saved?.navigator?.parts).toHaveLength(index === 6 ? 3 : 1);
+    expect(saved?.navigator?.masterName).toBe(index === 7 ? "Второй" : "Первый");
+    await markNavigatorRead(anna, day(index + 1));
+    reads.push(date);
+    expect(programFromWeek(pack, date, reads, reads)?.navigator?.read).toBe(true);
+  }
+  expect(reads).toHaveLength(8);
+});

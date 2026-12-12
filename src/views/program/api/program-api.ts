@@ -10,6 +10,7 @@ import { loadMyProgram, programDeviceTimeZone } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
+import { inOfflineShell, openOfflineScreen } from "@/shared/pwa/offline-navigation";
 import { toDateKey } from "@/shared/lib/date";
 import { useContentRefresh } from "@/shared/lib/use-content-refresh";
 import { usePendingSaves, useTabState } from "@/shared/lib/tab-memory";
@@ -89,6 +90,7 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
     function checkDay() {
       const now = new Date();
       const today = toDateKey(now);
+      if (today !== day && !inOfflineShell() && openOfflineScreen("/program")) return;
       setDay(today);
       setState(current => current.status === "ready" && current.program.today !== today
         ? { status: "loading" } : current);
@@ -103,7 +105,7 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", checkDay);
     };
-  }, [setState]);
+  }, [day, setState]);
 
   useContentRefresh(async (signal) => {
     const zone = programDeviceTimeZone();
