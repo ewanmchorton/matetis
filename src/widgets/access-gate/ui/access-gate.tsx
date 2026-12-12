@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { type MyAccess, useMyAccess } from "@/entities/access";
 import { ContactAdminButtons, ContactAdminText } from "@/features/contact-admin";
+import { clearMemberSnapshots, confirmOfflineAccess } from "@/shared/lib/member-snapshots";
 import { routes } from "@/shared/config/routes";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { ScreenLayout } from "@/widgets/screen-layout";
@@ -29,12 +30,25 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
   const kind = state.status === "ready" ? state.access.status.kind : null;
 
   useEffect(() => {
+    if (state.status === "signed-out") clearMemberSnapshots();
+    if (state.status !== "ready" || !state.access.owner) return;
+    if (initial?.owner && initial.owner !== state.access.owner) {
+      clearMemberSnapshots();
+      window.location.reload();
+      return;
+    }
+    const { owner, status } = state.access;
+    confirmOfflineAccess(owner, status.kind === "active" ? status.until : null);
+  }, [state, initial]);
+
+  useEffect(() => {
     if (state.status === "signed-out") router.replace(routes.auth);
     if (kind === "request" || kind === "scheduled") router.replace(routes.typeResult);
     if (kind === "none") router.replace(routes.typeTest);
   }, [state.status, kind, router]);
 
   if (state.status !== "ready") return null;
+  if (initial?.owner && state.access.owner !== initial.owner) return null;
   if (kind === "staff" || kind === "active") return children;
   if (kind !== "expired") return null;
 

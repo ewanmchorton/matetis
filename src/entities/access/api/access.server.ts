@@ -161,6 +161,7 @@ export async function hasAccess(viewer: Viewer, now = new Date()): Promise<boole
 export async function getMyAccess(viewer: Viewer, now = new Date()) {
   const [status, settings] = await Promise.all([accessStatusOf(viewer, now), readSettings()]);
   return {
+    owner: viewer.id,
     status,
     contact: contactOf(viewer),
     adminPhone: settings.adminPhone,

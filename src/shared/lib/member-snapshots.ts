@@ -13,6 +13,7 @@ function hint(present: boolean) {
 export function clearMemberSnapshots() {
   try {
     localStorage.removeItem(snapshotOwnerKey);
+    localStorage.removeItem(accessKey);
     for (const section of sections) localStorage.removeItem(prefix + section);
     hint(false);
   } catch { /* Хранилище может быть отключено. */ }
@@ -59,4 +60,27 @@ export function writeSnapshot(owner: string, section: string, value: { status: s
     if (localStorage.getItem(key) !== raw) localStorage.setItem(key, raw);
     if (section === "program") hint(true);
   } catch { /* Если места мало, используем данные в памяти. */ }
+}
+
+const accessKey = prefix + "access";
+
+/** Локальный срок для чтения сохранённых данных. Сервер проверяет права независимо. */
+export function confirmOfflineAccess(owner: string, until: string | null, now = Date.now()) {
+  try {
+    if (localStorage.getItem(snapshotOwnerKey) !== owner) return;
+    const expires = until ? Date.parse(until) : NaN;
+    localStorage.removeItem(accessKey);
+    if (expires > now) localStorage.setItem(accessKey, JSON.stringify({ owner, checked: now, expires }));
+  } catch { /* Без хранилища доступ остаётся только через сервер. */ }
+}
+
+export function offlineMember(now = Date.now()): { owner: string; expires: number } | undefined {
+  try {
+    const owner = localStorage.getItem(snapshotOwnerKey);
+    const raw = localStorage.getItem(accessKey);
+    if (!owner || !raw) return;
+    const entry = JSON.parse(raw);
+    if (entry.owner === owner && Number.isFinite(entry.checked) && Number.isFinite(entry.expires)
+      && entry.checked <= now && now < entry.expires) return { owner, expires: entry.expires };
+  } catch { /* Повреждённые данные не открываем. */ }
 }

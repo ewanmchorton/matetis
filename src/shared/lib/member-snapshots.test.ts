@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { clearMemberSnapshots, openMemberSnapshots, readSnapshot, writeSnapshot } from "./member-snapshots";
+import { confirmOfflineAccess, offlineMember, clearMemberSnapshots, openMemberSnapshots, readSnapshot, writeSnapshot } from "./member-snapshots";
 import { toDateKey } from "./date";
 
 beforeEach(() => {
@@ -40,4 +40,31 @@ it("на следующий день и при смене часового по�
     vi.setSystemTime(new Date(2026, 11, 13));
     expect(readSnapshot("anna", "program")).toBeUndefined();
   } finally { vi.useRealTimers(); }
+});
+
+it("открывает сохранённые разделы только до подтверждённого срока своего аккаунта", () => {
+  const now = Date.now();
+  const until = new Date(now + 60000).toISOString();
+  expect(offlineMember(now)).toBeUndefined();
+  confirmOfflineAccess("anna", until, now);
+  expect(offlineMember(now)).toEqual({ owner: "anna", expires: now + 60000 });
+  expect(offlineMember(now - 1)).toBeUndefined();
+  expect(offlineMember(now + 60000)).toBeUndefined();
+  openMemberSnapshots("ivan");
+  confirmOfflineAccess("anna", until, now);
+  expect(offlineMember(now)).toBeUndefined();
+  confirmOfflineAccess("ivan", until, now);
+  confirmOfflineAccess("ivan", null, now);
+  expect(offlineMember(now)).toBeUndefined();
+  confirmOfflineAccess("ivan", until, now);
+  clearMemberSnapshots();
+  openMemberSnapshots("ivan");
+  expect(offlineMember(now)).toBeUndefined();
+});
+
+it("отклоняет повреждённый или истёкший срок", () => {
+  confirmOfflineAccess("anna", "invalid");
+  expect(offlineMember()).toBeUndefined();
+  confirmOfflineAccess("anna", new Date(0).toISOString());
+  expect(offlineMember()).toBeUndefined();
 });

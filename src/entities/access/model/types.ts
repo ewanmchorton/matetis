@@ -11,6 +11,7 @@ export type AccessStatusDto =
 
 /** Ответ GET /api/access. */
 export type MyAccess = {
+  owner?: string;
   status: AccessStatusDto;
   /** Почта, @ник или tg:номер в Telegram – для готового сообщения администратору. */
   contact: string | null;
