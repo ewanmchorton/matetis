@@ -79,7 +79,6 @@ export async function syncOfflineMarks() {
       if (localStorage.getItem(name) !== raw) continue;
       await request("/api/program/offline", { method: "POST", body: raw });
       if (localStorage.getItem(name) === raw) localStorage.removeItem(name);
-
     }
   }
   async function serialized() {

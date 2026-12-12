@@ -20,6 +20,7 @@ export function FullscreenVideo({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [playing, setPlaying] = useState(false);
+  const [needsNetwork, setNeedsNetwork] = useState(false);
   const [failed, setFailed] = useState(false);
   const embed = videoUrl ? youTubeEmbedUrl(videoUrl) : null;
   const cover = videoUrl ? youTubeThumbnailUrl(videoUrl) : null;
@@ -40,6 +41,8 @@ export function FullscreenVideo({
         aria-label={title}
         className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-foreground/5 px-4 text-primary"
         onClick={() => {
+          setNeedsNetwork(!navigator.onLine);
+          if (!navigator.onLine) return;
           dialog.current?.showModal();
           setFailed(false);
           setPlaying(true);
@@ -48,6 +51,7 @@ export function FullscreenVideo({
         <VideoCover src={cover} className="absolute inset-0 size-full object-cover" />
         <VideoPlayMark />
       </button>
+      {needsNetwork && <p role="status" className="type-secondary">Для просмотра видео нужен интернет.</p>}
       <dialog
         ref={dialog}
         aria-label={title}

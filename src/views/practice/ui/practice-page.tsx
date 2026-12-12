@@ -5,7 +5,7 @@ import { saveOfflineMarks } from "@/entities/program/api/offline-marks";
 import { CheckIcon } from "lucide-react";
 
 import { TextGlow } from "@/shared/ui/text-glow";
-import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
+import { inOfflineShell, openOfflineScreen } from "@/shared/pwa/offline-navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -78,7 +78,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
 
   const withNotes = state.status === "ready" && isThinkingPractice(state.practice);
   useEffect(() => {
-    if (!withNotes || isStaticPrototype) return;
+    if (!withNotes || isStaticPrototype || inOfflineShell()) return;
     const controller = new AbortController();
     request<{ text: string }>(notePath, { signal: controller.signal }).then((saved) => {
       if (controller.signal.aborted) return;
@@ -219,7 +219,8 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
           <textarea
             id="practice-note"
             className="min-h-40 w-full resize-none rounded-3xl border border-white/60 bg-background/70 p-5 type-body text-foreground backdrop-blur-[6px] outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-            placeholder="Пара строк, если хочется чем-то поделиться"
+            readOnly={inOfflineShell()}
+            placeholder={inOfflineShell() ? "Для записи в журнал нужен интернет" : "Пара строк, если хочется чем-то поделиться"}
             maxLength={2000}
             value={note}
             onChange={(event) => { edited.current = true; setNote(event.target.value); }}

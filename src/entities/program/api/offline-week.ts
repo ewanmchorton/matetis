@@ -5,13 +5,13 @@ import { toDateKey } from "@/shared/lib/date";
 import { saveAudio } from "@/shared/pwa/offline-audio";
 import { programFromWeek, type OfflineWeek } from "../model/offline-week";
 import { programAudioSrc, programDeviceTimeZone } from "./my-program";
-
 import { applyMarks, pendingMarks, saveOfflineMarks, weekKey } from "./offline-marks";
 
 export async function prepareWeek(owner: string, signal: AbortSignal) {
   if (!navigator.onLine || offlineMember()?.owner !== owner || pendingMarks(owner).length) return;
   const pack = await request<OfflineWeek>("/api/program/offline", { signal, priority: "low" });
   if (signal.aborted || pack.base.userId !== owner || offlineMember()?.owner !== owner) return;
+  if (pendingMarks(owner).length) return;
   localStorage.setItem(weekKey, JSON.stringify(pack));
   const sources = new Set<string>();
   for (const choices of Object.values(pack.variants)) {

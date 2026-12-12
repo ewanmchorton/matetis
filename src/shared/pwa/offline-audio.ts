@@ -41,12 +41,12 @@ export function useOfflineAudio(src?: string) {
     let active = true;
     let url: string | undefined;
     async function restore(source: string) {
-      if (!inOfflineShell() && navigator.onLine) return;
+      if (url || (!inOfflineShell() && navigator.onLine)) return;
       const member = offlineMember();
       if (!member) return;
       const response = await caches.match(source, { cacheName: "matetis-audio-v1-" + member.owner });
       const blob = await response?.blob();
-      if (!active || !blob || member.owner !== offlineMember()?.owner) return;
+      if (!active || url || !blob || member.owner !== offlineMember()?.owner) return;
       url = URL.createObjectURL(blob);
       setSaved({ src: source, url });
     }
