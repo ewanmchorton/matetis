@@ -1,15 +1,15 @@
 import { request } from "@/shared/api/request";
-import { offlineMember, writeSnapshot } from "@/shared/lib/member-snapshots";
+import type { Together } from "@/entities/together/server";
+import { offlineMember, readSnapshot, writeSnapshot } from "@/shared/lib/member-snapshots";
 import { toDateKey } from "@/shared/lib/date";
 import { saveAudio } from "@/shared/pwa/offline-audio";
 import { programFromWeek, type OfflineWeek } from "../model/offline-week";
 import { programAudioSrc, programDeviceTimeZone } from "./my-program";
 
-const weekKey = "matetis:member:v1:week";
-const visitKey = "matetis:member:v1:visits";
+import { applyMarks, pendingMarks, saveOfflineMarks, weekKey } from "./offline-marks";
 
 export async function prepareWeek(owner: string, signal: AbortSignal) {
-  if (!navigator.onLine || offlineMember()?.owner !== owner) return;
+  if (!navigator.onLine || offlineMember()?.owner !== owner || pendingMarks(owner).length) return;
   const pack = await request<OfflineWeek>("/api/program/offline", { signal, priority: "low" });
   if (signal.aborted || pack.base.userId !== owner || offlineMember()?.owner !== owner) return;
   localStorage.setItem(weekKey, JSON.stringify(pack));
@@ -35,15 +35,24 @@ export function restoreDay(owner: string, now: Date) {
     const pack: OfflineWeek = JSON.parse(raw);
     if (pack.base.userId !== owner || pack.base.timeZone !== programDeviceTimeZone()) return;
     const today = toDateKey(now);
-    if (today <= pack.base.today) return;
-    const saved = JSON.parse(localStorage.getItem(visitKey) ?? "null");
-    const visits: string[] = saved?.owner === owner && Array.isArray(saved.days) ? saved.days : [];
-    const program = programFromWeek(pack, today, visits, []);
+    if (!pack.days.some(item => item.date === today)) return;
+    if (today > pack.base.today) saveOfflineMarks([{ kind: "visit" }]);
+    const items = pendingMarks(owner).map(entry => entry.item);
+    const visits = items.filter(item => item.kind === "visit").map(item => item.day);
+    const reads = items.filter(item => item.kind === "read").map(item => item.day);
+    const program = programFromWeek(pack, today, visits, reads);
     if (!program) return;
-    if (!visits.includes(today)) {
-      localStorage.setItem(visitKey, JSON.stringify({ owner, days: [...visits, today] }));
-    }
-    const snapshot = { status: "ready", program };
+    const snapshot = { status: "ready", program: applyMarks(program, items) };
     writeSnapshot(owner, "program", snapshot);
+    const together = readSnapshot<{ status: "ready"; data: Together }>(owner, "together");
+    const card = together?.data.card;
+    if (together && card?.kind === "active") {
+      const latest = items.findLast(item => item.kind === "practice" && item.id === card.practice.id
+        && item.day >= card.startsOn && item.day <= card.endsOn);
+      if (latest?.kind === "practice") {
+        const updated = { ...together, data: { ...together.data, card: { ...card, myDone: latest.done } } };
+        writeSnapshot(owner, "together", updated);
+      }
+    }
   } catch { /* При неполной копии не подставляем вчерашние данные. */ }
 }

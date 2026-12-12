@@ -56,6 +56,7 @@ function SavedScreen({ owner, path }: { owner: string; path: string }) {
 }
 
 export default function OfflinePage() {
+  const [revision, setRevision] = useState(0);
   const [session, setSession] = useState<{ owner: string; path: string; day: string } | null>();
   useEffect(() => {
 
@@ -79,12 +80,17 @@ export default function OfflinePage() {
       if (!event.key || event.key === snapshotOwnerKey) setSession(null);
       else check();
     }
+    function saved() {
+      check();
+      setRevision(value => value + 1);
+    }
     function reconnect() {
       location.replace(appPath(currentPath()));
     }
     check();
     window.addEventListener("matetis-offline-navigation", check);
     window.addEventListener("popstate", check);
+    window.addEventListener("matetis-offline-saved", saved);
     window.addEventListener("online", reconnect);
     window.addEventListener("storage", changed);
     window.addEventListener("pageshow", check);
@@ -93,6 +99,7 @@ export default function OfflinePage() {
       clearTimeout(timer);
       window.removeEventListener("matetis-offline-navigation", check);
       window.removeEventListener("popstate", check);
+      window.removeEventListener("matetis-offline-saved", saved);
       window.removeEventListener("online", reconnect);
       window.removeEventListener("storage", changed);
       window.removeEventListener("pageshow", check);
@@ -100,7 +107,7 @@ export default function OfflinePage() {
     };
   }, []);
   return <div data-offline-shell className="flex flex-1 flex-col">
-    {session ? <SavedScreen key={session.day} {...session} /> : session === null && <div className="p-6">
+    {session ? <SavedScreen key={session.day + revision} {...session} /> : session === null && <div className="p-6">
       <p>Подключитесь к интернету, чтобы проверить доступ.</p>
       <a href={appPath("/program")}>Повторить</a>
     </div>}

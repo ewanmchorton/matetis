@@ -1,5 +1,7 @@
 "use client";
 
+import { saveOfflineMarks } from "@/entities/program/api/offline-marks";
+
 import { CheckIcon } from "lucide-react";
 
 import { TextGlow } from "@/shared/ui/text-glow";
@@ -100,6 +102,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
 
   async function markDone() {
     if (state.status !== "ready" || state.practice.doneOn || isStaticPrototype) return;
+    if (saveOfflineMarks([{ kind: "practice", id: practiceId, done: true }])) return;
     if (markRequest.current?.id === practiceId) {
       await markRequest.current.promise;
       return;

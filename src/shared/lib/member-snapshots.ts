@@ -17,7 +17,10 @@ export function clearMemberSnapshots() {
     if (owner && typeof caches !== "undefined") void caches.delete("matetis-audio-v1-" + owner).catch(() => undefined);
     localStorage.removeItem(accessKey);
     localStorage.removeItem(prefix + "week");
-    localStorage.removeItem(prefix + "visits");
+    if (owner) {
+      const pending = prefix + "pending:" + encodeURIComponent(owner) + ":";
+      for (const key of Object.keys(localStorage)) if (key.startsWith(pending)) localStorage.removeItem(key);
+    }
     for (const section of sections) localStorage.removeItem(prefix + section);
     hint(false);
   } catch { /* Хранилище может быть отключено. */ }

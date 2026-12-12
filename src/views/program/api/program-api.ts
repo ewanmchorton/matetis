@@ -1,5 +1,7 @@
 "use client";
 
+import { applyMarks, pendingMarks, saveOfflineMarks } from "@/entities/program/api/offline-marks";
+
 import { useCallback, useEffect, useState } from "react";
 
 import type { CompanionScreen } from "@/entities/companion";
@@ -132,6 +134,16 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
   }
 
   const setDone = (practiceIds: string[], done: boolean) => {
+    try {
+      if (state.status === "ready" && saveOfflineMarks(practiceIds.map(id => ({ kind: "practice", id, done })))) {
+        const items = pendingMarks(state.program.userId).map(entry => entry.item);
+        accept({ status: "ready", program: applyMarks(state.program, items) });
+        return;
+      }
+    } catch {
+      setActionError("Не удалось сохранить отметку на телефоне");
+      return;
+    }
     // Галочка ставится сразу, сервер подтверждает после.
     setState((current) => {
       if (current.status !== "ready") return current;

@@ -7,6 +7,11 @@ const cacheName = "matetis-offline-shell-v1";
 export async function prepareOfflineShell() {
   if (!("caches" in window) || !("serviceWorker" in navigator)) return;
   await navigator.serviceWorker.ready;
+  if (navigator.locks) await navigator.locks.request(cacheName, updateShell);
+  else await updateShell();
+}
+
+async function updateShell() {
   const cache = await caches.open(cacheName);
   const page = await fetch(offlinePath, { credentials: "omit", cache: "no-cache", redirect: "error", priority: "low" });
   if (!page.ok || !page.headers.get("content-type")?.includes("text/html")) return;
@@ -32,4 +37,7 @@ export async function prepareOfflineShell() {
   }
   await Promise.all([load(), load()]);
   await cache.put(offlinePath, new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
+  for (const old of await cache.keys()) {
+    if (new URL(old.url).pathname.startsWith(appPath("/_next/static/")) && !assets.has(old.url)) await cache.delete(old);
+  }
 }

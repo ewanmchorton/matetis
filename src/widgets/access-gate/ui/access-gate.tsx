@@ -7,6 +7,7 @@ import { type MyAccess, useMyAccess } from "@/entities/access";
 import { ContactAdminButtons, ContactAdminText } from "@/features/contact-admin";
 import { clearMemberSnapshots, confirmOfflineAccess } from "@/shared/lib/member-snapshots";
 import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
+import { syncOfflineMarks } from "@/entities/program/api/offline-marks";
 import { isServerBuild } from "@/shared/config/env";
 import { prepareOfflineShell } from "@/shared/pwa/offline-shell";
 import { routes } from "@/shared/config/routes";
@@ -34,6 +35,11 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
 
   useEffect(() => {
     if (!isServerBuild || kind !== "active") return;
+    function sync() {
+      void syncOfflineMarks().catch(() => undefined);
+    }
+    sync();
+    window.addEventListener("online", sync);
     function navigate(event: MouseEvent) {
       if (navigator.onLine || event.defaultPrevented || event.button !== 0) return;
       const link = event.target instanceof Element && event.target.closest("a");
@@ -49,6 +55,7 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
     document.addEventListener("click", navigate, true);
     const handle = window.setTimeout(() => void prepareOfflineShell().catch(() => undefined), 1500);
     return () => {
+      window.removeEventListener("online", sync);
       document.removeEventListener("click", navigate, true);
       window.clearTimeout(handle);
     };

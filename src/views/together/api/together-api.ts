@@ -6,6 +6,7 @@ import type { InviteOptions, Together } from "@/entities/together/server";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 import { addDays, toDateKey } from "@/shared/lib/date";
+import { saveOfflineMarks } from "@/entities/program/api/offline-marks";
 import { useTabState } from "@/shared/lib/tab-memory";
 
 import { demoOptions, demoTogether, isDemoKind, type DemoKind } from "../model/demo";
@@ -120,6 +121,10 @@ export function useTogether() {
 
   function mark(done: boolean) {
     if (!card || card.kind !== "active") return;
+    if (!demo && state.status === "ready" && saveOfflineMarks([{ kind: "practice", id: card.practice.id, done }])) {
+      accept({ ...state, data: { ...state.data, card: { ...card, myDone: done } } });
+      return;
+    }
     return run(`/api/together/${card.id}/mark`, { done }, (data) => ({
       ...data,
       card: { ...card, myDone: done },

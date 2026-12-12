@@ -7,6 +7,7 @@ import { CompanionAvatar, CompanionImage } from "@/entities/companion";
 import { getPersonType } from "@/entities/person-type";
 import { PhraseSettings } from "@/features/phrase-notifications";
 import { enableOnDevice } from "@/features/phrase-notifications/model/device";
+import { syncOfflineMarks } from "@/entities/program/api/offline-marks";
 import { clearMemberSnapshots } from "@/shared/lib/member-snapshots";
 import { authClient } from "@/shared/auth/client";
 import { isTelegramContact } from "@/shared/auth/contact";
@@ -40,6 +41,16 @@ export function ProfilePage({ initialBackground }: { initialBackground?: string 
   async function signOut() {
     if (isStaticPrototype) {
       router.push(routes.auth);
+      return;
+    }
+    if (!navigator.onLine) {
+      setActionError("Для выхода из аккаунта нужен интернет.");
+      return;
+    }
+    try {
+      await syncOfflineMarks();
+    } catch {
+      setActionError("Не удалось отправить отметки. Проверьте интернет перед выходом.");
       return;
     }
     const result = await authClient.signOut();

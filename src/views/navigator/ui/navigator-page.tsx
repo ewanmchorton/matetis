@@ -1,5 +1,7 @@
 "use client";
 
+import { saveOfflineMarks } from "@/entities/program/api/offline-marks";
+
 import { XIcon } from "lucide-react";
 import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
 import { useRouter } from "next/navigation";
@@ -86,6 +88,10 @@ export function NavigatorPage() {
     if (!navigator || read || pending) return;
     setPending(true);
     const readState = { status: "ready", navigator: { ...navigator, read: true } } as const;
+    if (saveOfflineMarks([{ kind: "read", id: navigator.messageId, cycleDay: navigator.cycleDay }])) {
+      goBack();
+      return;
+    }
     if (isStaticPrototype) {
       markDemoNavigatorRead();
       remember(readState);
