@@ -37,7 +37,7 @@ import { AudioPlayer } from "./audio-player";
 type State =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ready"; practice: ProgramPractice; today: string; imageSrc: string | null };
+  | { status: "ready"; practice: ProgramPractice; reading: boolean; today: string; imageSrc: string | null };
 
 const daypartNames = { morning: "Утро", evening: "Вечер" } as const;
 
@@ -92,7 +92,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   const savingDone = usePendingSaves().includes(`done:${practiceId}`);
   const completed = Boolean(practice?.doneOn) || savingDone;
   const withAudio = practice ? isAudioPractice(practice) : false;
-  const reading = practice ? isAwarenessPractice(practice) : false;
+  const reading = state.status === "ready" && state.reading;
   const practiceImage = state.status === "ready" ? state.imageSrc : null;
 
   async function saveNote() {
@@ -145,6 +145,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   return (
     <ScreenLayout
       variant="page"
+      pinActions={reading}
       background={practice ? (reading || withAudio ? "04_earth_04_practice" : "04_earth_03_lizard") : undefined}
       imageSrc={practiceImage}
       beforeTitle={
@@ -157,7 +158,8 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       title={practice?.title ?? "Практика"}
       actions={
         reading ? (
-          <BackButton onClick={goBack} />
+          // На iOS создаём слой кнопки сразу, до первого касания и сдвига :active.
+          <BackButton className="transform-gpu transition-colors" onClick={goBack} />
         ) : (
           <>
             <BackButton onClick={() => void finish(false)} />
@@ -241,7 +243,7 @@ function practiceState(program: MyProgram, id: string): State {
   const { practice, position } = findPractice(program, id);
   if (!practice) return { status: "error", message: "Практика сейчас недоступна" };
   const backgrounds = program.backgrounds.practice;
-  return { status: "ready", practice, today: program.today, imageSrc: backgrounds[position % backgrounds.length] ?? null };
+  return { status: "ready", practice, reading: isAwarenessPractice(program, id), today: program.today, imageSrc: backgrounds[position % backgrounds.length] ?? null };
 }
 
 /** Пронумерованные шаги – списком с отступом под номером, остальное – абзацем. */

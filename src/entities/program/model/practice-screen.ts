@@ -1,5 +1,5 @@
 // Какие практики открываются на своём экране и что на нём показать.
-import type { ProgramPractice } from "../api/my-program.server";
+import type { MyProgram, ProgramPractice } from "../api/my-program.server";
 
 /** «Мышление по навигатору дня» – экран с заметками для себя. */
 export const isThinkingPractice = (practice: ProgramPractice) => practice.title.startsWith("Мышление по навигатору");
@@ -15,7 +15,8 @@ export const opensPracticeScreen = (practice: ProgramPractice) =>
   practice.hasVideo || isThinkingPractice(practice) || isAudioPractice(practice);
 
 /** Осознание читают целиком на экране практики, на программе – только начало. */
-export const isAwarenessPractice = (practice: ProgramPractice) => practice.title.startsWith("Осознание");
+export const isAwarenessPractice = (program: Pick<MyProgram, "awareness">, id: string) =>
+  program.awareness.some((item) => item.id === id);
 
 /** На карточке программы начало помещается примерно в три строки. */
 const AWARENESS_PREVIEW_LIMIT = 110;
