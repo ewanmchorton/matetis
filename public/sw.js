@@ -64,7 +64,7 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((names) =>
         Promise.all(
-          names.filter((name) => name.startsWith("matetis-") && !CACHES.includes(name)).map((name) => caches.delete(name)),
+          names.filter((name) => name.startsWith("matetis-") && !name.startsWith("matetis-audio-v1-") && !CACHES.includes(name)).map((name) => caches.delete(name)),
         ),
       )
       .then(() => self.clients.claim()),

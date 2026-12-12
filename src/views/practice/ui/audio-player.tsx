@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useOfflineAudio } from "@/shared/pwa/offline-audio";
 import { AudioPlayButton, toggleAudio } from "@/shared/ui/audio-play-button";
 import { GlassCard } from "@/shared/ui/glass-card";
 
@@ -10,6 +11,7 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds
 
 /** Плеер практики. Без файла показывает макет с заданной длительностью. */
 export function AudioPlayer({ src, durationSeconds = 0, onEnded }: { src?: string; durationSeconds?: number; onEnded?: () => void }) {
+  const source = useOfflineAudio(src);
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -25,7 +27,7 @@ export function AudioPlayer({ src, durationSeconds = 0, onEnded }: { src?: strin
       {src && (
         <audio
           ref={audio}
-          src={src}
+          src={source}
           preload="metadata"
           onDurationChange={({ currentTarget }) =>
             setDuration(Number.isFinite(currentTarget.duration) ? currentTarget.duration : 0)

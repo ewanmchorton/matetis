@@ -12,7 +12,9 @@ function hint(present: boolean) {
 
 export function clearMemberSnapshots() {
   try {
+    const owner = localStorage.getItem(snapshotOwnerKey);
     localStorage.removeItem(snapshotOwnerKey);
+    if (owner && typeof caches !== "undefined") void caches.delete("matetis-audio-v1-" + owner).catch(() => undefined);
     localStorage.removeItem(accessKey);
     for (const section of sections) localStorage.removeItem(prefix + section);
     hint(false);

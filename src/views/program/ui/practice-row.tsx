@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { typograph } from "@/shared/lib/typograph";
+import { useOfflineAudio } from "@/shared/pwa/offline-audio";
 import { AudioPlayButton, toggleAudio } from "@/shared/ui/audio-play-button";
 import { Checkbox } from "@/shared/ui/checkbox";
 
@@ -62,6 +63,7 @@ export function PracticeRow({
 }
 
 function RowAudio({ src, title, onEnded }: { src: string; title: string; onEnded?: () => void }) {
+  const source = useOfflineAudio(src);
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -73,7 +75,7 @@ function RowAudio({ src, title, onEnded }: { src: string; title: string; onEnded
     <>
       <audio
         ref={audio}
-        src={src}
+        src={source}
         preload="none"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}

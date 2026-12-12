@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { CompanionScreen } from "@/entities/companion";
-import { loadMyProgram, programDeviceTimeZone } from "@/entities/program";
+import { saveAudio } from "@/shared/pwa/offline-audio";
+import { loadMyProgram, programAudioSrc, programDeviceTimeZone } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
@@ -41,6 +42,17 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
   const [state, setState, , accept] = useTabState<ProgramState>("program",
     initialProgram ? { status: "ready", program: initialProgram } : { status: "loading" },
   );
+  useEffect(() => {
+    if (state.status !== "ready" || isStaticPrototype) return;
+    const { program } = state;
+    const handle = window.setTimeout(() => {
+      for (const practice of [...program.morning, ...program.evening]) {
+        if (!practice.programAudio || !practice.audioVersion) continue;
+        void saveAudio(program.userId, programAudioSrc(practice.id, practice.audioVersion)).catch(() => undefined);
+      }
+    }, 1000);
+    return () => window.clearTimeout(handle);
+  }, [state]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [companionScreen, setCompanionScreen] = useState<CompanionScreen | null>(null);
 
