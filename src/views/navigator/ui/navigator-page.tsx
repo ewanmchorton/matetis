@@ -1,6 +1,7 @@
 "use client";
 
 import { XIcon } from "lucide-react";
+import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -42,6 +43,9 @@ const partTitleClass = "font-display text-[26px] leading-[1.2] font-medium text-
 /** Экран навигатора дня: часть послания (на 7-й день – послание полностью), источник, задание, «Прочитано». */
 export function NavigatorPage() {
   const router = useRouter();
+  function goBack() {
+    if (!openOfflineScreen(routes.program)) router.push(routes.program);
+  }
   const save = useBackgroundSave();
   const previous = useRemembered<{ program: MyProgram }>("program");
   const [state, setState, remember] = useTabState<State>("navigator", () => {
@@ -94,7 +98,7 @@ export function NavigatorPage() {
         if (result.marked !== false) remember(readState);
       });
     }
-    router.push(routes.program);
+    goBack();
   }
 
   const content = (
@@ -199,7 +203,7 @@ export function NavigatorPage() {
       subtitle={navigator?.newTask ? "Прочитайте послание ещё раз и выполните новое задание" : undefined}
       actions={
         <>
-          <BackButton onClick={() => router.push(routes.program)} />
+          <BackButton onClick={goBack} />
           <Button size="cta" className={read ? "flex-1 bg-primary/15 text-primary disabled:opacity-100" : "flex-1"} disabled={pending || !navigator || read} onClick={markRead}>
             Прочитано
           </Button>

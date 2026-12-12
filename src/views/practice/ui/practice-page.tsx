@@ -3,6 +3,7 @@
 import { CheckIcon } from "lucide-react";
 
 import { TextGlow } from "@/shared/ui/text-glow";
+import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -47,6 +48,9 @@ const PLACEHOLDER_AUDIO_SECONDS = 5 * 60;
  */
 export function PracticePage({ practiceId }: { practiceId: string }) {
   const router = useRouter();
+  function goBack() {
+    if (!openOfflineScreen(routes.program)) router.push(routes.program);
+  }
   const save = useBackgroundSave();
   const previous = useRemembered<{ program: MyProgram }>("program");
   const [state, setState] = useState<State>(() => {
@@ -132,7 +136,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
         if (done) await markDone();
       });
     }
-    router.push(routes.program);
+    goBack();
   }
 
   return (
@@ -150,7 +154,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       title={practice?.title ?? "Практика"}
       actions={
         reading ? (
-          <BackButton onClick={() => router.push(routes.program)} />
+          <BackButton onClick={goBack} />
         ) : (
           <>
             <BackButton onClick={() => void finish(false)} />

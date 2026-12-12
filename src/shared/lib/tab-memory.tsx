@@ -36,11 +36,20 @@ export function useTabPreparation() {
 }
 
 /** Данные живут только в открытой части приложения с проверенным доступом. */
-export function TabMemory({ children, owner }: { children: ReactNode; owner?: string }) {
-  const [cache] = useState(() => new Map<string, unknown>());
+export function TabMemory({ children, owner, offline }: { children: ReactNode; owner?: string; offline?: boolean }) {
+  const [cache] = useState(() => {
+    const initial = new Map<string, unknown>();
+    if (offline && owner) {
+      for (const key of ["program", "together", "library", "profile", "journal"]) {
+        const saved = readSnapshot(owner, key);
+        if (saved) initial.set(key, saved);
+      }
+    }
+    return initial;
+  });
   useLayoutEffect(() => {
     if (!owner) return;
-    openMemberSnapshots(owner);
+    if (!offline) openMemberSnapshots(owner);
     function changed(event: StorageEvent) {
       if (event.key === snapshotOwnerKey && event.newValue !== owner) window.location.reload();
     }
@@ -53,7 +62,7 @@ export function TabMemory({ children, owner }: { children: ReactNode; owner?: st
       window.removeEventListener("storage", changed);
       window.removeEventListener("pageshow", restored);
     };
-  }, [owner]);
+  }, [owner, offline]);
   const [saves, setSaves] = useState<Save[]>([]);
   const writes = useRef(new Map<string, Promise<void>>());
   function save(key: string, write: Save["write"]) {

@@ -55,7 +55,8 @@ const SCRIPT_CACHE = "matetis-scripts-v1";
 const SCRIPT_LIMIT = 300;
 const OFFLINE_READER_CACHE = "matetis-offline-reader-v1";
 const OFFLINE_BOOK_CACHE = "matetis-offline-books-v1";
-const CACHES = [IMAGE_CACHE, SCRIPT_CACHE, OFFLINE_READER_CACHE, OFFLINE_BOOK_CACHE];
+const OFFLINE_SHELL = "matetis-offline-shell-v1";
+const CACHES = [OFFLINE_SHELL, IMAGE_CACHE, SCRIPT_CACHE, OFFLINE_READER_CACHE, OFFLINE_BOOK_CACHE];
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -134,10 +135,20 @@ async function freshImageOrOffline(event) {
 }
 
 // Для запуска без сети используем только публичную оболочку читалки.
-async function navigationOrOfflineBooks(request, offlineUrl, isReaderPage) {
+async function navigationOrOfflineBooks(request, offlineUrl, route) {
   try {
     return await fetch(request);
   } catch (error) {
+    const isReaderPage = route === "offline-books";
+    if (!isReaderPage) {
+      const url = new URL("offline", self.registration.scope);
+      const shell = await (await caches.open(OFFLINE_SHELL)).match(url);
+      if (shell) {
+        if (route === "offline") return shell;
+        url.searchParams.set("path", "/" + (route || "program"));
+        return Response.redirect(url);
+      }
+    }
     const saved = await (await caches.open(OFFLINE_READER_CACHE)).match(offlineUrl);
     if (!saved) throw error;
     return isReaderPage ? saved : Response.redirect(offlineUrl);
@@ -145,7 +156,8 @@ async function navigationOrOfflineBooks(request, offlineUrl, isReaderPage) {
 }
 
 async function readerAssetOrFetch(event) {
-  const saved = await (await caches.open(OFFLINE_READER_CACHE)).match(event.request);
+  const saved = await (await caches.open(OFFLINE_SHELL)).match(event.request) ??
+    await (await caches.open(OFFLINE_READER_CACHE)).match(event.request);
   if (saved) return saved;
   return isAppScript(event.request) ? savedScriptOrFetch(event) : fetch(event.request);
 }
@@ -157,8 +169,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   const route = url.pathname.slice(scope.pathname.length).replace(/\/$/, "");
   const offlineUrl = new URL("offline-books/", scope);
-  if (request.mode === "navigate" && ["", "program", "library", "offline-books"].includes(route)) {
-    event.respondWith(navigationOrOfflineBooks(request, offlineUrl, route === "offline-books"));
+  if (request.mode === "navigate" && (["", "program", "library", "offline-books", "offline", "profile", "profile/journal", "navigator", "together"].includes(route) || /^practice\/[\w-]+$/.test(route))) {
+    event.respondWith(navigationOrOfflineBooks(request, offlineUrl, route));
   } else if (isDesignImage(request)) {
     event.respondWith(freshImageOrOffline(event));
   } else if (route.startsWith("_next/static/") || route.startsWith("vendor/")) {

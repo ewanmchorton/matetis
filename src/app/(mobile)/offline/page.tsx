@@ -1,0 +1,102 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
+import { appPath } from "@/shared/config/app-path";
+import { offlineMember, readSnapshot, snapshotOwnerKey } from "@/shared/lib/member-snapshots";
+import { TabMemory } from "@/shared/lib/tab-memory";
+import { BottomNav } from "@/widgets/bottom-nav";
+import { ProgramPage } from "@/views/program";
+import { PracticePage } from "@/views/practice";
+import { NavigatorPage } from "@/views/navigator";
+import { ProfilePage } from "@/views/profile";
+import { JournalPage } from "@/views/profile/ui/journal-page";
+import { TogetherPage } from "@/views/together";
+import { LibraryPage } from "@/views/library";
+
+const screens = {
+  "/program": ["program", ProgramPage],
+  "/navigator": ["program", NavigatorPage],
+  "/profile": ["profile", ProfilePage],
+  "/profile/journal": ["journal", JournalPage],
+  "/together": ["together", TogetherPage],
+  "/library": ["library", LibraryPage],
+} as const;
+
+function currentPath() {
+  const path = new URLSearchParams(location.search).get("path") || "/program";
+  return Object.hasOwn(screens, path) || /^\/practice\/[\w-]+$/.test(path) ? path : "/program";
+}
+
+function SavedScreen({ owner, path }: { owner: string; path: string }) {
+  const practice = path.startsWith("/practice/");
+  const [section, Screen] = practice ? screens["/program"] : screens[path as keyof typeof screens];
+  const saved = readSnapshot(owner, section);
+  const tab = !practice && path !== "/navigator" && path !== "/profile/journal";
+  const content = !saved ? <p className="p-6">Для загрузки этого раздела нужен интернет.</p>
+    : practice ? <PracticePage practiceId={path.slice("/practice/".length)} /> : <Screen />;
+  return (
+    <TabMemory owner={owner} offline>
+      <div className={tab ? "flex flex-1 flex-col pb-[calc(max(var(--nav-bottom),var(--safe-bottom)-12px)+var(--nav-height))]" : "flex flex-1 flex-col"} onClickCapture={event => {
+        const link = event.target instanceof Element && event.target.closest("a");
+        if (!link || link.origin !== location.origin || !link.pathname.startsWith(appPath("/"))) return;
+        const next = link.pathname.slice(appPath("/").length - 1);
+        if (!Object.hasOwn(screens, next) && !next.startsWith("/practice/")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openOfflineScreen(next);
+      }}>
+        {content}
+        {tab ? <BottomNav offlinePath={path} /> : null}
+      </div>
+    </TabMemory>
+  );
+}
+
+export default function OfflinePage() {
+  const [session, setSession] = useState<{ owner: string; path: string } | null>();
+  useEffect(() => {
+
+    const owner = offlineMember()?.owner;
+    let timer: ReturnType<typeof setTimeout>;
+    function check() {
+      clearTimeout(timer);
+      const member = offlineMember();
+      if (!member || member.owner !== owner) {
+        setSession(null);
+        return;
+      }
+      setSession({ owner: member.owner, path: currentPath() });
+      timer = setTimeout(check, Math.min(2147000000, Math.max(1, member.expires - Date.now())));
+    }
+    function changed(event: StorageEvent) {
+      if (!event.key || event.key === snapshotOwnerKey) setSession(null);
+      else check();
+    }
+    function reconnect() {
+      location.replace(appPath(currentPath()));
+    }
+    check();
+    window.addEventListener("matetis-offline-navigation", check);
+    window.addEventListener("popstate", check);
+    window.addEventListener("online", reconnect);
+    window.addEventListener("storage", changed);
+    window.addEventListener("pageshow", check);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("matetis-offline-navigation", check);
+      window.removeEventListener("popstate", check);
+      window.removeEventListener("online", reconnect);
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("pageshow", check);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+  return <div data-offline-shell className="flex flex-1 flex-col">
+    {session ? <SavedScreen {...session} /> : session === null && <div className="p-6">
+      <p>Подключитесь к интернету, чтобы проверить доступ.</p>
+      <a href={appPath("/program")}>Повторить</a>
+    </div>}
+  </div>;
+}

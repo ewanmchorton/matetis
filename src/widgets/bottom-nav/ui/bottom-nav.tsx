@@ -19,8 +19,9 @@ const tabs = [
 ] as const;
 
 /** Нижнее меню: плавающая панель, положение – docs/design-guide.md, раздел «Расположение». */
-export function BottomNav() {
-  const pathname = usePathname();
+export function BottomNav({ offlinePath }: { offlinePath?: string } = {}) {
+  const current = usePathname();
+  const pathname = offlinePath ?? current;
 
   const router = useRouter();
   const memory = useTabPreparation();

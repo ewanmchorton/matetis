@@ -1,5 +1,6 @@
 "use client";
 
+import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
@@ -16,6 +17,9 @@ import { journalDate } from "../model/journal";
 /** Все записи журнала. Фон тот же, что у профиля. */
 export function JournalPage() {
   const router = useRouter();
+  function goBack() {
+    if (!openOfflineScreen(routes.profile)) router.push(routes.profile);
+  }
   const background = useScreenBackground("profile");
   const state = useJournal();
 
@@ -30,7 +34,7 @@ export function JournalPage() {
       imageSrc={background}
       title="Журнал"
       clearNav
-      actions={<BackButton onClick={() => router.push(routes.profile)} />}
+      actions={<BackButton onClick={goBack} />}
     >
       {state.status === "loading" && <GlassCard aria-hidden className="h-40 animate-pulse" />}
       {state.status === "error" && (

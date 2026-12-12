@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent } from "react";
 
+import { inOfflineShell } from "@/shared/pwa/offline-navigation";
 import { appPath } from "@/shared/config/app-path";
 import { isStaticPrototype } from "@/shared/config/env";
 
@@ -10,7 +11,7 @@ export function useContentRefresh(load: (signal: AbortSignal) => Promise<void>, 
   const refresh = useEffectEvent(load);
 
   useEffect(() => {
-    if (isStaticPrototype) return;
+    if (isStaticPrototype || inOfflineShell()) return;
     let active: AbortController | null = null;
     let source: EventSource | null = null;
     let queued = false;

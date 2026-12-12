@@ -6,6 +6,9 @@ import { useEffect, type ReactNode } from "react";
 import { type MyAccess, useMyAccess } from "@/entities/access";
 import { ContactAdminButtons, ContactAdminText } from "@/features/contact-admin";
 import { clearMemberSnapshots, confirmOfflineAccess } from "@/shared/lib/member-snapshots";
+import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
+import { isServerBuild } from "@/shared/config/env";
+import { prepareOfflineShell } from "@/shared/pwa/offline-shell";
 import { routes } from "@/shared/config/routes";
 import { GlassCard } from "@/shared/ui/glass-card";
 import { ScreenLayout } from "@/widgets/screen-layout";
@@ -28,6 +31,28 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
   const pathname = usePathname();
   const state = useMyAccess(initial);
   const kind = state.status === "ready" ? state.access.status.kind : null;
+
+  useEffect(() => {
+    if (!isServerBuild || kind !== "active") return;
+    function navigate(event: MouseEvent) {
+      if (navigator.onLine || event.defaultPrevented || event.button !== 0) return;
+      const link = event.target instanceof Element && event.target.closest("a");
+      if (!link || link.origin !== location.origin) return;
+      const scope = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+      const path = link.pathname.slice(scope.length);
+      if (!/^\/(program|profile|profile\/journal|navigator|together|library|practice\/[\w-]+)$/.test(path)) return;
+      if (openOfflineScreen(path)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+    document.addEventListener("click", navigate, true);
+    const handle = window.setTimeout(() => void prepareOfflineShell().catch(() => undefined), 1500);
+    return () => {
+      document.removeEventListener("click", navigate, true);
+      window.clearTimeout(handle);
+    };
+  }, [kind]);
 
   useEffect(() => {
     if (state.status === "signed-out") clearMemberSnapshots();
