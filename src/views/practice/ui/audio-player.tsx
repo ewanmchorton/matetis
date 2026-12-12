@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { useOfflineAudio } from "@/shared/pwa/offline-audio";
+import { offlineMember } from "@/shared/lib/member-snapshots";
+import { saveAudio, useOfflineAudio } from "@/shared/pwa/offline-audio";
 import { AudioPlayButton, toggleAudio } from "@/shared/ui/audio-play-button";
 import { GlassCard } from "@/shared/ui/glass-card";
 
@@ -33,7 +34,14 @@ export function AudioPlayer({ src, durationSeconds = 0, onEnded }: { src?: strin
             setDuration(Number.isFinite(currentTarget.duration) ? currentTarget.duration : 0)
           }
           onTimeUpdate={({ currentTarget }) => setCurrent(currentTarget.currentTime)}
-          onPlay={() => setPlaying(true)}
+          onPlay={() => {
+            setPlaying(true);
+            // В отличие от программы, записи библиотеки сохраняем только после запуска.
+            const owner = offlineMember()?.owner;
+            if (owner && source === src && src.includes("?v=")) {
+              void saveAudio(owner, src).catch(() => undefined);
+            }
+          }}
           onPause={() => setPlaying(false)}
           onEnded={() => {
             setPlaying(false);
