@@ -2,16 +2,17 @@
 // Обычно утро в 8:00 и вечер в 20:00 по часам телефона.
 // Если этот час не входит в промежуток уведомлений из профиля, напоминание уходит на границу промежутка:
 // утро – в час «с», вечер – в час «до».
-import { and, desc, eq, lte } from "drizzle-orm";
+import { and, desc, eq, lte, max, sql } from "drizzle-orm";
 
 import { hasAccess } from "@/entities/access/server";
 import { DEFAULT_TIME_ZONE, localDay, localHour } from "@/entities/daily-phrase/model/zoned-time";
 import { isInTheApp, countsAsMorningActivity, reminderDueNow } from "@/entities/person-settings/model/reminder-time";
 import type { ContactPerson } from "@/shared/auth/contact";
-import { APP_NAME } from "@/shared/config/brand";
 import { routes } from "@/shared/config/routes";
-import { db, personSettings, practiceMark, practiceReminderDelivery, pushSubscription, user } from "@/shared/db";
+import { db, personSettings, practiceMark, practiceReminderDelivery, practiceReminderText, pushSubscription, user } from "@/shared/db";
 import { sendPushToUser } from "@/shared/push/subscriptions.server";
+
+import { reminderContent, type ReminderPart } from "../model/reminder-content";
 
 const MORNING_HOUR = 8;
 const EVENING_HOUR = 20;
@@ -31,13 +32,6 @@ export function practiceReminderHours(fromHour: number, toHour: number): { morni
     evening: inside(EVENING_HOUR) ? EVENING_HOUR : toHour === 24 ? 0 : toHour,
   };
 }
-
-const texts = {
-  morning: "Начните день с внутренней настройки.",
-  evening: "Время для размышления.",
-} as const;
-
-type Part = keyof typeof texts;
 
 /**
  * Отправить утренние и вечерние напоминания тем, кто включил их и разрешил уведомления
@@ -73,7 +67,7 @@ export async function sendPracticeReminders(now = new Date()): Promise<number> {
     const timeZone = person.timeZone ?? DEFAULT_TIME_ZONE;
     const hour = localHour(now, timeZone);
     const slots = practiceReminderHours(person.fromHour ?? DEFAULT_FROM_HOUR, person.toHour ?? DEFAULT_TO_HOUR);
-    const due: Part[] = [];
+    const due: ReminderPart[] = [];
     const day = localDay(now, timeZone);
     // Нет строки настроек – утро включено, вечер выключен.
     if (reminderDueNow(hour, slots.morning) && person.morningReminder !== false) due.push("morning");
@@ -105,7 +99,28 @@ async function lastPracticeAt(userId: string, day: string, now: Date): Promise<D
   return row?.createdAt ?? null;
 }
 
-async function sendReminder(person: Recipient, part: Part, day: string, now: Date): Promise<boolean> {
+/** В каждом круге текст уходит человеку один раз. Новые варианты сразу участвуют в выборе. */
+async function pickReminder(userId: string, part: ReminderPart) {
+  const options = await db.select({ id: practiceReminderText.id, text: practiceReminderText.text })
+    .from(practiceReminderText).where(eq(practiceReminderText.part, part));
+  if (!options.length) return { id: null, text: reminderContent[part].fallback, round: 1 };
+
+  const delivery = practiceReminderDelivery;
+  const recipient = and(eq(delivery.userId, userId), eq(delivery.part, part));
+  const latestRound = db.select({ value: max(delivery.round) }).from(delivery).where(recipient);
+  const history = await db.select({ id: delivery.textId, round: delivery.round })
+    .from(delivery).where(and(recipient, eq(delivery.round, latestRound))).orderBy(desc(delivery.sentAt));
+  const used = new Set(history.map((row) => row.id));
+  let round = history[0]?.round ?? 1;
+  let candidates = options.filter((option) => !used.has(option.id));
+  if (!candidates.length) {
+    round++;
+    candidates = options.length === 1 ? options : options.filter((option) => option.id !== history[0].id);
+  }
+  return { ...candidates[Math.floor(Math.random() * candidates.length)], round };
+}
+
+async function sendReminder(person: Recipient, part: ReminderPart, day: string, now: Date): Promise<boolean> {
   const [already] = await db
     .select({ userId: practiceReminderDelivery.userId })
     .from(practiceReminderDelivery)
@@ -119,15 +134,20 @@ async function sendReminder(person: Recipient, part: Part, day: string, now: Dat
     .limit(1);
   if (already || !(await hasAccess(person, now))) return false;
 
+  const choice = await pickReminder(person.id, part);
   const delivered = await sendPushToUser(
     person.id,
-    { title: APP_NAME, body: texts[part], url: routes.program, topic: part },
+    { title: reminderContent[part].title, body: choice.text, url: routes.program, topic: part },
     "person",
   );
   if (delivered === 0) return false;
+  // Даже если текст удалили во время отправки, отметка за день должна сохраниться.
+  const textId = choice.id
+    ? sql`(select ${practiceReminderText.id} from ${practiceReminderText} where ${practiceReminderText.id} = ${choice.id})`
+    : null;
   await db
     .insert(practiceReminderDelivery)
-    .values({ userId: person.id, day, part, sentAt: now })
+    .values({ userId: person.id, day, part, sentAt: now, textId, round: choice.round })
     .onConflictDoNothing();
   return true;
 }

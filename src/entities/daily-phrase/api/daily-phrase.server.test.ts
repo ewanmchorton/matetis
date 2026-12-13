@@ -10,10 +10,10 @@ import { clearDatabase, createPerson } from "../../../../tests/people";
 import { addPhrase, deletePhrase, listPhrasesForStaff, sendDailyPhrases, updatePhrase } from "./daily-phrase.server";
 
 // Настоящие уведомления не отправляем: запоминаем, что ушло бы и кому.
-const sent = vi.hoisted(() => ({ messages: [] as { endpoint: string; body: string; url: string }[] }));
+const sent = vi.hoisted(() => ({ messages: [] as { endpoint: string; title: string; body: string; url: string }[] }));
 vi.mock("@/shared/push/send-push", () => ({
-  sendPush: async (target: { endpoint: string }, message: { body: string; url: string }) => {
-    sent.messages.push({ endpoint: target.endpoint, body: message.body, url: message.url });
+  sendPush: async (target: { endpoint: string }, message: { title: string; body: string; url: string }) => {
+    sent.messages.push({ endpoint: target.endpoint, title: message.title, body: message.body, url: message.url });
     return "sent";
   },
 }));
@@ -97,7 +97,7 @@ describe("Отправка фразы дня", () => {
     expect(await sendDailyPhrases(morning, half)).toBe(0);
     expect(await sendDailyPhrases(new Date("2026-12-25T11:59:00Z"), half)).toBe(0);
     expect(await sendDailyPhrases(middle, half)).toBe(1);
-    expect(sent.messages).toEqual([{ endpoint: `https://push.example/${anna}`, body: PLATO_1, url: "/program?phraseDay=2026-12-25" }]);
+    expect(sent.messages).toEqual([{ endpoint: `https://push.example/${anna}`, title: "Фраза дня", body: PLATO_1, url: "/program?phraseDay=2026-12-25" }]);
     expect(await sendDailyPhrases(new Date("2026-12-25T15:00:00Z"), half)).toBe(0);
     expect(sent.messages).toHaveLength(1);
   });
@@ -125,7 +125,7 @@ describe("Отправка фразы дня", () => {
   it("фраза приходит, даже если человек сейчас в приложении", async () => {
     await rememberAppOpen(anna, middle);
     expect(await sendDailyPhrases(middle, first)).toBe(1);
-    expect(sent.messages).toEqual([{ endpoint: `https://push.example/${anna}`, body: PLATO_1, url: "/program?phraseDay=2026-12-25" }]);
+    expect(sent.messages).toEqual([{ endpoint: `https://push.example/${anna}`, title: "Фраза дня", body: PLATO_1, url: "/program?phraseDay=2026-12-25" }]);
   });
 
   it("без согласия в настройках не приходит", async () => {

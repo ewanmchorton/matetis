@@ -1,25 +1,37 @@
 "use client";
 
-import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 
-import { PhrasesEditor } from "@/features/manage-phrases";
+import { NotificationsEditor } from "@/features/manage-phrases";
 import { PracticeSections, PracticesEditor } from "@/features/manage-practices";
 import { cn } from "@/shared/lib/utils";
 
 const tabs = [
   { id: "weekly", label: "На стихию" },
   { id: "awareness", label: "Осознания" },
-  { id: "phrases", label: "Фразы дня" },
+  { id: "notifications", label: "Уведомления" },
   { id: "daily", label: "Ежедневные" },
 ] as const;
 
-type Tab = (typeof tabs)[number]["id"];
+const sections = [
+  { id: "morning", label: "Утро" },
+  { id: "evening", label: "Вечер" },
+  { id: "phrases", label: "Фразы дня" },
+] as const;
 
-/** Раздел «Практики»: ежедневные, на стихию, осознания и фразы дня. Вкладка запоминается в адресе. */
+function selectTab(tab: string, section?: string) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("tab", tab);
+  if (section) url.searchParams.set("section", section);
+  else url.searchParams.delete("section");
+  window.history.replaceState(null, "", url);
+}
+
 export function AdminPracticesPage() {
-  const fromUrl = useSearchParams().get("tab");
-  const [tab, setTab] = useState<Tab>(tabs.some((item) => item.id === fromUrl) ? (fromUrl as Tab) : "weekly");
+  const params = useSearchParams();
+  const legacy = params.get("tab") === "phrases";
+  const tab = legacy ? "notifications" : tabs.find((item) => item.id === params.get("tab"))?.id ?? "weekly";
+  const section = legacy ? "phrases" : sections.find((item) => item.id === params.get("section"))?.id ?? "morning";
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -31,12 +43,7 @@ export function AdminPracticesPage() {
             type="button"
             role="tab"
             aria-selected={tab === item.id}
-            onClick={() => {
-              setTab(item.id);
-              const params = new URLSearchParams(window.location.search);
-              params.set("tab", item.id);
-              window.history.replaceState(null, "", `${window.location.pathname}?${params}`);
-            }}
+            onClick={() => selectTab(item.id, item.id === "notifications" ? section : undefined)}
             className={cn(
               "min-h-11 rounded-full border px-4 text-sm",
               tab === item.id ? "border-primary bg-primary/10 text-primary" : "bg-background text-muted-foreground",
@@ -50,7 +57,28 @@ export function AdminPracticesPage() {
       {tab === "daily" && <PracticesEditor frequency="daily" />}
       {tab === "weekly" && <PracticeSections frequency="weekly" />}
       {tab === "awareness" && <PracticeSections frequency="awareness" />}
-      {tab === "phrases" && <PhrasesEditor />}
+      {tab === "notifications" && (
+        <>
+          <div className="flex gap-4 border-b" role="tablist" aria-label="Уведомления">
+            {sections.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={section === item.id}
+                onClick={() => selectTab(tab, item.id)}
+                className={cn(
+                  "min-h-11 border-b-2 px-2 text-sm",
+                  section === item.id ? "border-primary font-medium text-primary" : "border-transparent text-muted-foreground",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <NotificationsEditor key={section} section={section} />
+        </>
+      )}
     </div>
   );
 }

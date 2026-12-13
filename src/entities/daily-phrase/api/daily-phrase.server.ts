@@ -5,7 +5,6 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { hasAccess } from "@/entities/access/server";
 import { assertStaff } from "@/shared/auth/assert-admin";
 import type { ContactPerson } from "@/shared/auth/contact";
-import { APP_NAME } from "@/shared/config/brand";
 import { routes } from "@/shared/config/routes";
 import { dailyPhrase, dailyPhraseDelivery, db, personSettings, pushSubscription, user } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
@@ -158,7 +157,7 @@ async function sendPhraseTo(person: Recipient, now: Date, random: () => number):
   if (!phrase) return false;
 
   const delivered = await sendPushToUser(person.id, {
-    title: APP_NAME,
+    title: "Фраза дня",
     body: phrase.text,
     url: `${routes.program}?phraseDay=${day}`,
     topic: "phrase",

@@ -1,6 +1,6 @@
 // Уведомления на телефон (web-push). Раздел «Доступ по подписке» в docs/data-model.md.
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, integer, pgTable, primaryKey, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
 
@@ -54,6 +54,21 @@ export const pushAttempt = pgTable(
   ],
 );
 
+/** Тексты для двух независимых списков в «Практики → Уведомления». */
+export const practiceReminderText = pgTable(
+  "practice_reminder_text",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    part: text("part").notNull(),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("practice_reminder_text_unique").on(table.part, table.text),
+    check("practice_reminder_text_part", sql`${table.part} in ('morning', 'evening')`),
+  ],
+);
+
 /**
  * Напоминание о практике уже ушло в этот день.
  * Одна строка на человека, день и часть дня – утром и вечером не придёт дважды.
@@ -68,6 +83,9 @@ export const practiceReminderDelivery = pgTable(
     day: date("day").notNull(),
     /** morning – практика дня в 8:00, evening – размышление в 20:00. */
     part: text("part").notNull(),
+    /** У старых, стандартных и удалённых текстов остаётся только отметка отправки. */
+    textId: uuid("text_id").references(() => practiceReminderText.id, { onDelete: "set null" }),
+    round: integer("round").notNull().default(1),
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
   },
   (table) => [

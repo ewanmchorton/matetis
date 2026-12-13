@@ -6,13 +6,14 @@ import { db, practice, practiceMark } from "@/shared/db";
 import { savePushSubscription } from "@/shared/push/subscriptions.server";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
+import { addReminder, updateReminder, deleteReminder, listReminders } from "./reminder-texts.server";
 import { sendPracticeReminders } from "./practice-reminder.server";
 
-const sent = vi.hoisted(() => ({ messages: [] as { endpoint: string; body: string }[] }));
+const sent = vi.hoisted(() => ({ failed: false, messages: [] as { endpoint: string; title: string; body: string }[] }));
 vi.mock("@/shared/push/send-push", () => ({
-  sendPush: async (target: { endpoint: string }, message: { body: string }) => {
-    sent.messages.push({ endpoint: target.endpoint, body: message.body });
-    return "sent";
+  sendPush: async (target: { endpoint: string }, message: { title: string; body: string }) => {
+    sent.messages.push({ endpoint: target.endpoint, title: message.title, body: message.body });
+    return sent.failed ? "failed" : "sent";
   },
 }));
 
@@ -31,6 +32,7 @@ let anna: string;
 beforeEach(async () => {
   await clearDatabase();
   sent.messages = [];
+  sent.failed = false;
   admin = await createPerson("Татьяна Валерьевна", "admin");
   anna = await createPerson("Анна", "user", "anna@example.ru");
   await extendAccess(admin, "anna@example.ru", { months: 1 }, new Date("2026-12-20T00:00:00Z"));
@@ -41,7 +43,7 @@ describe("Напоминания о практиках", () => {
   it("по умолчанию утро приходит в 9:00, а не в 8:00: восьмой час вне промежутка с 9 до 21", async () => {
     expect(await sendPracticeReminders(at8)).toBe(0);
     expect(await sendPracticeReminders(at9)).toBe(1);
-    expect(sent.messages).toEqual([{ endpoint: "https://push.example/anna", body: "Начните день с внутренней настройки." }]);
+    expect(sent.messages).toEqual([{ endpoint: "https://push.example/anna", title: "Утренние практики", body: "Начните день с внутренней настройки." }]);
     expect(await sendPracticeReminders(new Date("2026-12-25T06:20:00Z"))).toBe(0);
     expect(sent.messages).toHaveLength(1);
   });
@@ -106,7 +108,7 @@ describe("Напоминания о практиках", () => {
     expect(await sendPracticeReminders(at20)).toBe(0);
     await updateMySettings(anna, { eveningReminder: true });
     expect(await sendPracticeReminders(at20)).toBe(1);
-    expect(sent.messages[0].body).toBe("Время для размышления.");
+    expect(sent.messages[0]).toMatchObject({ title: "Вечерние практики", body: "Время для размышления." });
   });
 
   it("выключенное утро не приходит, подписка админки не получает напоминание", async () => {
@@ -118,5 +120,60 @@ describe("Напоминания о практиках", () => {
     );
     expect(await sendPracticeReminders(at9)).toBe(0);
     expect(sent.messages).toEqual([]);
+  });
+});
+
+describe("Тексты уведомлений", () => {
+  it("контент-менеджер управляет своим списком, пользователь не имеет доступа", async () => {
+    const manager = await createPerson("Мария", "content_manager");
+    const { id } = await addReminder(manager, "morning", { text: "  Начнём  " });
+    expect(await listReminders(admin, "morning")).toEqual([{ id, text: "Начнём" }]);
+    await expect(listReminders(anna, "morning")).rejects.toThrow("сотрудникам");
+    await expect(addReminder(anna, "evening", { text: "Вечер" })).rejects.toThrow("сотрудникам");
+    await expect(updateReminder(anna, "morning", { id, text: "Утро" })).rejects.toThrow("сотрудникам");
+    await expect(deleteReminder(anna, "morning", id)).rejects.toThrow("сотрудникам");
+    await expect(deleteReminder(manager, "evening", id)).rejects.toThrow("не найден");
+    await expect(addReminder(manager, "night", { text: "Ночь" })).rejects.toThrow("утро");
+    await expect(addReminder(manager, "morning", { text: "   " })).rejects.toThrow("Напишите");
+    await expect(addReminder(manager, "morning", { text: "а".repeat(301) })).rejects.toThrow("300");
+    await expect(addReminder(manager, "morning", { text: "Начнём" })).rejects.toThrow("уже есть");
+    await updateReminder(manager, "morning", { id, text: "Доброе утро" });
+    await addReminder(manager, "evening", { text: "Спокойной ночи" });
+    await updateMySettings(anna, { eveningReminder: true });
+    await sendPracticeReminders(at9);
+    await sendPracticeReminders(at20);
+    expect(sent.messages.map((m) => m.body)).toEqual(["Доброе утро", "Спокойной ночи"]);
+    await deleteReminder(manager, "morning", id);
+    expect(await sendPracticeReminders(at9)).toBe(0);
+    expect(await listReminders(manager, "morning")).toEqual([]);
+    await sendPracticeReminders(new Date("2026-12-26T06:00:00Z"));
+    expect(sent.messages[2].body).toBe("Начните день с внутренней настройки.");
+  });
+
+  it("выбирает без повторов для каждого человека и меняет текст на границе кругов", async () => {
+    for (const text of ["А", "Б", "В"]) await addReminder(admin, "morning", { text });
+    for (let day = 0; day < 7; day++) {
+      if (day === 1) {
+        await savePushSubscription(admin, { endpoint: "https://push.example/admin", keys: { p256dh: "key", auth: "secret" } });
+      }
+      await sendPracticeReminders(new Date(at9.getTime() + day * 86400000));
+    }
+    for (const name of ["anna", "admin"]) {
+      const bodies = sent.messages.filter((m) => m.endpoint === "https://push.example/" + name).map((m) => m.body);
+      expect(bodies.slice(0, 3).sort()).toEqual(["А", "Б", "В"]);
+      expect(bodies.slice(3, 6).sort()).toEqual(["А", "Б", "В"]);
+      expect(bodies[3]).not.toBe(bodies[2]);
+    }
+  });
+
+  it("ошибка службы уведомлений не расходует текст и не блокирует повторную попытку", async () => {
+    await addReminder(admin, "morning", { text: "Первый" });
+    sent.failed = true;
+    expect(await sendPracticeReminders(at9)).toBe(0);
+    sent.failed = false;
+    expect(await sendPracticeReminders(at9)).toBe(1);
+    await addReminder(admin, "morning", { text: "Второй" });
+    expect(await sendPracticeReminders(new Date("2026-12-26T06:00:00Z"))).toBe(1);
+    expect(sent.messages.map((m) => m.body)).toEqual(["Первый", "Первый", "Второй"]);
   });
 });

@@ -1,1 +1,1 @@
-export { PhrasesEditor } from "./ui/phrases-editor";
+export { NotificationsEditor } from "./ui/phrases-editor";

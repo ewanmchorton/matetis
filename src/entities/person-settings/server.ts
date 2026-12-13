@@ -2,3 +2,4 @@
 export type { PersonSettings, PersonSettingsChanges } from "./api/person-settings.server";
 export { getMySettings, isTimeZone, rememberAppOpen, updateMySettings } from "./api/person-settings.server";
 export { sendPracticeReminders } from "./api/practice-reminder.server";
+export { addReminder, deleteReminder, listReminders, updateReminder } from "./api/reminder-texts.server";
