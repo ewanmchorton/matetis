@@ -14,6 +14,7 @@ import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
 import { typograph } from "@/shared/lib/typograph";
 import { cn } from "@/shared/lib/utils";
 import { youTubeThumbnailUrl } from "@/shared/lib/youtube";
+import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
 import { VideoCover } from "@/shared/ui/video-cover";
 import { VideoPlayMark } from "@/shared/ui/video-play-mark";
 import { FullscreenVideo } from "@/shared/ui/fullscreen-video";
@@ -548,6 +549,10 @@ export function LibraryContent({ pictures, catalog, elementFrom }: {
   const elementBackground = pictures?.element?.url ?? pictures?.main?.url;
   const books = catalog?.books ?? emptyBooks;
 
+  function navigate(path: string) {
+    if (!openOfflineScreen(path)) router.push(path);
+  }
+
   if (view.name === "reader") {
     const book = books.find((item) => item.id === view.id);
     if (!book) return null;
@@ -559,7 +564,7 @@ export function LibraryContent({ pictures, catalog, elementFrom }: {
         elementId={elementId}
         imageSrc={elementBackground}
         page={elementPage}
-        onBack={() => router.push(elementFrom === "program" ? routes.program : routes.library)}
+        onBack={() => navigate(elementFrom === "program" ? routes.program : routes.library)}
       />
     );
   }
@@ -623,7 +628,7 @@ export function LibraryContent({ pictures, catalog, elementFrom }: {
       elementId={elementId}
       imageSrc={elementBackground}
       videoUrl={elementPage?.videoUrl}
-      onElement={() => router.push(routes.libraryElement)}
+      onElement={() => navigate(routes.libraryElement)}
       onPractice={(id) => setView({ name: "practice", id, back: "home" })}
       onAllPractices={() => setView({ name: "practices" })}
       onBook={(id) => setView({ name: "reader", id })}

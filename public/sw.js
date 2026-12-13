@@ -168,7 +168,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   const route = url.pathname.slice(scope.pathname.length).replace(/\/$/, "");
   const offlineUrl = new URL("offline-books/", scope);
-  if (request.mode === "navigate" && (["", "program", "library", "offline-books", "offline", "profile", "profile/journal", "navigator", "together"].includes(route) || /^practice\/[\w-]+$/.test(route))) {
+  if (request.mode === "navigate" && (["", "program", "library", "library/element", "offline-books", "offline", "profile", "profile/journal", "navigator", "together"].includes(route) || /^practice\/[\w-]+$/.test(route))) {
     event.respondWith(navigationOrOfflineBooks(request, offlineUrl, route));
   } else if (isDesignImage(request)) {
     event.respondWith(freshImageOrOffline(event));

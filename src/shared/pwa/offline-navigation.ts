@@ -1,5 +1,11 @@
 import { appPath } from "@/shared/config/app-path";
 
+export function savedPath(url: URL | Location | HTMLAnchorElement) {
+  const path = url.pathname.slice(appPath("/").length - 1).replace(/\/$/, "");
+  return path === "/library/element" && new URLSearchParams(url.search).get("from") === "program"
+    ? "/library/element?from=program" : path;
+}
+
 export function inOfflineShell() {
   return typeof location !== "undefined" && (location.pathname === appPath("/offline") ||
     (typeof document !== "undefined" && Boolean(document.querySelector?.("[data-offline-shell]"))));

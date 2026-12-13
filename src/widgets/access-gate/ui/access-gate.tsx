@@ -7,7 +7,7 @@ import { type MyAccess, useMyAccess } from "@/entities/access";
 import { ContactAdminButtons, ContactAdminText } from "@/features/contact-admin";
 import { appPath } from "@/shared/config/app-path";
 import { clearMemberSnapshots, confirmOfflineAccess, offlineMember, readSnapshot, writeSnapshot } from "@/shared/lib/member-snapshots";
-import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
+import { openOfflineScreen, savedPath } from "@/shared/pwa/offline-navigation";
 import { syncOfflineMarks } from "@/entities/program/api/offline-marks";
 import { isServerBuild } from "@/shared/config/env";
 import { prepareOfflineShell } from "@/shared/pwa/offline-shell";
@@ -57,9 +57,8 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
       if (navigator.onLine || event.defaultPrevented || event.button !== 0) return;
       const link = event.target instanceof Element && event.target.closest("a");
       if (!link || link.origin !== location.origin) return;
-      const scope = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-      const path = link.pathname.slice(scope.length);
-      if (!/^\/(program|profile|profile\/journal|navigator|together|library|practice\/[\w-]+)$/.test(path)) return;
+      const path = savedPath(link);
+      if (!/^\/(program|profile|profile\/journal|navigator|together|library(?:\/element(?:\?from=program)?)?|practice\/[\w-]+)$/.test(path)) return;
       if (openOfflineScreen(path)) {
         event.preventDefault();
         event.stopPropagation();

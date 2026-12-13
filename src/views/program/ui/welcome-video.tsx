@@ -1,9 +1,10 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { inOfflineShell } from "@/shared/pwa/offline-navigation";
 import { useIsClient } from "@/shared/lib/use-is-client";
 import { youTubeEmbedUrl, youTubeThumbnailUrl } from "@/shared/lib/youtube";
 import { Button } from "@/shared/ui/button";
@@ -18,6 +19,13 @@ export function WelcomeVideo({ video, replay, onSave, onStarted, onClose }: {
   onClose: () => void;
 }) {
   const isClient = useIsClient();
+  // Без сети оставляем приветствие до следующего открытия с интернетом.
+  const [disconnected, setDisconnected] = useState(false);
+  useEffect(() => {
+    const defer = () => setDisconnected(true);
+    window.addEventListener("offline", defer);
+    return () => window.removeEventListener("offline", defer);
+  }, []);
   const embed = youTubeEmbedUrl(video.videoUrl);
   const [isRepeat] = useState(replay);
   const [failure, setFailure] = useState<"playback" | "save" | null>(null);
@@ -54,7 +62,7 @@ export function WelcomeVideo({ video, replay, onSave, onStarted, onClose }: {
     }
   }
 
-  if (!isClient) return null;
+  if (!isClient || disconnected || inOfflineShell() || navigator.onLine === false) return null;
   return createPortal(
     <div
       role="dialog"

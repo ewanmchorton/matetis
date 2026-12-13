@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useState } from "react";
-import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
+import { openOfflineScreen, savedPath } from "@/shared/pwa/offline-navigation";
 import { restoreDay } from "@/entities/program/api/offline-week";
 import { toDateKey } from "@/shared/lib/date";
 import { appPath } from "@/shared/config/app-path";
@@ -23,12 +23,14 @@ const screens = {
   "/profile/journal": ["journal", JournalPage],
   "/together": ["together", TogetherPage],
   "/library": ["library", LibraryPage],
+  "/library/element": ["library", LibraryPage],
+  "/library/element?from=program": ["library", LibraryPage],
 } as const;
 
 function currentPath() {
   const path = location.pathname === appPath("/offline")
     ? new URLSearchParams(location.search).get("path") || "/program"
-    : location.pathname.slice(appPath("/").length - 1).replace(/\/$/, "");
+    : savedPath(location);
   return Object.hasOwn(screens, path) || /^\/practice\/[\w-]+$/.test(path) ? path : "/program";
 }
 
@@ -36,15 +38,17 @@ function SavedScreen({ owner, path }: { owner: string; path: string }) {
   const practice = path.startsWith("/practice/");
   const [section, Screen] = practice ? screens["/program"] : screens[path as keyof typeof screens];
   const saved = readSnapshot(owner, section);
-  const tab = !practice && path !== "/navigator" && path !== "/profile/journal";
+  const element = path.startsWith("/library/element");
+  const tab = !element && !practice && path !== "/navigator" && path !== "/profile/journal";
   const content = !saved ? <p className="p-6">Для загрузки этого раздела нужен интернет.</p>
+    : element ? <LibraryPage elementFrom={path.endsWith("?from=program") ? "program" : "library"} />
     : practice ? <PracticePage key={path} practiceId={path.slice("/practice/".length)} /> : <Screen />;
   return (
     <TabMemory owner={owner} offline>
       <div className={tab ? "flex flex-1 flex-col pb-[calc(max(var(--nav-bottom),var(--safe-bottom)-12px)+var(--nav-height))]" : "flex flex-1 flex-col"} onClickCapture={event => {
         const link = event.target instanceof Element && event.target.closest("a");
         if (!link || link.origin !== location.origin || !link.pathname.startsWith(appPath("/"))) return;
-        const next = link.pathname.slice(appPath("/").length - 1);
+        const next = savedPath(link);
         if (!Object.hasOwn(screens, next) && !next.startsWith("/practice/")) return;
         event.preventDefault();
         event.stopPropagation();
