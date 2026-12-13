@@ -44,6 +44,11 @@ export async function register() {
 
   const { sendDailyPhrases } = await import("@/entities/daily-phrase/server");
   const { sendPracticeReminders } = await import("@/entities/person-settings/server");
+  const { prunePushAttempts } = await import("@/shared/push/attempts.server");
+  const cleanHistory = () =>
+    prunePushAttempts().catch(() => console.error("Не удалось очистить журнал уведомлений"));
+  setInterval(cleanHistory, PHRASE_CHECK_MS).unref();
+  void cleanHistory();
   const sendPhrases = () =>
     sendDailyPhrases().catch((error: unknown) => console.error("Фразы дня не отправлены", error));
   const sendReminders = () =>

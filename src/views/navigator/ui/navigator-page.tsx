@@ -22,6 +22,8 @@ import { GlassCard } from "@/shared/ui/glass-card";
 import { TextGlow } from "@/shared/ui/text-glow";
 import { ScreenLayout } from "@/widgets/screen-layout";
 
+import { partBody } from "./part-body";
+
 type NavigatorScreenContent = NavigatorToday & { imageSrc?: string | null };
 
 type State = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; navigator: NavigatorScreenContent | null };
@@ -139,12 +141,15 @@ export function NavigatorPage() {
                 {navigator.intro && <ContentParagraphs text={navigator.intro} />}
               </div>
             )}
-            {navigator.parts.map((part, index) => (
-              <div key={index} className="flex flex-col gap-4">
-                <h2 className={partTitleClass}>{typograph(part.title)}</h2>
-                <ContentParagraphs text={part.body} />
-              </div>
-            ))}
+            {navigator.parts.map((part, index) => {
+              const body = partBody(part.title, part.body);
+              return (
+                <div key={index} className="flex flex-col gap-4">
+                  <h2 className={partTitleClass}>{typograph(part.title)}</h2>
+                  {body && <ContentParagraphs text={body} />}
+                </div>
+              );
+            })}
             {navigator.closing && <ContentParagraphs text={navigator.closing} />}
             <button
               type="button"

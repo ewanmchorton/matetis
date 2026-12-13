@@ -195,14 +195,25 @@ function readPush(event) {
   return { title, body, url, icon, receiptId: data.receiptId };
 }
 
+// Проверяем только своё уведомление. Браузер может не поддерживать чтение списка.
+async function isNotificationListed(receiptId) {
+  try {
+    const active = await self.registration.getNotifications();
+    return active.some((item) => item.data?.receiptId === receiptId);
+  } catch {
+    return undefined;
+  }
+}
+
 // Отчёт идёт параллельно с показом. Ошибка сети не мешает уведомлению.
-async function reportPhrase(receiptId, stage) {
+async function reportPush(receiptId, stage) {
   if (!receiptId) return;
   try {
+    const listed = stage === "display-accepted" ? await isNotificationListed(receiptId) : undefined;
     await fetch(new URL("api/push/receipt", self.registration.scope), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ receiptId, stage }),
+      body: JSON.stringify({ receiptId, stage, listed }),
     });
   } catch {
     // Без сети сервер не получит отметку.
@@ -213,26 +224,27 @@ self.addEventListener("push", (event) => {
   const message = readPush(event);
   const icon = new URL(message.icon, self.registration.scope).href;
   const target = notificationUrl(message.url);
-  event.waitUntil(reportPhrase(message.receiptId, "received"));
+  const data = { url: target, receiptId: message.receiptId };
+  event.waitUntil(reportPush(message.receiptId, "received"));
   event.waitUntil(
     self.registration
       .showNotification(message.title, {
         body: message.body,
         icon,
         lang: "ru",
-        data: { url: target },
+        data,
       })
       .catch(() =>
         self.registration.showNotification(message.title || "МАТЭТИС", {
           body: message.body,
           lang: "ru",
-          data: { url: target },
+          data,
         }),
       )
       .then(
-        () => reportPhrase(message.receiptId, "display-accepted"),
+        () => reportPush(message.receiptId, "display-accepted"),
         async (error) => {
-          await reportPhrase(message.receiptId, "display-failed");
+          await reportPush(message.receiptId, "display-failed");
           throw error;
         },
       ),

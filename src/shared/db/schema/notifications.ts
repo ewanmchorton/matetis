@@ -1,6 +1,6 @@
 // Уведомления на телефон (web-push). Раздел «Доступ по подписке» в docs/data-model.md.
 import { sql } from "drizzle-orm";
-import { check, date, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, date, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
 
@@ -27,6 +27,30 @@ export const pushSubscription = pgTable(
   (table) => [
     index("push_subscription_user_idx").on(table.userId),
     check("push_subscription_audience", sql`${table.audience} in ('person', 'admin')`),
+  ],
+);
+
+/** Журнал за семь суток. Одна попытка на адрес, включая уже отозванные подписки. */
+export const pushAttempt = pgTable(
+  "push_attempt",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    // Снимок номера подписки на момент отправки без её адреса и ключей.
+    subscriptionId: uuid("subscription_id").notNull(),
+    topic: text("topic").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    providerResult: text("provider_result"),
+    providerAt: timestamp("provider_at", { withTimezone: true }),
+    receivedAt: timestamp("received_at", { withTimezone: true }),
+    displayAt: timestamp("display_at", { withTimezone: true }),
+    displayAccepted: boolean("display_accepted"),
+    listed: boolean("listed"),
+  },
+  (table) => [
+    index("push_attempt_created_idx").on(table.createdAt),
+    check("push_attempt_topic", sql`${table.topic} in ('morning', 'evening', 'phrase')`),
+    check("push_attempt_result", sql`${table.providerResult} in ('sent', 'gone', 'skipped', 'failed')`),
   ],
 );
 
