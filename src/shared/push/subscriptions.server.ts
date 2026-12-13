@@ -1,11 +1,11 @@
 // Устройства, на которые человек разрешил уведомления (web-push). Только серверный код.
 // Одно устройство – один браузер; у человека их может быть несколько.
-import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { db, pushSubscription } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
 
+import { beginPushAttempt, finishPushAttempt } from "./attempts.server";
 import { sendPush, type PushMessage } from "./send-push";
 
 export type SubscriptionInput = { endpoint?: unknown; keys?: unknown };
@@ -52,23 +52,24 @@ export async function sendPushToUser(
   audience: PushAudience = "person",
 ): Promise<number> {
   const targets = await db
-    .select({ endpoint: pushSubscription.endpoint, p256dh: pushSubscription.p256dh, auth: pushSubscription.auth })
+    .select({ id: pushSubscription.id, endpoint: pushSubscription.endpoint, p256dh: pushSubscription.p256dh, auth: pushSubscription.auth })
     .from(pushSubscription)
     .where(and(eq(pushSubscription.userId, userId), eq(pushSubscription.audience, audience)));
   const gone: string[] = [];
   let delivered = 0;
   await Promise.all(
-    targets.map(async (target) => {
+    targets.map(async ({ id, ...target }) => {
+      const { topic } = message;
+      const track = audience === "person" && (topic === "morning" || topic === "evening" || topic === "phrase");
+      const receiptId = track ? await beginPushAttempt(userId, id, topic) : undefined;
       try {
-        const receiptId = message.topic === "phrase" ? randomUUID() : undefined;
         const result = await sendPush(target, receiptId ? { ...message, receiptId } : message);
-        if (receiptId && result === "sent") {
-          console.info("phrase-push", { userId, receiptId, stage: "provider-accepted" });
-        }
+        if (receiptId) await finishPushAttempt(receiptId, result);
         if (result === "gone") gone.push(target.endpoint);
         if (result === "sent") delivered++;
-      } catch (error) {
-        console.error("Уведомление не отправлено", error);
+      } catch {
+        if (receiptId) await finishPushAttempt(receiptId, "failed");
+        console.error("Уведомление не отправлено", receiptId);
       }
     }),
   );
