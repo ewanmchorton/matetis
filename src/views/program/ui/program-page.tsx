@@ -2,7 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ElementBadge, getElement } from "@/entities/element";
 import { awarenessPreview, opensPracticeScreen, programAudioSrc } from "@/entities/program";
@@ -19,7 +19,7 @@ import { backgroundSrc, ScreenLayout } from "@/widgets/screen-layout";
 
 import { hasPracticeContent } from "@/entities/program/model/has-practice-content";
 
-import { useRemembered } from "@/shared/lib/tab-memory";
+import { useRemembered, useTabPreparation } from "@/shared/lib/tab-memory";
 import { useMyProgram, type ProgramState } from "../api/program-api";
 import { CompanionScreen } from "./companion-screen";
 import { PracticeRow } from "./practice-row";
@@ -148,6 +148,33 @@ export function ProgramPage({ initialProgram = null }: { initialProgram?: MyProg
     markElementVideoSeen, markWelcomeVideoSeen,
   } = useMyProgram(initialProgram);
   const program = state.status === "ready" ? state.program : null;
+  // Кеш хранит файл, но первый показ CSS-фона всё равно требует декодирования.
+  // Подготавливаем уникальные картинки текущей программы, не задерживая открытие.
+  const pictures = program?.backgrounds.practice;
+  const memory = useTabPreparation();
+  useEffect(() => {
+    if (!pictures || !memory) return;
+    const urls = pictures.length
+      ? pictures.map(path => appPath(path))
+      : [backgroundSrc("04_earth_03_lizard"), backgroundSrc("04_earth_04_practice")];
+    // Только текущий набор и только до выхода из аккаунта. В localStorage картинки не пишем.
+    const key = "practice-backgrounds";
+    const previous = memory.read<Map<string, HTMLImageElement>>(key);
+    const prepared = new Map<string, HTMLImageElement>();
+    for (const url of new Set(urls)) {
+      const existing = previous?.get(url);
+      if (existing && (!existing.complete || existing.naturalWidth)) {
+        prepared.set(url, existing);
+        continue;
+      }
+      const image = new Image();
+      image.fetchPriority = "low";
+      image.src = url;
+      prepared.set(url, image);
+      void image.decode().catch(() => undefined);
+    }
+    memory.save(key, prepared);
+  }, [pictures, memory]);
   const [welcomeStatus, setWelcomeStatus] = useState<"initial" | "playing" | "closed">("initial");
   const welcomeOpen = welcomeStatus === "playing" || (welcomeStatus === "initial" && program?.showWelcomeVideo);
   const element = program && getElement(program.season.elementId);

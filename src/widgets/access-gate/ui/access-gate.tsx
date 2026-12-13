@@ -77,7 +77,6 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
       event.preventDefault();
       history.pushState(null, "", appPath("/offline") + "?path=" + encodeURIComponent(event.detail));
       setSavedView(<Saved />);
-      window.scrollTo(0, 0);
     }
     window.addEventListener("matetis-open-saved", openSaved);
     const handle = window.setTimeout(() => {

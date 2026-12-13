@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
 import { restoreDay } from "@/entities/program/api/offline-week";
 import { toDateKey } from "@/shared/lib/date";
@@ -60,8 +60,12 @@ function SavedScreen({ owner, path }: { owner: string; path: string }) {
 export default function OfflinePage() {
   const [revision, setRevision] = useState(0);
   const [session, setSession] = useState<{ owner: string; path: string; day: string } | null>();
-  useEffect(() => {
+  // Сначала меняем содержимое, затем прокрутку. Иначе на мгновение виден верх старой программы.
+  useLayoutEffect(() => {
+    if (session?.path && window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [session?.path]);
 
+  useLayoutEffect(() => {
     const owner = offlineMember()?.owner;
     let timer: ReturnType<typeof setTimeout>;
     function check() {

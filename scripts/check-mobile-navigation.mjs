@@ -104,10 +104,37 @@ export async function checkPracticeLayers(page) {
     for (let i = 0; i < count; i++) {
       const link = links.nth(i);
       const title = (await link.innerText()).split("\n")[0].trim();
+      // Отслеживаем кадры от реального касания до появления карточки.
+      // Замер после waitFor пропускает промежуточный пустой экран.
+      const trace = await link.evaluateHandle(link => {
+        const errors = [];
+        let frame;
+        window.addEventListener("click", () => {
+          const start = window.scrollY;
+          function inspect() {
+            const backgrounds = [...document.querySelectorAll('[aria-hidden][style*="background-image"]')]
+              .filter(node => node.getBoundingClientRect().height >= innerHeight / 2);
+            if (backgrounds.length !== 1) errors.push("Фонов в кадре: " + backgrounds.length);
+            if (link.getClientRects().length && start > 100 && window.scrollY < 10) {
+              errors.push("Программа прокручена наверх до появления карточки");
+            }
+            frame = requestAnimationFrame(inspect);
+          }
+          frame = requestAnimationFrame(inspect);
+        }, { capture: true, once: true });
+        return () => {
+          if (frame === undefined) errors.push("Нет события перехода");
+          cancelAnimationFrame(frame);
+          return errors;
+        };
+      });
       await link.tap();
       await page.getByRole("heading", { name: title, exact: true }).waitFor();
       await back.waitFor();
       await done.waitFor();
+      const errors = await trace.evaluate(stop => new Promise(resolve => requestAnimationFrame(() => resolve(stop()))));
+      await trace.dispose();
+      assert.deepEqual(errors, [], title);
       const layers = page.locator('[aria-hidden][style*="background-image"]:visible');
       assert.equal(await layers.count(), 1, "Ожидается один фон экрана");
       await back.scrollIntoViewIfNeeded();

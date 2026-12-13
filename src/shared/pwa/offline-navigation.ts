@@ -10,7 +10,6 @@ export function openOfflineScreen(path: string) {
   if (inOfflineShell()) {
     history.pushState(null, "", appPath("/offline") + "?path=" + encodeURIComponent(path));
     window.dispatchEvent(new Event("matetis-offline-navigation"));
-    window.scrollTo(0, 0);
     return true;
   }
   if (typeof window !== "undefined" && navigator.onLine === false) {
