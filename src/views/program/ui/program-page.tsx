@@ -201,7 +201,7 @@ export function ProgramPage({ initialProgram = null }: { initialProgram?: MyProg
                     key={practice.id}
                     title={practice.title}
                     meta={seasonalPracticeMeta(practice)}
-                    href={practice.hasVideo ? `${routes.practice}/${practice.id}` : undefined}
+                    href={opensPracticeScreen(practice) ? `${routes.practice}/${practice.id}` : undefined}
                     done={Boolean(practice.doneOn)}
                     onDone={(done) => void setDone([practice.id], done)}
                   />

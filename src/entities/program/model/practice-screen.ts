@@ -12,7 +12,7 @@ export const isAudioPractice = (practice: ProgramPractice) =>
   practice.hasAudio || practice.title === "Внутренняя улыбка";
 
 export const opensPracticeScreen = (practice: ProgramPractice) =>
-  practice.hasVideo || isThinkingPractice(practice) || isAudioPractice(practice);
+  practice.hasVideo || isThinkingPractice(practice) || isAudioPractice(practice) || Boolean(practice.body.trim());
 
 /** Осознание читают целиком на экране практики, на программе – только начало. */
 export const isAwarenessPractice = (program: Pick<MyProgram, "awareness">, id: string) =>

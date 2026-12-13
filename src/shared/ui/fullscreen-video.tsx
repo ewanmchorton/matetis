@@ -1,7 +1,8 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { inOfflineShell } from "@/shared/pwa/offline-navigation";
 
 import { youTubeEmbedUrl, youTubeThumbnailUrl } from "@/shared/lib/youtube";
 
@@ -30,6 +31,23 @@ export function FullscreenVideo({
     setPlaying(false);
   }
 
+  useEffect(() => {
+    const refresh = () => setNeedsNetwork(!navigator.onLine || inOfflineShell());
+    refresh();
+    window.addEventListener("offline", refresh);
+    window.addEventListener("online", refresh);
+    return () => {
+      window.removeEventListener("offline", refresh);
+      window.removeEventListener("online", refresh);
+    };
+  }, []);
+
+  if (needsNetwork && embed) {
+    return <p role="status" className="flex aspect-video items-center justify-center rounded-2xl bg-foreground/5 px-4 text-center type-secondary">
+      Для просмотра видео нужен интернет.
+    </p>;
+  }
+
   if (!embed) {
     return <p className="type-secondary text-muted-foreground">{videoUrl ? "Видео недоступно." : "Видео пока не добавлено."}</p>;
   }
@@ -51,7 +69,6 @@ export function FullscreenVideo({
         <VideoCover src={cover} className="absolute inset-0 size-full object-cover" />
         <VideoPlayMark />
       </button>
-      {needsNetwork && <p role="status" className="type-secondary">Для просмотра видео нужен интернет.</p>}
       <dialog
         ref={dialog}
         aria-label={title}

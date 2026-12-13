@@ -1,7 +1,8 @@
 import { appPath } from "@/shared/config/app-path";
 
 export function inOfflineShell() {
-  return typeof location !== "undefined" && location.pathname === appPath("/offline");
+  return typeof location !== "undefined" && (location.pathname === appPath("/offline") ||
+    (typeof document !== "undefined" && Boolean(document.querySelector?.("[data-offline-shell]"))));
 }
 
 /** Даже при потере сети во время просмотра обычной страницы можно перейти в сохранённую программу. */
@@ -12,8 +13,11 @@ export function openOfflineScreen(path: string) {
     window.scrollTo(0, 0);
     return true;
   }
-  if (!navigator.onLine && navigator.serviceWorker?.controller) {
-    location.assign(appPath(path));
+  if (typeof window !== "undefined" && navigator.onLine === false) {
+    const event = new CustomEvent("matetis-open-saved", { detail: path, cancelable: true });
+    if (!window.dispatchEvent(event)) return true;
+    if (!navigator.serviceWorker?.controller) return false;
+    location.assign(appPath("/offline") + "?path=" + encodeURIComponent(path));
     return true;
   }
   return false;

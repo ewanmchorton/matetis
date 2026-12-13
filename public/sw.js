@@ -134,24 +134,23 @@ async function freshImageOrOffline(event) {
   return response;
 }
 
-// Для запуска без сети используем только публичную оболочку читалки.
+// Отдаём общий HTML сразу. Второй переход через redirect без сети срывается в WebKit.
 async function navigationOrOfflineBooks(request, offlineUrl, route) {
+  const reader = route === "offline-books";
+  const shell = !reader && await (await caches.open(OFFLINE_SHELL)).match(new URL("offline", self.registration.scope));
+  if (shell && (route === "offline" || self.navigator.onLine === false)) return shell;
+  const controller = new AbortController();
+  // Wi-Fi может оставаться включённым без интернета. Ограничиваем только ожидание заголовков.
+  const timer = shell && setTimeout(() => controller.abort(), 1200);
   try {
-    return await fetch(request);
+    return await fetch(request, { signal: controller.signal });
   } catch (error) {
-    const isReaderPage = route === "offline-books";
-    if (!isReaderPage) {
-      const url = new URL("offline", self.registration.scope);
-      const shell = await (await caches.open(OFFLINE_SHELL)).match(url);
-      if (shell) {
-        if (route === "offline") return shell;
-        url.searchParams.set("path", "/" + (route || "program"));
-        return Response.redirect(url);
-      }
-    }
+    if (shell) return shell;
     const saved = await (await caches.open(OFFLINE_READER_CACHE)).match(offlineUrl);
     if (!saved) throw error;
-    return isReaderPage ? saved : Response.redirect(offlineUrl);
+    return reader ? saved : Response.redirect(offlineUrl);
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

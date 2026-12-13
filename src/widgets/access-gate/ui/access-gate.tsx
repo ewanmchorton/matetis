@@ -1,11 +1,12 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { type MyAccess, useMyAccess } from "@/entities/access";
 import { ContactAdminButtons, ContactAdminText } from "@/features/contact-admin";
-import { clearMemberSnapshots, confirmOfflineAccess } from "@/shared/lib/member-snapshots";
+import { appPath } from "@/shared/config/app-path";
+import { clearMemberSnapshots, confirmOfflineAccess, offlineMember, readSnapshot, writeSnapshot } from "@/shared/lib/member-snapshots";
 import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
 import { syncOfflineMarks } from "@/entities/program/api/offline-marks";
 import { isServerBuild } from "@/shared/config/env";
@@ -29,6 +30,7 @@ const tabTitles: [string, string][] = [
  */
 export function AccessGate({ children, initial }: { children: ReactNode; initial: MyAccess | null }) {
   const router = useRouter();
+  const [savedView, setSavedView] = useState<ReactNode>(null);
   const pathname = usePathname();
   const state = useMyAccess(initial);
   const kind = state.status === "ready" ? state.access.status.kind : null;
@@ -64,9 +66,30 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
       }
     }
     document.addEventListener("click", navigate, true);
-    const handle = window.setTimeout(() => void prepareOfflineShell().catch(() => undefined), 1500);
+    const controller = new AbortController();
+    let Saved: typeof import("@/views/offline/ui/offline-page").default | undefined;
+    // Подготавливаем переходы заранее, до сохранения оболочки и разделов.
+    const loaded = import("@/views/offline/ui/offline-page").then(module => {
+      Saved = module.default;
+    }).catch(() => undefined);
+    function openSaved(event: Event) {
+      if (!Saved || !offlineMember() || !(event instanceof CustomEvent)) return;
+      event.preventDefault();
+      history.pushState(null, "", appPath("/offline") + "?path=" + encodeURIComponent(event.detail));
+      setSavedView(<Saved />);
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener("matetis-open-saved", openSaved);
+    const handle = window.setTimeout(() => {
+      void loaded.then(() => {
+        if (!disposed) return prepareOfflineShell();
+      }).catch(() => undefined);
+      void prepareSavedTabs(controller.signal).catch(() => undefined);
+    }, 1000);
     return () => {
       disposed = true;
+      controller.abort();
+      window.removeEventListener("matetis-open-saved", openSaved);
       clearTimeout(retry);
       window.removeEventListener("online", sync);
       window.removeEventListener("matetis-offline-saved", sync);
@@ -96,6 +119,7 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
 
   if (state.status !== "ready") return null;
   if (initial?.owner && state.access.owner !== initial.owner) return null;
+  if (kind === "active" && savedView) return savedView;
   if (kind === "staff" || kind === "active") return children;
   if (kind !== "expired") return null;
 
@@ -115,4 +139,26 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
       </GlassCard>
     </ScreenLayout>
   );
+}
+
+// Заполняем недостающие разделы после запуска. Данные, изменившиеся во время запроса, не затираем.
+async function prepareSavedTabs(signal: AbortSignal) {
+  const owner = offlineMember()?.owner;
+  if (!owner || !navigator.onLine) return;
+  const { prepareTab } = await import("@/widgets/bottom-nav/ui/prepare-tab");
+  const memory = {
+    read: <T,>(key: string) => readSnapshot<T>(owner, key),
+    save(key: string, value: unknown) {
+      if (signal.aborted || offlineMember()?.owner !== owner || readSnapshot(owner, key)) return;
+      if (value && typeof value === "object" && "status" in value && value.status === "ready") {
+        writeSnapshot(owner, key, { ...value, status: "ready" });
+      }
+    },
+  };
+  for (const tab of ["profile", "library", "together"] as const) {
+    if (signal.aborted || !navigator.onLine || offlineMember()?.owner !== owner) return;
+    if (!readSnapshot(owner, tab) || (tab === "profile" && !readSnapshot(owner, "journal"))) {
+      await prepareTab(tab, memory, signal).catch(() => undefined);
+    }
+  }
 }

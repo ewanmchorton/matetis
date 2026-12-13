@@ -36,9 +36,10 @@ describe("экран практики", () => {
     expect(opensPracticeScreen(practice)).toBe(true);
   });
 
-  it("внутренняя улыбка открывается с плеером, мини-зарядка – не открывается", () => {
+  it("текстовая зарядка доступна без видео, а аудиопрактика сохраняет плеер", () => {
     const [smile, exercise] = demoProgram().morning;
     expect(isAudioPractice(smile)).toBe(true);
-    expect(opensPracticeScreen(exercise)).toBe(false);
+    expect(opensPracticeScreen({ ...exercise, hasAudio: false, hasVideo: false, body: "Шаг 1" })).toBe(true);
+    expect(opensPracticeScreen({ ...exercise, hasAudio: false, hasVideo: false, body: " " })).toBe(false);
   });
 });
