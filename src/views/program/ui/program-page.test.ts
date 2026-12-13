@@ -22,6 +22,30 @@ function modelFor(program: ReturnType<typeof demoProgram>): ReturnType<typeof us
   };
 }
 
+it("после чтения показывает полное задание в ссылке на послание, без задания сохраняет заголовок", () => {
+  const program = demoProgram();
+  const navigator = program.navigator!;
+  navigator.read = false;
+  navigator.title = "Заголовок послания";
+  navigator.task = "Первая строка.\nВторая строка целиком.";
+  vi.mocked(useMyProgram).mockReturnValue(modelFor(program));
+  const render = () => renderToStaticMarkup(createElement(ProgramPage)).replace(/\u00a0/g, " ");
+  const before = render();
+  expect(before).toContain(navigator.title);
+  expect(before).not.toContain(navigator.task);
+
+  navigator.read = true;
+  const after = render();
+  expect(after).toContain(navigator.task);
+  expect(after).not.toContain(navigator.title);
+  const card = after.split("</a>").find((link) => link.includes('href="/navigator'));
+  expect(card).toContain(navigator.task);
+  expect(card).toContain("Прочитано");
+
+  navigator.task = null;
+  expect(render()).toContain(navigator.title);
+});
+
 it("оставляет отмеченное видео до конца недели", () => {
   const program = demoProgram();
   program.elementVideo = { videoUrl: "https://youtu.be/example", body: "", seen: true, seenThisWeek: true };
