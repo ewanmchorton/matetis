@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { clearMemberSnapshots, confirmOfflineAccess, offlineMember, openMemberSnapshots, snapshotOwnerKey } from "@/shared/lib/member-snapshots";
 import { demoProgram } from "../model/demo-program";
-import { pendingMarks, reconcileProgram, saveOfflineMarks, syncOfflineMarks, weekKey } from "./offline-marks";
+import { sendOrQueueMark, pendingMarks, reconcileProgram, saveOfflineMarks, syncOfflineMarks, weekKey } from "./offline-marks";
 
 const base = demoProgram();
 const mark = { kind: "practice", id: base.morning[0].id, done: true } as const;
@@ -79,4 +79,32 @@ it.each(["logout", "change"])("очищает очередь при выходе
   }
   expect(pendingMarks(base.userId)).toHaveLength(0);
   expect(pendingMarks("other")).toHaveLength(0);
+});
+
+it("при работающем Wi-Fi и недоступном сервере сохраняет отметку и запускает повторную отправку", async () => {
+  vi.stubGlobal("navigator", { onLine: true });
+  const saved = vi.fn();
+  window.addEventListener("matetis-offline-saved", saved);
+  const post = vi.fn().mockRejectedValue(new TypeError("Load failed"));
+  await sendOrQueueMark(mark, post);
+  expect(saved).toHaveBeenCalledOnce();
+  expect(reconcileProgram(base).morning[0].doneOn).toBe(base.today);
+  await sendOrQueueMark({ ...mark, done: false }, post);
+  expect(pendingMarks(base.userId)).toHaveLength(1);
+  expect(pendingMarks(base.userId)[0].item).toMatchObject({ done: false });
+  vi.stubGlobal("fetch", async () => Response.json({ ok: true }));
+  await syncOfflineMarks();
+  expect(pendingMarks(base.userId)).toHaveLength(0);
+});
+
+it("не переносит отказ доступа или запоздалый сбой от другого владельца в очередь", async () => {
+  vi.stubGlobal("navigator", { onLine: true });
+  const denied = Object.assign(new Error("доступ"), { status: 403 });
+  await expect(sendOrQueueMark(mark, async () => { throw denied; })).rejects.toBe(denied);
+  await expect(sendOrQueueMark(mark, async () => {
+    localStorage.setItem(snapshotOwnerKey, "second");
+    throw new TypeError("Load failed");
+  })).rejects.toThrow("Load failed");
+  expect(pendingMarks(base.userId)).toHaveLength(0);
+  expect(pendingMarks("second")).toHaveLength(0);
 });

@@ -49,6 +49,7 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
     }
     sync();
     window.addEventListener("online", sync);
+    window.addEventListener("matetis-offline-saved", sync);
     document.addEventListener("visibilitychange", sync);
     function navigate(event: MouseEvent) {
       if (navigator.onLine || event.defaultPrevented || event.button !== 0) return;
@@ -68,6 +69,7 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
       disposed = true;
       clearTimeout(retry);
       window.removeEventListener("online", sync);
+      window.removeEventListener("matetis-offline-saved", sync);
       document.removeEventListener("visibilitychange", sync);
       document.removeEventListener("click", navigate, true);
       window.clearTimeout(handle);

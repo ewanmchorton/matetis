@@ -1,6 +1,6 @@
 "use client";
 
-import { applyMarks, pendingMarks, saveOfflineMarks } from "@/entities/program/api/offline-marks";
+import { applyMarks, pendingMarks, saveOfflineMarks, sendOrQueueMark } from "@/entities/program/api/offline-marks";
 
 import { useCallback, useEffect, useState } from "react";
 
@@ -56,6 +56,21 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
       window.clearTimeout(handle);
     };
   }, [state]);
+  const owner = state.status === "ready" ? state.program.userId : null;
+  useEffect(() => {
+    if (!owner || isStaticPrototype) return;
+    function restorePending() {
+      if (!owner) return;
+      try {
+        const queued = pendingMarks(owner).map(entry => entry.item);
+        if (queued.length) setState(current => current.status === "ready" && current.program.userId === owner
+          ? { status: "ready", program: applyMarks(current.program, queued) } : current);
+      } catch { /* Хранилище браузера может быть недоступно. */ }
+    }
+    restorePending();
+    window.addEventListener("matetis-offline-saved", restorePending);
+    return () => window.removeEventListener("matetis-offline-saved", restorePending);
+  }, [owner, setState]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [companionScreen, setCompanionScreen] = useState<CompanionScreen | null>(null);
 
@@ -163,7 +178,11 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
     return run(() =>
       Promise.all(
         practiceIds.map((id) =>
-          request(`/api/program/practices/${encodeURIComponent(id)}`, { method: "POST", body: JSON.stringify({ done }) }),
+          sendOrQueueMark({ kind: "practice", id, done }, () =>
+            request(`/api/program/practices/${encodeURIComponent(id)}`, {
+              method: "POST", body: JSON.stringify({ done }), signal: AbortSignal.timeout(10000),
+            }),
+          ),
         ),
       ),
     );

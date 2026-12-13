@@ -1,6 +1,6 @@
 "use client";
 
-import { saveOfflineMarks } from "@/entities/program/api/offline-marks";
+import { saveOfflineMarks, sendOrQueueMark } from "@/entities/program/api/offline-marks";
 
 import { CheckIcon } from "lucide-react";
 
@@ -107,11 +107,11 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       await markRequest.current.promise;
       return;
     }
-    const promise = request(`/api/program/practices/${encodeURIComponent(practiceId)}`, {
+    const promise = sendOrQueueMark({ kind: "practice", id: practiceId, done: true }, () => request(`/api/program/practices/${encodeURIComponent(practiceId)}`, {
       method: "POST",
       body: JSON.stringify({ done: true }),
-      keepalive: true,
-    });
+      keepalive: true, signal: AbortSignal.timeout(10000),
+    }));
     markRequest.current = { id: practiceId, promise };
     try {
       await promise;

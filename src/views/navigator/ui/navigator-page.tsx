@@ -1,6 +1,6 @@
 "use client";
 
-import { saveOfflineMarks } from "@/entities/program/api/offline-marks";
+import { saveOfflineMarks, sendOrQueueMark } from "@/entities/program/api/offline-marks";
 
 import { XIcon } from "lucide-react";
 import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
@@ -97,11 +97,13 @@ export function NavigatorPage() {
       remember(readState);
     } else {
       save("navigator", async () => {
-        const result = await request<{ marked?: boolean }>("/api/program/navigator", {
-          method: "POST", keepalive: true,
-          body: JSON.stringify({ messageId: navigator.messageId, cycleDay: navigator.cycleDay }),
+        await sendOrQueueMark({ kind: "read", id: navigator.messageId, cycleDay: navigator.cycleDay }, async () => {
+          const result = await request<{ marked?: boolean }>("/api/program/navigator", {
+            method: "POST", keepalive: true, signal: AbortSignal.timeout(10000),
+            body: JSON.stringify({ messageId: navigator.messageId, cycleDay: navigator.cycleDay }),
+          });
+          if (result.marked !== false) remember(readState);
         });
-        if (result.marked !== false) remember(readState);
       });
     }
     goBack();

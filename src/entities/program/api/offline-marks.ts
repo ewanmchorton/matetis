@@ -22,6 +22,10 @@ export function pendingMarks(owner: string) {
 
 export function saveOfflineMarks(changes: Change[]) {
   if (!inOfflineShell() && navigator.onLine) return false;
+  return enqueue(changes);
+}
+
+function enqueue(changes: Change[]) {
   const owner = offlineMember()?.owner;
   if (!owner) return false;
   const pack: OfflineWeek & { permits?: Record<string, string> } = JSON.parse(localStorage.getItem(weekKey) ?? "null");
@@ -38,6 +42,31 @@ export function saveOfflineMarks(changes: Change[]) {
   }
   if (changes.some(change => change.kind !== "visit")) window.dispatchEvent(new Event("matetis-offline-saved"));
   return true;
+}
+
+// Wi-Fi может оставаться подключённым, когда сервер уже недоступен.
+const latest = new Map<string, symbol>();
+export async function sendOrQueueMark(change: Exclude<Change, { kind: "visit" }>, send: () => Promise<unknown>) {
+  const owner = offlineMember()?.owner;
+  if (!owner) { await send(); return; }
+  const day = toDateKey(new Date());
+  const key = owner + ":" + day + ":" + change.kind + ":" + change.id;
+  const token = Symbol();
+  latest.set(key, token);
+  try {
+    const queued = pendingMarks(owner).some(({ item }) =>
+      item.day === day && item.kind === change.kind && item.id === change.id);
+    if (queued && enqueue([change])) return;
+    await send();
+  } catch (error) {
+    const status = (error as { status?: number })?.status;
+    const unavailable = error instanceof TypeError || (error instanceof Error && error.name === "TimeoutError")
+      || (status !== undefined && status >= 500);
+    if (!unavailable || latest.get(key) !== token || offlineMember()?.owner !== owner ||
+        day !== toDateKey(new Date()) || !enqueue([change])) throw error;
+  } finally {
+    if (latest.get(key) === token) latest.delete(key);
+  }
 }
 
 export function applyMarks(program: MyProgram, items: Pending[]) {
