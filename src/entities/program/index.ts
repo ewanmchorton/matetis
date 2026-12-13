@@ -1,4 +1,5 @@
 // Для кода в браузере. Серверный код – в ./server.
+export { emptyMeditation, strengthTitle, type StrengthPlan } from "./model/strength";
 export { markDemoNavigatorRead, loadMyProgram, programAudioSrc, programDeviceTimeZone } from "./api/my-program";
 export { demoProgram } from "./model/demo-program";
 export {

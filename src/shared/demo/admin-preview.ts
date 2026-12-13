@@ -3,6 +3,7 @@
 import { accessStatsMonths } from "@/entities/access/model/months";
 import { getElementGuide, getElements, type ElementId } from "@/entities/element";
 import { getPersonType } from "@/entities/person-type";
+import { emptyMeditation, strengthTitle } from "@/entities/program/model/strength";
 import { demoProgram } from "@/entities/program/model/demo-program";
 
 const amounts = { "1": 2000, "3": 1000, "12": null };
@@ -65,26 +66,17 @@ export const previewCalendar = {
 
 export function previewSectionPractices() {
   const program = demoProgram();
-  const meditation = program.weekly.find((item) => item.title === "Медитация на качество силы");
+  const meditation = program.weekly.find((item) => item.title === strengthTitle);
+  const first = emptyMeditation();
+  first.qualities.t1 = meditation?.strength?.quality ?? "";
   const awareness = program.awareness[0];
   return [
     {
       id: "meditation",
-      title: "Медитация на качество силы",
+      title: strengthTitle,
       frequency: "weekly" as const,
-      variants: [
-        {
-          id: "meditation-healer",
-          position: 1,
-          title: null,
-          body: meditation?.body ?? "",
-          videoUrl: null,
-          typeIds: ["t1"],
-          weakElement: null,
-          seasonElement: null,
-          spanWeeks: null,
-        },
-      ],
+      strength: { revision: null, instructions: meditation?.body ?? "", meditations: [first, emptyMeditation()] },
+      variants: [],
     },
     {
       id: "awareness-book",

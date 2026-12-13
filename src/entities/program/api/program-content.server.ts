@@ -16,6 +16,8 @@ import {
   programVideo,
 } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
+import type { StrengthPlan } from "../model/strength";
+import { listStrengthPlans } from "./strength.server";
 
 const elementIds = ["wood", "fire", "earth", "metal", "water"] as const;
 type ElementId = (typeof elementIds)[number];
@@ -36,7 +38,7 @@ export type PracticeVariant = {
   spanWeeks: number | null;
 };
 
-export type Practice = typeof practice.$inferSelect & { variants: PracticeVariant[] };
+export type Practice = typeof practice.$inferSelect & { variants: PracticeVariant[]; strength?: StrengthPlan };
 
 export type PracticeInput = {
   title?: unknown;
@@ -136,13 +138,15 @@ export async function listPracticesForStaff(viewerId: string): Promise<Practice[
 
 /** Практики с вариантами. При отрисовке страницы программа и спутник используют один результат. */
 export const listPractices = cache(async (): Promise<Practice[]> => {
-  const [practices, variants, types] = await Promise.all([
+  const [practices, variants, types, plans] = await Promise.all([
     db.select().from(practice).orderBy(asc(practice.frequency), asc(practice.daypart), asc(practice.position)),
     db.select().from(practiceVariant).orderBy(asc(practiceVariant.position)),
     db.select().from(practiceVariantType),
+    listStrengthPlans(),
   ]);
   return practices.map((item) => ({
     ...item,
+    strength: plans.get(item.id),
     variants: variants
       .filter((variant) => variant.practiceId === item.id)
       .map((variant) => ({

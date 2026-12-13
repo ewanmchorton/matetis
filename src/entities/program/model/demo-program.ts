@@ -1,5 +1,6 @@
 // Программа-пример для GitHub Pages: там нет сервера, а экраны нужно показать целиком.
 // Послание Сурии – из примера Жанны, практики – из базы разработки, неделя считается от сегодняшнего дня.
+import { strengthTitle } from "./strength";
 import type { MyProgram } from "../api/my-program.server";
 
 const surya = {
@@ -90,7 +91,10 @@ export function demoProgram(now = new Date()): MyProgram {
       ),
     ],
     weekly: [
-      { ...practice("meditation", "Медитация на качество силы", null, "Пробная медитация для Целителя"), meditationWeeks: 4 },
+      {
+        ...practice("meditation", strengthTitle, null, "Пробная медитация для Целителя"),
+        strength: { quality: "Внутренняя согласованность" },
+      },
       practice("full-exercise", "Полный цикл зарядки", null),
     ],
     awareness: [

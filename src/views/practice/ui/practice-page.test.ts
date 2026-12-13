@@ -63,3 +63,13 @@ it.each([
   expect(button!.includes("disabled=")).toBe(disabled);
   expect(button!.includes("<svg")).toBe(disabled);
 });
+
+it("показывает качество, общее задание и один отрывок под ним", () => {
+  const program = demoProgram();
+  const meditation = program.weekly[0];
+  meditation.body = "1. Начало\n2. Продолжение";
+  meditation.strength = { quality: "Тактичность", excerpt: { title: "Глава", body: "Текст отрывка" } };
+  vi.mocked(useRemembered).mockReturnValue({ program });
+  const html = renderToStaticMarkup(createElement(PracticePage, { practiceId: meditation.id }));
+  expect(html.replace(/\s+/g, " ")).toMatch(/Тактичность.*Начало.*Продолжение.*Глава.*Текст отрывка.*Выполнено/);
+});

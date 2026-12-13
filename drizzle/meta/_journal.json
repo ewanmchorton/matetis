@@ -288,6 +288,13 @@
       "when": 1797148798680,
       "tag": "0040_push_attempt",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797180286433,
+      "tag": "0041_strength_meditations",
+      "breakpoints": true
     }
   ]
 }

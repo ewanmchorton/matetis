@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { getElements, type ElementId } from "@/entities/element";
 import { getPersonTypes, numberedTypeName } from "@/entities/person-type";
+import { strengthTitle, type StrengthPlan } from "@/entities/program";
 import { request } from "@/shared/api/request";
 import { isStaticPrototype } from "@/shared/config/env";
 import { previewSectionPractices } from "@/shared/demo/admin-preview";
@@ -13,6 +14,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
+import { StrengthEditor } from "./strength-editor";
 
 type GroupBy = "type" | "weak" | "season";
 type Frequency = "weekly" | "awareness";
@@ -30,6 +32,7 @@ type Variant = {
 };
 
 type Practice = {
+  strength?: StrengthPlan;
   id: string;
   title: string;
   frequency: Frequency;
@@ -49,11 +52,11 @@ type Section = {
 
 const weeklySections: Section[] = [
   {
-    title: "Медитация на качество силы",
+    title: strengthTitle,
     frequency: "weekly",
     groupBy: "type",
     alternation: "first",
-    opensOnDay: 1,
+    opensOnDay: 8,
     addLabel: "Добавить медитацию",
   },
   {
@@ -144,6 +147,9 @@ export function PracticeSections({ frequency }: { frequency: Frequency }) {
   useEffect(load, [load]);
 
   function practiceOf(section: Section) {
+    if (section.title === strengthTitle) {
+      return practices?.find((item) => item.title.toLowerCase() === strengthTitle.toLowerCase()) ?? null;
+    }
     return practices?.find((item) => item.title === section.title)
       ?? (section.title === "Осознания мастеров" ? practices?.find((item) => item.title === "Осознание по книге «2 жизни»") : null)
       ?? null;
@@ -256,7 +262,13 @@ export function PracticeSections({ frequency }: { frequency: Frequency }) {
               </span>
               <ChevronDown className={cn("size-4 text-muted-foreground", open && "rotate-180")} />
             </button>
-            {open && (
+            {open && section.title === strengthTitle && (
+              <StrengthEditor initial={practice?.strength} onSave={(strength) => {
+                if (!practice) return load();
+                setPractices(practices.map((row) => row.id === practice.id ? { ...row, strength } : row));
+              }} />
+            )}
+            {open && section.title !== strengthTitle && (
               <div className="space-y-2 border-t px-3 py-3">
                 <div className="sticky top-0 z-10 bg-background py-1">
                   {adding?.section === section.title && adding.bucketId === null ? (

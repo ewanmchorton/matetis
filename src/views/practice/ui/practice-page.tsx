@@ -147,7 +147,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       variant="page"
       localBackground
       pinActions={reading}
-      background={practice ? (reading || withAudio ? "04_earth_04_practice" : "04_earth_03_lizard") : undefined}
+      background={practice ? (reading || withAudio || practice.strength ? "04_earth_04_practice" : "04_earth_03_lizard") : undefined}
       imageSrc={practiceImage}
       beforeTitle={
         practice?.daypart && (
@@ -211,7 +211,19 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       )}
       {practice && !reading && !withAudio && practice.body && (
         <GlassCard className="bg-background/80">
+          {practice.strength && (
+            <div className="mb-4">
+              <p className="type-caption text-muted-foreground">Ваше качество</p>
+              <h2 className="mt-1 type-section text-primary">{typograph(practice.strength.quality)}</h2>
+            </div>
+          )}
           <PracticeText body={practice.body} />
+        </GlassCard>
+      )}
+      {practice?.strength?.excerpt && (
+        <GlassCard className="space-y-3 bg-background/80">
+          <h2 className="type-section">{typograph(practice.strength.excerpt.title)}</h2>
+          <ContentParagraphs text={practice.strength.excerpt.body} />
         </GlassCard>
       )}
       {withNotes && (

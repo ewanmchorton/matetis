@@ -44,6 +44,8 @@ it("оставляет отмеченное видео до конца неде�
 it.each([[4, "4 недели"], [6, "6 недель"], [null, "На всю стихию"]] as const)(
   "показывает срок медитации и частоту зарядки: %s", (weeks, label) => {
     const program = demoProgram();
+    program.weekly[0].strength = undefined;
+    program.weekly[0].title = "Медитация на слабую стихию";
     program.weekly[0].meditationWeeks = weeks;
     program.weekly[1].hasVideo = true;
     vi.mocked(useMyProgram).mockReturnValue(modelFor(program));
@@ -52,3 +54,12 @@ it.each([[4, "4 недели"], [6, "6 недель"], [null, "На всю ст�
     expect(page).toContain("Раз в неделю");
   },
 );
+
+it("скрывает срок медитации на качество Силы", () => {
+  const program = demoProgram();
+  program.weekly[0].meditationWeeks = 4;
+  vi.mocked(useMyProgram).mockReturnValue(modelFor(program));
+  const page = renderToStaticMarkup(createElement(ProgramPage)).replace(/\u00a0/g, " ");
+  expect(page).toContain("Медитация на качество Силы");
+  expect(page).not.toContain("4 недели");
+});

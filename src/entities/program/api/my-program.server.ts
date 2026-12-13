@@ -26,6 +26,7 @@ import {
 import { AppError } from "@/shared/lib/app-error";
 
 import { hasPracticeContent } from "../model/has-practice-content";
+import { strengthTitle, type StrengthExcerpt } from "../model/strength";
 import {
   chainPosition,
   navigatorDay,
@@ -150,9 +151,16 @@ function fits(variant: PracticeVariant, person: Person, weakElement: ElementId |
   );
 }
 
-type VisiblePractice = { item: Practice; variant: PracticeVariant | null };
+type VisiblePractice = {
+  item: Practice;
+  variant: PracticeVariant | null;
+  strength?: { quality: string; excerpt?: StrengthExcerpt };
+};
 
-function practiceContent({ item, variant }: VisiblePractice) {
+function practiceContent({ item, variant, strength }: VisiblePractice) {
+  if (strength && item.strength) {
+    return { body: item.strength.instructions, hasAudio: false, hasVideo: false };
+  }
   return {
     body: (variant ?? item).body,
     hasAudio: Boolean(item.audioPath || variant?.audioPath),
@@ -213,7 +221,12 @@ function pickVariant(item: Practice, person: Person, weeks: number): PracticeVar
   return slot.matches[index] ?? null;
 }
 
-type Step = { item: Practice; variant: PracticeVariant | null; span: number | null };
+type Step = {
+  item: Practice;
+  variant: PracticeVariant | null;
+  span: number | null;
+  meditation?: { quality: string; excerpts: StrengthExcerpt[] };
+};
 
 function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b);
@@ -238,6 +251,14 @@ function interleave<T>(sequences: T[][]): T[] {
 
 /** Что человек может увидеть в этой практике, по порядку, и сколько недель каждый кусок. */
 function contentsOf(item: Practice, person: Person): Step[] {
+  if (item.strength) {
+    const typeId = person.typeId;
+    if (!typeId) return [];
+    return item.strength.meditations.flatMap(({ qualities, weeks, excerpts }) => {
+      const quality = qualities[typeId];
+      return quality ? [{ item, variant: null, span: weeks, meditation: { quality, excerpts } }] : [];
+    });
+  }
   const step = (variant: PracticeVariant | null): Step => ({
     item,
     variant,
@@ -276,16 +297,27 @@ function activeInGroups(practices: Practice[], person: Person, programDay: numbe
       if (b.alternation === "first" && a.alternation !== "first") return 1;
       return a.position - b.position;
     });
-    const steps = interleave(ordered.map((item) => contentsOf(item, person)));
+    const hasPlan = ordered.some((item) => item.strength);
+    const steps = interleave(ordered.map((item) => contentsOf(item, person).filter(
+      (step) => !hasPlan || step.meditation || hasPracticeContent(practiceContent(step)),
+    )));
     if (steps.length === 0) continue;
     const anchor = Math.min(...steps.map((step) => step.item.opensOnDay));
     const since = programWeek(programDay) - programWeek(anchor);
-    let chosen = steps[chainPosition(steps.map((step) => step.span), since).index];
+    const position = chainPosition(steps.map((step) => step.span), since);
+    let chosen = steps[position.index];
     if (chosen.item.opensOnDay > programDay) {
       chosen = steps.find((step) => step.item.opensOnDay <= programDay) ?? chosen;
     }
     if (chosen.item.opensOnDay > programDay) continue;
-    active.set(key, { item: chosen.item, variant: chosen.variant });
+    const { item, variant, meditation } = chosen;
+    if (meditation) {
+      const current = meditation.excerpts[position.into];
+      const excerpt = current?.title && current.body ? current : undefined;
+      active.set(key, { item, variant, strength: { quality: meditation.quality, excerpt } });
+    } else {
+      active.set(key, { item, variant });
+    }
   }
   return active;
 }
@@ -327,6 +359,7 @@ export async function practicesVisibleTo(userId: string, now = new Date()): Prom
 }
 
 export type ProgramPractice = {
+  strength?: VisiblePractice["strength"];
   id: string;
   /** Какой вариант текста видит человек. null – текст самой практики. */
   variantId: string | null;
@@ -566,18 +599,19 @@ export async function markWelcomeVideoSeen(userId: string) {
 
 
 function dailyPractices(open: VisiblePractice[], today: string, marks: { practiceId: string; day: string }[]): DailyPractices {
-  const view = ({ item, variant }: VisiblePractice): ProgramPractice => ({
+  const view = ({ item, variant, strength }: VisiblePractice): ProgramPractice => ({
     id: item.id,
     variantId: variant?.id ?? null,
-    title: variant?.title || item.title,
+    title: strength ? strengthTitle : variant?.title || item.title,
     daypart: item.daypart,
-    ...practiceContent({ item, variant }),
-    meditationWeeks: rotationKey(item) === "meditation"
+    strength,
+    ...practiceContent({ item, variant, strength }),
+    meditationWeeks: !strength && rotationKey(item) === "meditation"
       ? (variant ? spanOf(variant, item.spanWeeks) : item.spanWeeks)
       : undefined,
     programAudio: item.frequency === "daily" && Boolean(item.audioPath),
     audioVersion: item.frequency === "daily" ? item.audioPath ?? undefined : undefined,
-    videoUrl: (variant ?? item).videoUrl,
+    videoUrl: strength ? null : (variant ?? item).videoUrl,
     weakElement: variant?.weakElement ?? null,
     doneOn:
       marks.find((mark) => mark.practiceId === item.id && (item.frequency === "weekly" || mark.day === today))?.day ??

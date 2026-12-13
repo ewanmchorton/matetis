@@ -36,6 +36,7 @@ function longDate(day: string) {
 const weeksFormat = new Intl.NumberFormat("ru", { style: "unit", unit: "week", unitDisplay: "long" });
 
 function seasonalPracticeMeta(practice: ProgramPractice) {
+  if (practice.strength) return undefined;
   if (practice.meditationWeeks === undefined) return "Раз в неделю";
   return practice.meditationWeeks === null ? "На всю стихию" : weeksFormat.format(practice.meditationWeeks);
 }

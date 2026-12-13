@@ -1,4 +1,5 @@
 // Только для серверного кода.
+export { saveStrengthPlan } from "./api/strength.server";
 export type { JournalNote } from "./api/journal.server";
 export { listMyJournal } from "./api/journal.server";
 export type { MyCompanion } from "./api/companion.server";

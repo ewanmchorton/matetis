@@ -11,6 +11,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -291,3 +292,36 @@ export const programVideo = pgTable(
   },
   (table) => [check("program_video_slot", sql`${table.slot} in ('welcome', 'wood', 'fire', 'earth', 'metal', 'water')`)],
 );
+
+/** Общее задание и версия для защиты от одновременного редактирования. */
+export const strengthPlan = pgTable("strength_plan", {
+  practiceId: uuid("practice_id").primaryKey().references(() => practice.id, { onDelete: "cascade" }),
+  instructions: text("instructions").notNull(),
+  revision: uuid("revision").notNull().defaultRandom(),
+});
+
+export const strengthMeditation = pgTable("strength_meditation", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  practiceId: uuid("practice_id").notNull().references(() => strengthPlan.practiceId, { onDelete: "cascade" }),
+  position: smallint("position").notNull(),
+  weeks: smallint("weeks").notNull(),
+}, (table) => [
+  unique("strength_meditation_position").on(table.practiceId, table.position),
+  check("strength_meditation_weeks", sql`${table.weeks} between 2 and 4`),
+]);
+
+export const strengthQuality = pgTable("strength_quality", {
+  meditationId: uuid("meditation_id").notNull().references(() => strengthMeditation.id, { onDelete: "cascade" }),
+  typeId: text("type_id").notNull(),
+  quality: text("quality").notNull(),
+}, (table) => [primaryKey({ columns: [table.meditationId, table.typeId] })]);
+
+export const strengthExcerpt = pgTable("strength_excerpt", {
+  meditationId: uuid("meditation_id").notNull().references(() => strengthMeditation.id, { onDelete: "cascade" }),
+  week: smallint("week").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.meditationId, table.week] }),
+  check("strength_excerpt_week", sql`${table.week} between 1 and 4`),
+]);
