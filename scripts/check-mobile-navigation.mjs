@@ -1,4 +1,39 @@
 import assert from "node:assert/strict";
+import sharp from "sharp";
+
+// Слой без pointer-events может закрыть кнопку, сохранив возможность нажатия.
+// Первый снимок делаем до вмешательства в стили и без автопрокрутки локатора.
+async function checkPaint(control) {
+  const page = control.page();
+  const box = await control.boundingBox();
+  assert.ok(box, `Элемент исчез перед снимком: ${control}`);
+  const clip = {
+    left: Math.max(0, Math.floor(box.x)),
+    top: Math.max(0, Math.floor(box.y)),
+    width: Math.floor(box.width) - 1,
+    height: Math.floor(box.height) - 1,
+  };
+  const capture = async (style) => {
+    const image = await page.screenshot({ scale: "css", style });
+    return sharp(image).extract(clip).removeAlpha().raw().toBuffer();
+  };
+  const before = await capture();
+  const handle = await control.elementHandle();
+  await handle.evaluate(element => element.setAttribute("data-release-paint-check", ""));
+  let hidden;
+  try {
+    hidden = await capture("[data-release-paint-check] { transition: none !important; visibility: hidden !important; }");
+  } finally {
+    await handle.evaluate(element => element.removeAttribute("data-release-paint-check"));
+    await handle.dispose();
+  }
+  assert.equal(before.length, hidden.length, "Границы снимка изменились во время проверки");
+  let changed = 0;
+  for (let i = 0; i < before.length; i++) {
+    if (Math.abs(before[i] - hidden[i]) > 12) changed++;
+  }
+  assert.ok(changed > before.length * 0.001, `На снимке не видно элемента: ${control} на ${page.url()}`);
+}
 
 // Для браузерных сценариев выпуска. До нажатия Playwright сам прокручивает
 // страницу, поэтому положение постоянно доступных действий проверяем раньше.
@@ -19,6 +54,7 @@ export async function activate(control, { fixed = false } = {}) {
   });
   assert.ok(reachable, `Элемент вне видимой области или перекрыт: ${control}`);
   assert.ok(await control.isEnabled(), `Элемент недоступен: ${control}`);
+  await checkPaint(control);
   await control.tap();
 }
 
