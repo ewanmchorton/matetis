@@ -158,8 +158,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
       title={practice?.title ?? "Практика"}
       actions={
         reading ? (
-          // На iOS создаём слой кнопки сразу, до первого касания и сдвига :active.
-          <BackButton className="transform-gpu transition-colors" onClick={goBack} />
+          <BackButton onClick={goBack} />
         ) : (
           <>
             <BackButton onClick={() => void finish(false)} />

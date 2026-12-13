@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import sharp from "sharp";
+
+// Слой без pointer-events может закрыть кнопку, сохранив возможность нажатия.
+// Первый снимок делаем до вмешательства в стили и без автопрокрутки локатора.
+async function checkPaint(control) {
+  const page = control.page();
+  const box = await control.boundingBox();
+  assert.ok(box, `Элемент исчез перед снимком: ${control}`);
+  const clip = {
+    left: Math.max(0, Math.floor(box.x)),
+    top: Math.max(0, Math.floor(box.y)),
+    width: Math.floor(box.width) - 1,
+    height: Math.floor(box.height) - 1,
+  };
+  const capture = async (style) => {
+    const image = await page.screenshot({ scale: "css", style });
+    return sharp(image).extract(clip).removeAlpha().raw().toBuffer();
+  };
+  const before = await capture();
+  const handle = await control.elementHandle();
+  await handle.evaluate(element => element.setAttribute("data-release-paint-check", ""));
+  let hidden;
+  try {
+    hidden = await capture("[data-release-paint-check] { transition: none !important; visibility: hidden !important; }");
+  } finally {
+    await handle.evaluate(element => element.removeAttribute("data-release-paint-check"));
+    await handle.dispose();
+  }
+  assert.equal(before.length, hidden.length, "Границы снимка изменились во время проверки");
+  let changed = 0;
+  for (let i = 0; i < before.length; i++) {
+    if (Math.abs(before[i] - hidden[i]) > 12) changed++;
+  }
+  assert.ok(changed > before.length * 0.001, `На снимке не видно элемента: ${control} на ${page.url()}`);
+}
+
+// Для браузерных сценариев выпуска. До нажатия Playwright сам прокручивает
+// страницу, поэтому положение постоянно доступных действий проверяем раньше.
+export async function activate(control, { fixed = false } = {}) {
+  await control.waitFor({ state: "visible" });
+  if (!fixed) await control.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  const reachable = await control.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft ?? 0;
+    const top = viewport?.offsetTop ?? 0;
+    const right = left + (viewport?.width ?? window.innerWidth);
+    const bottom = top + (viewport?.height ?? window.innerHeight);
+    const target = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return box.width > 0 && box.height > 0 && box.left >= left && box.top >= top
+      && box.right <= right + 1 && box.bottom <= bottom + 1 && element.contains(target)
+      && element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  });
+  assert.ok(reachable, `Элемент вне видимой области или перекрыт: ${control}`);
+  assert.ok(await control.isEnabled(), `Элемент недоступен: ${control}`);
+  await checkPaint(control);
+  await control.tap();
+}
+
+// Передать страницу авторизованного тестового участника с hasTouch: true.
+export async function checkMobileNavigation(page, programUrl) {
+  await page.goto(programUrl);
+  const navigator = page.getByRole("link", { name: /Навигатор дня/ });
+  await navigator.waitFor();
+  await page.locator('[aria-label="Загружается приложение"]').waitFor({ state: "hidden" });
+  const nav = page.getByRole("navigation", { name: "Главное меню" });
+  for (const name of ["Вместе", "Библиотека", "Профиль", "Программа"]) {
+    const link = nav.getByRole("link", { name, exact: true });
+    const url = new URL(await link.getAttribute("href"), programUrl);
+    await activate(link, { fixed: true });
+    await page.waitForURL(url.href);
+    if (name === "Программа") await navigator.waitFor();
+    else await page.getByRole("heading", { name, exact: true, level: 1 }).waitFor();
+  }
+
+  const practiceLinks = page.locator('main a[href*="/practice/"]');
+  const paths = await practiceLinks.evaluateAll((links) => [...new Set(links.map(a => a.getAttribute("href")))]);
+  const readings = await page.getByRole("region", { name: "Осознание", exact: true })
+    .getByRole("link").evaluateAll(links => links.map(a => a.getAttribute("href")));
+  assert.ok(readings.length && paths.length > readings.length, "Нужны тестовые данные с чтением и обычной практикой");
+  for (const href of paths) {
+    const link = practiceLinks.and(page.locator(`[href=${JSON.stringify(href)}]`)).first();
+    const title = (await link.innerText()).split("\n")[0].trim();
+    await activate(link);
+    await page.waitForURL(new URL(href, programUrl).href);
+    await page.getByRole("heading", { name: title, exact: true }).waitFor();
+    await activate(page.getByRole("button", { name: "Назад", exact: true }), { fixed: readings.includes(href) });
+    await page.waitForURL(programUrl);
+    await navigator.waitFor();
+  }
+  const repeats = await checkPracticeLayers(page);
+  return { tabs: 4, practices: paths.length, repeats };
+}
+
+// Вызывать после подготовки программы. Работает и с локальными переходами без смены URL.
+export async function checkPracticeLayers(page) {
+  const links = page.locator('section[aria-label="На стихию"] a[href*="/practice/"]');
+  const count = await links.count();
+  assert.ok(count, "В тестовой программе нужны практики на стихию");
+  const back = page.getByRole("button", { name: "Назад", exact: true });
+  const done = page.getByRole("button", { name: "Выполнено", exact: true });
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < count; i++) {
+      const link = links.nth(i);
+      const title = (await link.innerText()).split("\n")[0].trim();
+      await link.tap();
+      await page.getByRole("heading", { name: title, exact: true }).waitFor();
+      await back.waitFor();
+      await done.waitFor();
+      const layers = page.locator('[aria-hidden][style*="background-image"]:visible');
+      assert.equal(await layers.count(), 1, "Ожидается один фон экрана");
+      await back.scrollIntoViewIfNeeded();
+      await checkPaint(back);
+      await checkPaint(done);
+      await back.tap();
+      await links.first().waitFor();
+    }
+  }
+  return count * 3;
+}

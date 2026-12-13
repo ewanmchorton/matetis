@@ -149,12 +149,17 @@ type ScreenLayoutProps = {
 const screenWidth = "min(100vw, 440px)";
 const ivory = (alpha: number) => `rgb(250 247 242 / ${alpha})`;
 
+// В WebKit кнопки должны получить слой до первого :active, в том числе вне портала.
+// Переход только по цвету не анимирует создание слоя при касании.
+const actionRow = "flex gap-3 [&_button]:transform-gpu [&_button]:transition-colors";
+const fixedBackground = "pointer-events-none fixed inset-x-0 top-(--app-viewport-top) z-0 mx-auto h-(--app-viewport-height) w-full max-w-[440px] bg-background bg-cover bg-top";
+
 /** Кнопки у нижнего края телефона, сразу над вкладками. Вне карточки экрана, чтобы картинка их не сдвигала. */
 function PinnedActions({ children, aboveNav }: { children: ReactNode; aboveNav: boolean }) {
   if (!useIsClient()) return null;
   return createPortal(
     <div
-      className="fixed inset-x-0 z-30 mx-auto flex w-full max-w-[440px] -translate-y-full gap-3 px-(--screen-gutter)"
+      className={cn(actionRow, "fixed inset-x-0 z-30 mx-auto w-full max-w-[440px] -translate-y-full px-(--screen-gutter)")}
       style={{
         top: aboveNav
           ? "calc(var(--app-viewport-bottom) - var(--nav-inset) - var(--nav-height) - 12px)"
@@ -261,7 +266,7 @@ export function ScreenLayout({
       {background && variant === "page" && (
         <div
           aria-hidden
-          className="pointer-events-none fixed top-(--app-viewport-top) left-1/2 -z-10 h-(--app-viewport-height) w-full max-w-[440px] -translate-x-1/2 bg-background bg-cover bg-top"
+          className={fixedBackground}
           style={pageBackgroundStyle(background, layer)}
         />
       )}
@@ -271,7 +276,7 @@ export function ScreenLayout({
           {background && (
             <div
               aria-hidden
-              className="pointer-events-none fixed top-(--app-viewport-top) left-1/2 -z-10 h-(--app-viewport-height) w-full max-w-[440px] -translate-x-1/2 bg-background bg-cover bg-top"
+              className={fixedBackground}
               style={{ backgroundImage: [topFade(110), layer].join(", ") }}
             />
           )}
@@ -326,6 +331,7 @@ export function ScreenLayout({
         style={narrow ? ({ "--screen-gutter": "var(--narrow-gutter)" } as CSSProperties) : undefined}
         className={cn(
           "flex flex-col px-(--screen-gutter)",
+          (variant === "page" || fullImage) && "z-10",
           // Отступ под нижним меню добавляет раскладка вкладок, здесь – только 24 px.
           pinActions
             ? "pb-[calc(var(--safe-bottom)+var(--action-bottom)+48px+24px)]"
@@ -400,7 +406,7 @@ export function ScreenLayout({
         {((actions && !pinned) || steps) && (
           <div className={cn("flex flex-col gap-6", compact ? "pt-4" : "pt-6", (variant === "page" || fullImage) && "mt-auto")}>
             {steps && <StepDots count={steps.count} current={steps.current} />}
-            {actions && !pinned && <div className="flex gap-3">{actions}</div>}
+            {actions && !pinned && <div className={actionRow}>{actions}</div>}
           </div>
         )}
         {pinned && actions && <PinnedActions aboveNav={clearNav}>{actions}</PinnedActions>}
