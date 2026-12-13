@@ -73,6 +73,7 @@ export function previewSectionPractices() {
   return [
     {
       id: "meditation",
+      opensOnDay: 8,
       title: strengthTitle,
       frequency: "weekly" as const,
       strength: { revision: null, instructions: meditation?.body ?? "", meditations: [first, emptyMeditation()] },
@@ -80,6 +81,7 @@ export function previewSectionPractices() {
     },
     {
       id: "awareness-book",
+      opensOnDay: 1,
       title: "Осознания мастеров",
       frequency: "awareness" as const,
       variants: [

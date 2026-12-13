@@ -25,6 +25,8 @@ import {
   listProgramVideosForStaff,
   saveNavigatorMessage,
   savePractice,
+  savePracticeStart,
+  ensureSectionPractice,
   saveProgramVideo,
 } from "./program-content.server";
 
@@ -79,6 +81,56 @@ beforeEach(async () => {
 });
 
 describe("Наполнение программы", () => {
+  it("день старта осознания общий для вариантов, первая неделя длится семь заходов", async () => {
+    const row = await savePractice(manager, {
+      title: "Осознания мастеров", frequency: "awareness", spanWeeks: 1,
+      variants: [{ body: "Первое", typeIds: [HEALER] }, { body: "Второе", typeIds: [HEALER] }],
+    });
+    const [before] = await listPracticesForStaff(manager);
+    await expect(savePracticeStart(anna, { id: row.id, opensOnDay: 4 })).rejects.toThrow("сотрудникам");
+    for (const opensOnDay of [0, -1, 1.5, 32768, undefined]) {
+      await expect(savePracticeStart(manager, { id: row.id, opensOnDay })).rejects.toThrow("целый день");
+    }
+    await visitThrough(anna, 3);
+    await savePracticeStart(manager, { id: row.id, opensOnDay: 4 });
+    expect(await listPracticesForStaff(manager)).toEqual([{ ...before, opensOnDay: 4 }]);
+    expect((await getMyProgram(anna, day(3))).awareness).toEqual([]);
+    expect((await getMyProgram(anna, day(4))).awareness[0].body).toBe("Первое");
+    await visitThrough(anna, 10);
+    expect((await getMyProgram(anna, day(10))).awareness[0].body).toBe("Первое");
+    expect((await getMyProgram(anna, day(11))).awareness[0].body).toBe("Второе");
+  });
+
+  it("старт можно задать до наполнения и сохранить при добавлении материалов", async () => {
+    const section = { title: "Прогулка без телефона", frequency: "weekly" };
+    const [saved, created] = await Promise.all([
+      savePracticeStart(manager, { ...section, opensOnDay: 6 }),
+      ensureSectionPractice(manager, { ...section, opensOnDay: 15 }),
+    ]);
+    expect(saved.id).toBe(created.id);
+    expect(await listPracticesForStaff(manager)).toMatchObject([{ opensOnDay: 6 }]);
+  });
+
+  it("медитация на Силу начинает с первого отрывка в назначенный день, сохраняя все материалы", async () => {
+    const meditation = emptyMeditation();
+    meditation.qualities.t1 = "Согласованность";
+    meditation.excerpts[0] = { title: "Начало", body: "Первый текст" };
+    const plan = { instructions: "Задание", meditations: [meditation] };
+    const { revision } = await saveStrengthPlan(manager, { ...plan, revision: null });
+    const [practice] = await listPracticesForStaff(manager);
+    await savePractice(manager, {
+      title: "Медитация на слабую стихию", frequency: "weekly", body: "Стихия",
+      alternation: "second", opensOnDay: 1, spanWeeks: 2,
+    });
+    await savePracticeStart(manager, { id: practice.id, opensOnDay: 8 });
+    await saveStrengthPlan(manager, { ...plan, revision });
+    await visitThrough(anna, 7);
+    expect((await getMyProgram(anna, day(7))).weekly.map((item) => item.body)).toEqual(["Стихия"]);
+    expect((await getMyProgram(anna, day(8))).weekly).toMatchObject([
+      { body: "Задание", strength: { quality: "Согласованность", excerpt: meditation.excerpts[0] } },
+    ]);
+  });
+
   it("общий отрывок меняется через семь посещений, качество меняется через четыре недели", async () => {
     const first = emptyMeditation();
     first.qualities = { t1: "Согласованность", t2: "Тактичность" };

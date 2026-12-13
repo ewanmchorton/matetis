@@ -32,6 +32,7 @@ type Variant = {
 };
 
 type Practice = {
+  opensOnDay: number;
   strength?: StrengthPlan;
   id: string;
   title: string;
@@ -100,7 +101,7 @@ const awarenessSections: Section[] = [
     frequency: "awareness",
     groupBy: "weak",
     alternation: null,
-    opensOnDay: 8,
+    opensOnDay: 15,
     addLabel: "Добавить осознание",
   },
 ];
@@ -122,6 +123,59 @@ function weeksOrNull(value: string) {
   if (!value.trim()) return null;
   const weeks = Number(value);
   return Number.isInteger(weeks) && weeks >= 1 ? weeks : null;
+}
+
+function StartDayForm({ section, practice, onSave }: {
+  section: Section;
+  practice: Practice | null;
+  onSave: (row: Pick<Practice, "id" | "title" | "frequency" | "opensOnDay">) => void;
+}) {
+  const current = practice?.opensOnDay ?? section.opensOnDay;
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const opensOnDay = Number(new FormData(event.currentTarget).get("opensOnDay"));
+    setPending(true);
+    setError("");
+    setSaved(false);
+    try {
+      const row = await request<Pick<Practice, "id" | "title" | "frequency" | "opensOnDay">>("/api/admin/practices", {
+        method: "PATCH",
+        body: JSON.stringify({
+          id: practice?.id,
+          title: section.title,
+          frequency: section.frequency,
+          alternation: section.alternation,
+          opensOnDay,
+        }),
+      });
+      onSave(row);
+      setSaved(true);
+    } catch (reason) {
+      setError((reason as Error).message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className="space-y-2 border-t p-4" onSubmit={submit}>
+      <Label htmlFor="section-day">Показывать с дня программы</Label>
+      <div className="flex items-center gap-3">
+        <Input id="section-day" name="opensOnDay" type="number" min={1} max={32767} required
+          className="h-11 w-24" defaultValue={current} disabled={pending}
+          onChange={() => { setSaved(false); setError(""); }} />
+        <Button type="submit" variant="outline" className="h-11" disabled={pending}>
+          {pending ? "Сохраняем…" : "Сохранить день"}
+        </Button>
+      </div>
+      {saved && <p role="status" className="text-sm text-primary">Сохранено с {current}-го дня программы</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </form>
+  );
 }
 
 /** Разделы практик на стихию и осознаний: внутри – очереди по типам или стихиям. */
@@ -259,13 +313,23 @@ export function PracticeSections({ frequency }: { frequency: Frequency }) {
             >
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{section.title}</span>
+                <span className="block text-xs text-muted-foreground">с {practice?.opensOnDay ?? section.opensOnDay}-го дня</span>
               </span>
               <ChevronDown className={cn("size-4 text-muted-foreground", open && "rotate-180")} />
             </button>
+            {open && (
+              <StartDayForm section={section} practice={practice} onSave={(saved) => {
+                setPractices((rows) => {
+                  if (!rows) return rows;
+                  if (!rows.some((row) => row.id === saved.id)) return [...rows, { ...saved, variants: [] }];
+                  return rows.map((row) => row.id === saved.id ? { ...row, opensOnDay: saved.opensOnDay } : row);
+                });
+              }} />
+            )}
             {open && section.title === strengthTitle && (
               <StrengthEditor initial={practice?.strength} onSave={(strength) => {
                 if (!practice) return load();
-                setPractices(practices.map((row) => row.id === practice.id ? { ...row, strength } : row));
+                setPractices((rows) => rows?.map((row) => row.id === practice.id ? { ...row, strength } : row) ?? null);
               }} />
             )}
             {open && section.title !== strengthTitle && (

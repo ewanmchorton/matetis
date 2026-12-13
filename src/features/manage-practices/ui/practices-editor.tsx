@@ -376,13 +376,15 @@ export function PracticesEditor({ frequency }: { frequency: Frequency }) {
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="practice-day">Появляется с дня программы</Label>
+          <Label htmlFor="practice-day">Показывать с дня программы</Label>
           <Input
             id="practice-day"
             type="number"
+            required
+            max={32767}
             min={1}
             className="h-11"
-            value={draft.opensOnDay}
+            value={draft.opensOnDay || ""}
             onChange={(event) => setDraft({ ...draft, opensOnDay: Number(event.target.value) })}
           />
         </div>

@@ -70,6 +70,13 @@ function wholeNumber(value: unknown, min: number, fallback: number): number {
   return typeof value === "number" && Number.isInteger(value) && value >= min ? value : fallback;
 }
 
+function startDay(value: unknown) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 32767) {
+    throw new AppError("invalid_start_day", "Укажите целый день программы от 1 до 32767.");
+  }
+  return value;
+}
+
 function youTubeUrl(value: unknown): string | null {
   const videoUrl = optionalText(value);
   if (videoUrl && !/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(videoUrl)) {
@@ -104,7 +111,7 @@ function practiceValues(input: PracticeInput) {
     position: wholeNumber(input.position, 0, 0),
     body: text(input.body),
     videoUrl: youTubeUrl(input.videoUrl),
-    opensOnDay: wholeNumber(input.opensOnDay, 1, 1),
+    opensOnDay: startDay(input.opensOnDay ?? 1),
     spanWeeks: input.frequency === "daily" ? null : spanWeeks(input.spanWeeks),
     alternation: input.alternation === "first" || input.alternation === "second" ? input.alternation : null,
     allowTogether: input.allowTogether !== false,
@@ -204,41 +211,51 @@ function sectionGroup(value: unknown): SectionGroup {
   throw new AppError("invalid_group", "Неизвестный раздел");
 }
 
-async function practiceByTitle(title: string, frequency: "weekly" | "awareness") {
-  const [row] = await db
-    .select()
-    .from(practice)
-    .where(and(eq(practice.title, title), eq(practice.frequency, frequency)))
-    .limit(1);
-  return row;
-}
+type SectionInput = Pick<PracticeInput, "title" | "frequency" | "alternation" | "opensOnDay">;
 
-/** Раздел «На стихию» или «Осознания»: практика с таким названием уже есть или создаётся пустой. */
-export async function ensureSectionPractice(
-  viewerId: string,
-  input: { title?: unknown; frequency?: unknown; alternation?: unknown; opensOnDay?: unknown },
-) {
-  await assertStaff(viewerId);
+/** Создаём раздел один раз, даже если день старта и первый материал сохраняются одновременно. */
+async function sectionPractice(input: SectionInput, changeDay: boolean) {
   const title = text(input.title);
   const frequency = input.frequency === "weekly" || input.frequency === "awareness" ? input.frequency : null;
   if (!title || !frequency) throw new AppError("empty_title", "Напишите название практики");
-  const existing = await practiceByTitle(title, frequency);
-  if (existing) return existing;
-  const [max] = await db.select({ value: sql<number>`coalesce(max(${practice.position}), 0)` }).from(practice);
-  const alternation = input.alternation === "first" || input.alternation === "second" ? input.alternation : null;
-  const [row] = await db
-    .insert(practice)
-    .values({
+  const opensOnDay = startDay(input.opensOnDay ?? 1);
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('strength_plan'))`);
+    const [existing] = await tx.select().from(practice)
+      .where(and(sql`lower(${practice.title}) = lower(${title})`, eq(practice.frequency, frequency)))
+      .limit(1);
+    if (existing) {
+      if (!changeDay) return existing;
+      const [updated] = await tx.update(practice).set({ opensOnDay })
+        .where(eq(practice.id, existing.id)).returning();
+      return updated;
+    }
+    const [max] = await tx.select({ value: sql<number>`coalesce(max(${practice.position}), 0)` }).from(practice);
+    const [row] = await tx.insert(practice).values({
       title,
       frequency,
-      daypart: null,
-      position: Number(max?.value ?? 0) + 1,
-      body: "",
-      opensOnDay: wholeNumber(input.opensOnDay, 1, 1),
-      alternation,
+      position: Number(max.value) + 1,
+      opensOnDay,
+      alternation: input.alternation === "first" || input.alternation === "second" ? input.alternation : null,
       allowTogether: frequency !== "awareness",
-    })
-    .returning();
+    }).returning();
+    return row;
+  });
+}
+
+export async function ensureSectionPractice(viewerId: string, input: SectionInput) {
+  await assertStaff(viewerId);
+  return sectionPractice(input, false);
+}
+
+/** Меняем только день старта, независимо от редактора материалов и вариантов. */
+export async function savePracticeStart(viewerId: string, input: SectionInput & { id?: unknown }) {
+  await assertStaff(viewerId);
+  const opensOnDay = startDay(input.opensOnDay);
+  if (input.id === undefined) return sectionPractice(input, true);
+  if (typeof input.id !== "string") throw new AppError("not_found", "Практика не найдена");
+  const [row] = await db.update(practice).set({ opensOnDay }).where(eq(practice.id, input.id)).returning();
+  if (!row) throw new AppError("not_found", "Практика не найдена");
   return row;
 }
 

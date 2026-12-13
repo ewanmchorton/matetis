@@ -298,19 +298,15 @@ function activeInGroups(practices: Practice[], person: Person, programDay: numbe
       return a.position - b.position;
     });
     const hasPlan = ordered.some((item) => item.strength);
-    const steps = interleave(ordered.map((item) => contentsOf(item, person).filter(
+    const available = ordered.filter((item) => item.opensOnDay <= programDay);
+    const steps = interleave(available.map((item) => contentsOf(item, person).filter(
       (step) => !hasPlan || step.meditation || hasPracticeContent(practiceContent(step)),
     )));
     if (steps.length === 0) continue;
-    const anchor = Math.min(...steps.map((step) => step.item.opensOnDay));
-    const since = programWeek(programDay) - programWeek(anchor);
+    // У первой медитации своя точка отсчёта, даже если вторая была доступна раньше.
+    const since = programWeek(programDay - steps[0].item.opensOnDay + 1) - 1;
     const position = chainPosition(steps.map((step) => step.span), since);
-    let chosen = steps[position.index];
-    if (chosen.item.opensOnDay > programDay) {
-      chosen = steps.find((step) => step.item.opensOnDay <= programDay) ?? chosen;
-    }
-    if (chosen.item.opensOnDay > programDay) continue;
-    const { item, variant, meditation } = chosen;
+    const { item, variant, meditation } = steps[position.index];
     if (meditation) {
       const current = meditation.excerpts[position.into];
       const excerpt = current?.title && current.body ? current : undefined;
@@ -337,7 +333,7 @@ export function visiblePractices(practices: Practice[], person: Person, programD
     }
     if (item.opensOnDay > programDay) return [];
     if (item.variants.length === 0) return [{ item, variant: null }];
-    const sinceOpen = programWeek(programDay) - programWeek(item.opensOnDay);
+    const sinceOpen = programWeek(programDay - item.opensOnDay + 1) - 1;
     const variant = pickVariant(item, person, sinceOpen);
     return variant ? [{ item, variant }] : [];
   });
