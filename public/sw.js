@@ -15,7 +15,7 @@ self.addEventListener("message", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(IMAGE_CACHE);
     for (const path of event.data.paths.slice(0, BACKGROUND_LIMIT)) {
-      if (typeof path !== "string" || !/^(?:character\/launch-spirit-v1|backgrounds\/[a-zA-Z0-9_-]+)\.webp\?v=[a-f0-9]{16}$/.test(path)) continue;
+      if (typeof path !== "string" || !/^(?:(?:character|merkaba|backgrounds)\/[a-zA-Z0-9_-]+)\.webp\?v=[a-f0-9]{16}$/.test(path)) continue;
       const url = new URL(path, self.registration.scope).href;
       if (await cache.match(url) || pendingLaunchImages.has(url)) continue;
       pendingLaunchImages.add(url);

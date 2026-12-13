@@ -33,6 +33,14 @@ export function RegisterServiceWorker() {
           type: "prepare-launch-images",
           paths: [`character/launch-spirit-v1.webp?v=${hero}`, ...files.map(([file, version]) => `backgrounds/${file}?v=${version}`)],
         });
+        if (all) {
+          // Аватары нужны даже при первом открытии профиля и «Вместе» без сети.
+          const design: Record<string, string> = JSON.parse(process.env.NEXT_PUBLIC_DESIGN_VERSIONS ?? "{}");
+          const paths = Object.entries(design)
+            .filter(([file]) => /^\/(merkaba|character)\//.test(file) && !file.includes("launch-spirit"))
+            .map(([file, version]) => file.slice(1) + "?v=" + version);
+          registration.active?.postMessage({ type: "prepare-launch-images", paths });
+        }
       } catch {
         // Обычная загрузка картинок остаётся доступной при отключённом хранилище.
       }
