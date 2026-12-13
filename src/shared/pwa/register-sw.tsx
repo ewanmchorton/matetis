@@ -47,11 +47,14 @@ export function RegisterServiceWorker() {
     }
     const installed = () => void prepare(true);
     const loaded = () => void prepare(openedFromHomeScreen());
+    // При обновлении первый запрос может принять старый обработчик без поддержки аватаров.
+    navigator.serviceWorker.addEventListener("controllerchange", loaded);
     window.addEventListener("appinstalled", installed);
     if (document.readyState === "complete") loaded();
     else window.addEventListener("load", loaded, { once: true });
     return () => {
       active = false;
+      navigator.serviceWorker.removeEventListener("controllerchange", loaded);
       window.removeEventListener("load", loaded);
       window.removeEventListener("appinstalled", installed);
     };

@@ -19,6 +19,9 @@ function clearSnapshots(mode: "keep-pending" | "discard-pending", returningOwner
     const owner = localStorage.getItem(snapshotOwnerKey);
     localStorage.removeItem(snapshotOwnerKey);
     if (owner && typeof caches !== "undefined") void caches.delete("matetis-audio-v1-" + owner).catch(() => undefined);
+    if (typeof caches !== "undefined") void caches.delete("matetis-season-v1").catch(() => undefined);
+    localStorage.removeItem("matetis-screen-background:profile");
+    localStorage.removeItem("matetis-screen-background:together");
     localStorage.removeItem(accessKey);
     localStorage.removeItem(prefix + "week");
     localStorage.removeItem(prefix + "visits");

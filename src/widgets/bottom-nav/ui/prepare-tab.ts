@@ -1,4 +1,6 @@
 import { request } from "@/shared/api/request";
+import { offlineMember } from "@/shared/lib/member-snapshots";
+import { saveBackground } from "@/shared/pwa/offline-backgrounds";
 import { appPath } from "@/shared/config/app-path";
 import { bundledBackgroundPath, screenBackgrounds, type ScreenBackgroundUrls } from "@/shared/config/screen-backgrounds";
 import { companionImageSrc } from "@/entities/companion";
@@ -12,6 +14,19 @@ type Memory = {
   read: <T>(key: string) => T | undefined;
   save: (key: string, value: unknown) => void;
 };
+
+export async function prepareTabBackgrounds(owner: string, signal: AbortSignal) {
+  const urls = await request<ScreenBackgroundUrls>("/api/screen-backgrounds", { signal, priority: "low" });
+  await Promise.allSettled((["profile", "together"] as const).map(async slot => {
+    const path = urls[slot];
+    const key = `matetis-screen-background:${slot}`;
+    if (path && !await saveBackground(owner, path, signal)) return;
+    if (signal.aborted || offlineMember()?.owner !== owner) return;
+    if (path) localStorage.setItem(key, path);
+    else localStorage.removeItem(key);
+  }));
+  return urls;
+}
 
 /** Только выбранная вкладка. До её первого кадра остаётся виден исходный экран. */
 export async function prepareTab(tab: Destination, memory: Memory, signal: AbortSignal) {

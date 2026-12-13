@@ -68,3 +68,25 @@ it("отклоняет повреждённый или истёкший срок
   confirmOfflineAccess("anna", new Date(0).toISOString());
   expect(offlineMember()).toBeUndefined();
 });
+
+it("сохраняет только версии фонов и очищает их при смене участника", async () => {
+  const { saveBackground, seasonCache } = await import("../pwa/offline-backgrounds");
+  confirmOfflineAccess("anna", new Date(Date.now() + 60000).toISOString());
+  const files = new Map<string, Response>();
+  const cache = { match: (key: string) => files.get(key), put: (key: string, value: Response) => files.set(key, value), keys: () => [...files.keys()] };
+  const remove = vi.fn(async () => true);
+  vi.stubGlobal("caches", { open: async () => cache, delete: remove });
+  const download = vi.fn(async () => new Response("image", { headers: { "Content-Type": "image/webp" } }));
+  vi.stubGlobal("fetch", download);
+  const signal = new AbortController().signal;
+  const path = "/api/screen-backgrounds/water-profile";
+  for (const url of [path, path + "?v=1", path + "?v=1", path + "?v=2", "/api/profile"]) {
+    await saveBackground("anna", url, signal);
+  }
+  expect(download).toHaveBeenCalledTimes(2);
+  expect(files.size).toBe(2);
+  localStorage.setItem("matetis-screen-background:profile", path + "?v=2");
+  openMemberSnapshots("ivan");
+  expect(remove).toHaveBeenCalledWith(seasonCache);
+  expect(localStorage.getItem("matetis-screen-background:profile")).toBeNull();
+});

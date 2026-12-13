@@ -56,7 +56,8 @@ const SCRIPT_LIMIT = 300;
 const OFFLINE_READER_CACHE = "matetis-offline-reader-v1";
 const OFFLINE_BOOK_CACHE = "matetis-offline-books-v1";
 const OFFLINE_SHELL = "matetis-offline-shell-v1";
-const CACHES = [OFFLINE_SHELL, IMAGE_CACHE, SCRIPT_CACHE, OFFLINE_READER_CACHE, OFFLINE_BOOK_CACHE];
+const SEASON_CACHE = "matetis-season-v1";
+const CACHES = [SEASON_CACHE, OFFLINE_SHELL, IMAGE_CACHE, SCRIPT_CACHE, OFFLINE_READER_CACHE, OFFLINE_BOOK_CACHE];
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -170,6 +171,10 @@ self.addEventListener("fetch", (event) => {
   const offlineUrl = new URL("offline-books/", scope);
   if (request.mode === "navigate" && (["", "program", "library", "library/element", "offline-books", "offline", "profile", "profile/journal", "navigator", "together"].includes(route) || /^practice\/[\w-]+$/.test(route))) {
     event.respondWith(navigationOrOfflineBooks(request, offlineUrl, route));
+  } else if (request.destination === "image" && (route.startsWith("api/element-image/") || route.startsWith("api/screen-backgrounds/"))) {
+    // Только точный адрес из недельного набора, с учётом версии.
+    event.respondWith(caches.match(request, { cacheName: SEASON_CACHE }).catch(() => undefined)
+      .then(saved => saved ?? fetch(request)));
   } else if (isDesignImage(request)) {
     event.respondWith(freshImageOrOffline(event));
   } else if (route.startsWith("_next/static/") || route.startsWith("vendor/")) {

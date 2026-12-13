@@ -3,6 +3,7 @@ import type { Together } from "@/entities/together/server";
 import { offlineMember, readSnapshot, writeSnapshot } from "@/shared/lib/member-snapshots";
 import { toDateKey } from "@/shared/lib/date";
 import { inOfflineShell } from "@/shared/pwa/offline-navigation";
+import { saveBackground } from "@/shared/pwa/offline-backgrounds";
 import { saveAudio } from "@/shared/pwa/offline-audio";
 import { programFromWeek, type OfflineWeek } from "../model/offline-week";
 import { programAudioSrc, programDeviceTimeZone } from "./my-program";
@@ -14,6 +15,9 @@ export async function prepareWeek(owner: string, signal: AbortSignal) {
   if (signal.aborted || pack.base.userId !== owner || offlineMember()?.owner !== owner) return;
   if (pendingMarks(owner).length) return;
   localStorage.setItem(weekKey, JSON.stringify(pack));
+  const pictures = new Set(pack.days.flatMap(({ backgrounds }) =>
+    [backgrounds.main, backgrounds.element, ...backgrounds.practice]));
+  void Promise.allSettled([...pictures].map(path => path && saveBackground(owner, path, signal)));
   const sources = new Set<string>();
   for (const choices of Object.values(pack.variants)) {
     for (const day of choices) {

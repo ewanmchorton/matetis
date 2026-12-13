@@ -143,9 +143,17 @@ export function AccessGate({ children, initial }: { children: ReactNode; initial
 async function prepareSavedTabs(signal: AbortSignal) {
   const owner = offlineMember()?.owner;
   if (!owner || !navigator.onLine) return;
-  const { prepareTab } = await import("@/widgets/bottom-nav/ui/prepare-tab");
+  const { prepareTab, prepareTabBackgrounds } = await import("@/widgets/bottom-nav/ui/prepare-tab");
+  const backgrounds = await prepareTabBackgrounds(owner, signal).catch(() => undefined);
   const memory = {
-    read: <T,>(key: string) => readSnapshot<T>(owner, key),
+    read: <T,>(key: string) => {
+      if (backgrounds) {
+        for (const slot of ["profile", "together"] as const) {
+          if (key === `matetis-screen-background:${slot}`) return { status: "ready", image: backgrounds[slot] } as T;
+        }
+      }
+      return readSnapshot<T>(owner, key);
+    },
     save(key: string, value: unknown) {
       if (signal.aborted || offlineMember()?.owner !== owner || readSnapshot(owner, key)) return;
       if (value && typeof value === "object" && "status" in value && value.status === "ready") {
