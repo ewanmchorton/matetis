@@ -125,11 +125,23 @@ export async function syncOfflineMarks() {
   async function send() {
     const owner = localStorage.getItem(snapshotOwnerKey);
     if (!owner) return;
-    for (const { name, raw } of pendingMarks(owner)) {
+    for (const { name, raw, item } of pendingMarks(owner)) {
       if (localStorage.getItem(snapshotOwnerKey) !== owner) break;
       if (localStorage.getItem(name) !== raw) continue;
-      const result = await request<{ ok: boolean }>("/api/program/offline", {
-        method: "POST", body: raw, redirect: "error", signal: AbortSignal.timeout(12000),
+      const post = (body: string) => request<{ ok: boolean }>("/api/program/offline", {
+        method: "POST", body, redirect: "error", signal: AbortSignal.timeout(12000),
+      });
+      const result = await post(raw).catch(async (error: unknown) => {
+        // После смены ключа сервер может заново подтвердить только сегодняшний день.
+        if ((error as { status?: number })?.status !== 403 || item.day !== toDateKey(new Date())) throw error;
+        const pack = await request<OfflineWeek & { permits: Record<string, string> }>("/api/program/offline", {
+          redirect: "error", signal: AbortSignal.timeout(12000),
+        });
+        const signature = pack?.permits?.[item.day];
+        if (!signature || signature === item.signature || pack.base.userId !== owner ||
+            pack.base.today !== item.day || pack.base.timeZone !== item.zone ||
+            localStorage.getItem(snapshotOwnerKey) !== owner || localStorage.getItem(name) !== raw) throw error;
+        return post(JSON.stringify({ ...item, signature }));
       });
       if (result?.ok !== true) throw new Error("Сервер не подтвердил отметку");
       if (localStorage.getItem(name) === raw) localStorage.removeItem(name);

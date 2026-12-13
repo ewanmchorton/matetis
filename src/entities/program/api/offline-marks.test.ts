@@ -108,3 +108,29 @@ it("не переносит отказ доступа или запоздалы�
   expect(pendingMarks(base.userId)).toHaveLength(0);
   expect(pendingMarks("second")).toHaveLength(0);
 });
+
+it("после смены ключа повторяет сегодняшнюю отметку с разрешением своего аккаунта", async () => {
+  expect(saveOfflineMarks([mark])).toBe(true);
+  const original = pendingMarks(base.userId)[0].item;
+  vi.stubGlobal("navigator", { onLine: true });
+  const post = vi.fn().mockResolvedValueOnce(Response.json({}, { status: 403 }))
+    .mockResolvedValueOnce(Response.json({ base, permits: { [base.today]: "renewed" } }))
+    .mockResolvedValueOnce(Response.json({ ok: true }));
+  vi.stubGlobal("fetch", post);
+  await syncOfflineMarks();
+  expect(JSON.parse(post.mock.calls[2][1].body)).toEqual({ ...original, signature: "renewed" });
+  expect(pendingMarks(base.userId)).toHaveLength(0);
+});
+
+it("не переносит старую отметку на другую дату или другого владельца при отказе", async () => {
+  saveOfflineMarks([mark]);
+  vi.stubGlobal("navigator", { onLine: true });
+  for (const other of [{ ...base, userId: "other" }, { ...base, today: "2030-01-03" }, base]) {
+    const post = vi.fn().mockResolvedValueOnce(Response.json({}, { status: 403 }))
+      .mockResolvedValueOnce(Response.json({ base: other, permits: { [base.today]: other === base ? "test" : "new" } }));
+    vi.stubGlobal("fetch", post);
+    await expect(syncOfflineMarks()).rejects.toMatchObject({ status: 403 });
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(pendingMarks(base.userId)).toHaveLength(1);
+  }
+});
