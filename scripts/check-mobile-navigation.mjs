@@ -95,14 +95,15 @@ export async function checkMobileNavigation(page, programUrl) {
 
 // Вызывать после подготовки программы. Работает и с локальными переходами без смены URL.
 export async function checkPracticeLayers(page) {
-  const links = page.locator('section[aria-label="На стихию"] a[href*="/practice/"]');
+  const links = page.locator('main a[href*="/practice/"]');
   const count = await links.count();
-  assert.ok(count, "В тестовой программе нужны практики на стихию");
+  assert.ok(count, "В тестовой программе нужны карточки практик");
   const back = page.getByRole("button", { name: "Назад", exact: true });
   const done = page.getByRole("button", { name: "Выполнено", exact: true });
   for (let pass = 0; pass < 3; pass++) {
     for (let i = 0; i < count; i++) {
       const link = links.nth(i);
+      const reading = await link.evaluate(el => Boolean(el.closest('section[aria-label="Осознание"]')));
       const title = (await link.innerText()).split("\n")[0].trim();
       // Отслеживаем кадры от реального касания до появления карточки.
       // Замер после waitFor пропускает промежуточный пустой экран.
@@ -110,12 +111,14 @@ export async function checkPracticeLayers(page) {
         const errors = [];
         let frame;
         window.addEventListener("click", () => {
-          const start = window.scrollY;
+          const list = link.closest("[data-program-scroll]");
+          const start = list?.scrollTop ?? window.scrollY;
+          if (window.scrollY > 1) errors.push("Прокручена вся страница вместо списка");
           function inspect() {
             const backgrounds = [...document.querySelectorAll('[aria-hidden][style*="background-image"]')]
               .filter(node => node.getBoundingClientRect().height >= innerHeight / 2);
             if (backgrounds.length !== 1) errors.push("Фонов в кадре: " + backgrounds.length);
-            if (link.getClientRects().length && start > 100 && window.scrollY < 10) {
+            if (link.getClientRects().length && start > 100 && (list?.scrollTop ?? window.scrollY) < 10) {
               errors.push("Программа прокручена наверх до появления карточки");
             }
             frame = requestAnimationFrame(inspect);
@@ -131,15 +134,22 @@ export async function checkPracticeLayers(page) {
       await link.tap();
       await page.getByRole("heading", { name: title, exact: true }).waitFor();
       await back.waitFor();
-      await done.waitFor();
+      if (!reading) await done.waitFor();
       const errors = await trace.evaluate(stop => new Promise(resolve => requestAnimationFrame(() => resolve(stop()))));
       await trace.dispose();
       assert.deepEqual(errors, [], title);
       const layers = page.locator('[aria-hidden][style*="background-image"]:visible');
       assert.equal(await layers.count(), 1, "Ожидается один фон экрана");
+      const background = layers.first();
+      const bounds = await background.boundingBox();
+      assert.ok(bounds && Math.abs(bounds.y) <= 1, "Фон сдвинут при входе");
+      assert.notEqual(await background.evaluate(el => getComputedStyle(el).position), "fixed",
+        "Фон практики должен принадлежать карточке");
       await back.scrollIntoViewIfNeeded();
+      const bottom = await background.boundingBox();
+      assert.ok(bottom && Math.abs(bottom.y - bounds.y) <= 1, "Фон сдвинут при прокрутке");
       await checkPaint(back);
-      await checkPaint(done);
+      if (!reading) await checkPaint(done);
       await back.tap();
       await links.first().waitFor();
     }

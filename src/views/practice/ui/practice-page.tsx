@@ -145,6 +145,7 @@ export function PracticePage({ practiceId }: { practiceId: string }) {
   return (
     <ScreenLayout
       variant="page"
+      localBackground
       pinActions={reading}
       background={practice ? (reading || withAudio ? "04_earth_04_practice" : "04_earth_03_lizard") : undefined}
       imageSrc={practiceImage}

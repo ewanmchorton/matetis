@@ -102,6 +102,8 @@ type ScreenLayoutProps = {
    */
   variant: "hero" | "page";
   background?: ScreenBackground;
+  /** Фон прокручиваемой карточки остаётся внутри её границ при смене страницы. */
+  localBackground?: boolean;
   /** Своя картинка вместо файла фона. Как картинка ляжет, по-прежнему берётся из background. */
   imageSrc?: string | null;
   /**
@@ -219,6 +221,7 @@ function pageBackgroundStyle(background: ScreenBackground, layer: string) {
 export function ScreenLayout({
   variant,
   background,
+  localBackground = false,
   imageSrc,
   compact = false,
   centered = false,
@@ -263,13 +266,21 @@ export function ScreenLayout({
         clearNav && "pb-[calc(max(var(--nav-bottom),var(--safe-bottom)-12px)+var(--nav-height)+12px+48px)]",
       )}
     >
-      {background && variant === "page" && (
+      {background && variant === "page" && (localBackground ? (
+        <div aria-hidden className="pointer-events-none sticky top-(--app-viewport-top) z-0 h-0 shrink-0">
+          <div
+            aria-hidden
+            className="h-(--app-viewport-height) w-full bg-background bg-cover bg-top"
+            style={pageBackgroundStyle(background, layer)}
+          />
+        </div>
+      ) : (
         <div
           aria-hidden
           className={fixedBackground}
           style={pageBackgroundStyle(background, layer)}
         />
-      )}
+      ))}
 
       {variant === "hero" && fullImage ? (
         <>

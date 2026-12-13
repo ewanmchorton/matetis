@@ -142,7 +142,18 @@ export function ProgramLoading() {
 }
 
 /** Главный экран программы: навигатор, утро, вечер, неделя, практики на стихию, осознания. */
-export function ProgramPage({ initialProgram = null }: { initialProgram?: MyProgram | null }) {
+// При переходе с конца длинной программы на короткую карточку iOS сбрасывает
+// прокрутку документа и перестраивает закреплённые слои. Прокручиваем только список.
+// Переносим отступ от меню из рамки вкладок внутрь прокручиваемой области.
+export function ProgramPage(props: { initialProgram?: MyProgram | null }) {
+  return (
+    <div data-program-scroll className="h-dvh flex-none overflow-y-auto -mb-[calc(var(--nav-inset)+var(--nav-height))] pb-[calc(var(--nav-inset)+var(--nav-height))]">
+      <ProgramContent {...props} />
+    </div>
+  );
+}
+
+function ProgramContent({ initialProgram = null }: { initialProgram?: MyProgram | null }) {
   const {
     state, actionError, companionScreen, markCompanionSeen, setDone,
     markElementVideoSeen, markWelcomeVideoSeen,
@@ -288,6 +299,7 @@ export function ProgramPage({ initialProgram = null }: { initialProgram?: MyProg
   return (
     <ScreenLayout
       variant="page"
+      localBackground
       background="04_earth_01_program"
       imageSrc={program?.backgrounds.main}
       title={program ? greeting(program.person.name) : "Программа"}
