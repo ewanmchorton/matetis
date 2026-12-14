@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import Link from "next/link";
+import { ProgramLink } from "./program-link";
 import { useEffect, useRef, useState } from "react";
 
 import { typograph } from "@/shared/lib/typograph";
@@ -48,10 +48,10 @@ export function PracticeRow({
         onCheckedChange={(value) => onDone?.(value === true)}
       />
       {href ? (
-        <Link href={href} className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
+        <ProgramLink href={href} className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
           {text}
           {!audioSrc && arrow}
-        </Link>
+        </ProgramLink>
       ) : (
         text
       )}

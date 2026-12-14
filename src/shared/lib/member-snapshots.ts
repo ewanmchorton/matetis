@@ -3,7 +3,7 @@ import { toDateKey } from "./date";
 
 const prefix = "matetis:member:v1:";
 export const snapshotOwnerKey = prefix + "owner";
-const sections = ["program", "together", "library", "profile", "journal"];
+const sections = ["program", "companion", "together", "library", "profile", "journal"];
 export const programSnapshotCookie = "matetis_program_saved";
 
 function hint(present: boolean) {

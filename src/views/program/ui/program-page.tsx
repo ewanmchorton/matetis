@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import Link from "next/link";
+import { ProgramLink, ProgramNavigation } from "./program-link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { ElementBadge, getElement } from "@/entities/element";
@@ -124,7 +124,7 @@ function DayBlock({
 function NavigatorCard({ navigator }: { navigator: NonNullable<MyProgram["navigator"]> }) {
   const task = navigator.read ? navigator.task?.trim() : undefined;
   return (
-    <Link href={routes.navigator} className="block">
+    <ProgramLink href={routes.navigator} className="block">
       <GlassCard className="space-y-3">
         <p className="type-caption text-muted-foreground">Навигатор дня</p>
         <h2 className="font-display text-[26px] leading-[1.2] font-medium whitespace-pre-line text-foreground">
@@ -135,7 +135,7 @@ function NavigatorCard({ navigator }: { navigator: NonNullable<MyProgram["naviga
           <ChevronRight className="size-4" aria-hidden />
         </p>
       </GlassCard>
-    </Link>
+    </ProgramLink>
   );
 }
 
@@ -194,8 +194,9 @@ function ProgramContent({ initialProgram = null }: { initialProgram?: MyProgram 
   const weekly = program?.weekly.filter(hasPracticeContent) ?? [];
   const awareness = program?.awareness.filter(hasPracticeContent) ?? [];
 
+  const [leaving, setLeaving] = useState(false);
   const content = (
-      <>
+      <ProgramNavigation.Provider value={setLeaving}>
       {program && <LaunchReady background={program.backgrounds.main ? appPath(program.backgrounds.main) : backgroundSrc("04_earth_01_program")} />}
       {state.status === "error" && <LaunchReady />}
       {state.status === "loading" && <GlassCard aria-hidden className="h-72 animate-pulse" />}
@@ -250,7 +251,7 @@ function ProgramContent({ initialProgram = null }: { initialProgram?: MyProgram 
             <section className="space-y-3" aria-label="Осознание">
               <SectionTitle title="Осознание" />
               {awareness.map((practice) => (
-                <Link key={practice.id} href={`${routes.practice}/${practice.id}`} className="block">
+                <ProgramLink key={practice.id} href={`${routes.practice}/${practice.id}`} className="block">
                   <GlassCard className="space-y-2">
                     <p className="flex items-center justify-between gap-3 type-caption text-muted-foreground">
                       <span>
@@ -264,7 +265,7 @@ function ProgramContent({ initialProgram = null }: { initialProgram?: MyProgram 
                       <p className="type-body text-foreground">{typograph(awarenessPreview(practice.body))}</p>
                     )}
                   </GlassCard>
-                </Link>
+                </ProgramLink>
               ))}
             </section>
           )}
@@ -284,14 +285,14 @@ function ProgramContent({ initialProgram = null }: { initialProgram?: MyProgram 
         </>
       )}
 
-      {companionScreen && !(welcomeOpen && program?.welcomeVideo) && (
+      {!leaving && companionScreen && !(welcomeOpen && program?.welcomeVideo) && (
         <CompanionScreen
           key={JSON.stringify(companionScreen)}
           screen={companionScreen}
           onNext={() => void markCompanionSeen()}
         />
       )}
-      </>
+      </ProgramNavigation.Provider>
     );
 
   return (

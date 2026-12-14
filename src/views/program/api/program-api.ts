@@ -5,6 +5,7 @@ import { applyMarks, pendingMarks, saveOfflineMarks, sendOrQueueMark } from "@/e
 import { useCallback, useEffect, useState } from "react";
 
 import type { CompanionScreen } from "@/entities/companion";
+import { dailyCompanion, rememberCompanion } from "./daily-companion";
 import { prepareWeek } from "@/entities/program/api/offline-week";
 import { loadMyProgram, programDeviceTimeZone } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
@@ -28,11 +29,11 @@ function demoCompanionScreen(): CompanionScreen | null {
   return null;
 }
 
-async function loadCompanionScreen(signal?: AbortSignal): Promise<CompanionScreen | null> {
+async function loadCompanionScreen(program: MyProgram, signal?: AbortSignal): Promise<CompanionScreen | null> {
   const demo = demoCompanionScreen();
   if (demo || isStaticPrototype) return demo;
   try {
-    return (await request<{ screen: CompanionScreen | null }>("/api/program/companion", { signal })).screen;
+    return await dailyCompanion(program, signal);
   } catch {
     // Экран спутника не должен мешать программе: не загрузился – покажем в следующий раз.
     return null;
@@ -82,26 +83,31 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
   const [companionScreen, setCompanionScreen] = useState<CompanionScreen | null>(null);
 
   const reload = useCallback(async () => {
-    const companion = loadCompanionScreen().then(setCompanionScreen);
     try {
-      accept({ status: "ready", program: await loadMyProgram() });
+      const program = await loadMyProgram();
+      accept({ status: "ready", program });
+      setCompanionScreen(await loadCompanionScreen(program));
     } catch (loadError) {
       const { status, message } = loadError as RequestError;
       setState((current) => current.status === "ready" && status !== 401 && status !== 403 ? current : { status: "error", message });
     }
-    await companion;
   }, [setState, accept]);
 
   const markCompanionSeen = async () => {
     const demo = demoCompanionScreen() !== null;
     setCompanionScreen(null);
     if (demo || isStaticPrototype) return;
-    await request("/api/program/companion", { method: "POST" }).catch(() => undefined);
+    try {
+      await request("/api/program/companion", { method: "POST" });
+      if (state.status === "ready") rememberCompanion(state.program, null);
+    } catch {
+      // Не теряем экран, если сервер не подтвердил просмотр.
+    }
   };
 
   useEffect(() => {
     if (!isStaticPrototype) return;
-    void loadCompanionScreen().then(setCompanionScreen);
+    void Promise.resolve(demoCompanionScreen()).then(setCompanionScreen);
     void loadMyProgram().then((program) => accept({ status: "ready", program }));
   }, [setState, accept]);
 
@@ -117,7 +123,7 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
       const program = await loadMyProgram(zone === savedZone ? "" : zone, signal);
       if (signal.aborted) return;
       accept({ status: "ready", program });
-      const screen = await loadCompanionScreen(signal);
+      const screen = await loadCompanionScreen(program, signal);
       if (!signal.aborted) setCompanionScreen(screen);
     } catch (error) {
       if (signal.aborted) return;
