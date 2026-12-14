@@ -1,10 +1,6 @@
 name: Build GitHub Pages
 
 on:
-  push:
-    branches:
-      - cursor/social-gamification-1d5c
-      - main
   workflow_dispatch:
 
 permissions:
