@@ -79,20 +79,19 @@ it.each([[4, "4 недели"], [6, "6 недель"], [null, "На всю ст�
   },
 );
 
-it("показывает напоминание только у отмеченной медитации на качество Силы", () => {
+it("всегда показывает «В течение недели» под медитацией на качество персональной силы", () => {
   const program = demoProgram();
-  const reminder = "В течение недели";
-  program.weekly[1].doneOn = program.today;
+  const label = "В течение недели";
   vi.mocked(useMyProgram).mockReturnValue(modelFor(program));
   const render = () => renderToStaticMarkup(createElement(ProgramPage)).replace(/\u00a0/g, " ");
-  expect(render()).not.toContain(reminder);
+  expect(render()).toContain(label);
   program.weekly[0].doneOn = program.today;
-  expect(render()).toContain(reminder);
+  expect(render()).toContain(label);
   program.weekly[0].doneOn = null;
-  expect(render()).not.toContain(reminder);
+  expect(render()).toContain(label);
 });
 
-it("скрывает срок медитации на качество Силы", () => {
+it("скрывает число недель медитации на качество персональной силы", () => {
   const program = demoProgram();
   program.weekly[0].meditationWeeks = 4;
   vi.mocked(useMyProgram).mockReturnValue(modelFor(program));
