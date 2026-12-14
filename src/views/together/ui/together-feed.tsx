@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { CompanionAvatar } from "@/entities/companion";
 import type { FeedItem, SuggestedPerson } from "@/entities/together/server";
+import { appPath } from "@/shared/config/app-path";
 import { routes } from "@/shared/config/routes";
 import { typograph } from "@/shared/lib/typograph";
 import { cn } from "@/shared/lib/utils";
@@ -101,14 +102,23 @@ export function TogetherFeed({
                     )
                   ) : (
                     <Button
-                      size="cta-sm"
-                      variant="outline"
+                      variant="ghost"
                       aria-pressed={item.supported}
                       disabled={pending}
-                      className={cn(item.supported && "border-primary/30 bg-primary/8 text-primary")}
+                      className="h-11 rounded-full border-0 p-0 text-muted-foreground hover:bg-transparent hover:text-muted-foreground"
                       onClick={() => onSupport(item.id, !item.supported)}
                     >
-                      {item.supported ? "Вы поддержали" : "Поддержать"}
+                      <span className={cn(
+                        "inline-flex h-9 items-center gap-2 rounded-full border px-3 type-caption",
+                        item.supported ? "border-current/30 bg-current/10" : "border-white/60 bg-background/40",
+                      )}>
+                        <span
+                          aria-hidden="true"
+                          className="h-5 w-7 bg-current"
+                          style={{ mask: `url(${appPath("/support-lotus.png")}) center / contain no-repeat` }}
+                        />
+                        {item.supported ? "Вы поддержали" : "Поддержать"}
+                      </span>
                     </Button>
                   )}
                 </GlassCard>
