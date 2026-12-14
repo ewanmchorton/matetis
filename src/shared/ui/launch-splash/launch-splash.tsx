@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { appPath } from "@/shared/config/app-path";
 import { openedFromHomeScreen } from "@/features/install-app/model/install-prompt";
@@ -124,6 +124,10 @@ export function LaunchSplash({ children }: { children: ReactNode }) {
       </div>
       <script dangerouslySetInnerHTML={{ __html: earlyWave }} />
     </div>}
-    <div className="contents" inert={visible}>{children}</div>
+    {/* При запуске можно сразу отдать заставку. На повторных переходах
+        сохраняем текущий экран до готовности следующего без второго фона. */}
+    <div className="contents" inert={visible}>
+      {alreadyShown ? children : <Suspense fallback={null}>{children}</Suspense>}
+    </div>
   </Ready.Provider>;
 }

@@ -40,6 +40,12 @@ async function checkPaint(control) {
 export async function activate(control, { fixed = false } = {}) {
   await control.waitFor({ state: "visible" });
   if (!fixed) await control.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+  await checkVisibleControl(control);
+  assert.ok(await control.isEnabled(), `Элемент недоступен: ${control}`);
+  await control.tap();
+}
+
+async function checkVisibleControl(control) {
   const reachable = await control.evaluate((element) => {
     const box = element.getBoundingClientRect();
     const viewport = window.visualViewport;
@@ -47,15 +53,26 @@ export async function activate(control, { fixed = false } = {}) {
     const top = viewport?.offsetTop ?? 0;
     const right = left + (viewport?.width ?? window.innerWidth);
     const bottom = top + (viewport?.height ?? window.innerHeight);
-    const target = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    // У выполненной практики кнопка не принимает касания. Проверяем перекрытие
+    // в той же точке, не меняя disabled и возвращая стиль до снимка.
+    const disabled = element.matches(":disabled");
+    const previous = element.getAttribute("style");
+    let target;
+    try {
+      if (disabled) element.style.setProperty("pointer-events", "auto", "important");
+      target = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    } finally {
+      if (disabled) {
+        if (previous === null) element.removeAttribute("style");
+        else element.setAttribute("style", previous);
+      }
+    }
     return box.width > 0 && box.height > 0 && box.left >= left && box.top >= top
       && box.right <= right + 1 && box.bottom <= bottom + 1 && element.contains(target)
       && element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   });
   assert.ok(reachable, `Элемент вне видимой области или перекрыт: ${control}`);
-  assert.ok(await control.isEnabled(), `Элемент недоступен: ${control}`);
   await checkPaint(control);
-  await control.tap();
 }
 
 // Передать страницу авторизованного тестового участника с hasTouch: true.
@@ -117,7 +134,18 @@ export async function checkPracticeLayers(page) {
           function inspect() {
             const backgrounds = [...document.querySelectorAll('[aria-hidden][style*="background-image"]')]
               .filter(node => node.getBoundingClientRect().height >= innerHeight / 2);
-            if (backgrounds.length !== 1) errors.push("Фонов в кадре: " + backgrounds.length);
+            if (backgrounds.length !== 1 && errors.length === 0) {
+              errors.push({
+                count: backgrounds.length,
+                layers: backgrounds.map(node => ({
+                  position: getComputedStyle(node).position,
+                  parent: getComputedStyle(node.parentElement).position,
+                  program: Boolean(node.closest("[data-program-scroll]")),
+                  visible: node.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+                  rect: node.getBoundingClientRect().toJSON(),
+                })),
+              });
+            }
             if (link.getClientRects().length && start > 100 && (list?.scrollTop ?? window.scrollY) < 10) {
               errors.push("Программа прокручена наверх до появления карточки");
             }
@@ -148,8 +176,9 @@ export async function checkPracticeLayers(page) {
       await back.scrollIntoViewIfNeeded();
       const bottom = await background.boundingBox();
       assert.ok(bottom && Math.abs(bottom.y - bounds.y) <= 1, "Фон сдвинут при прокрутке");
-      await checkPaint(back);
-      if (!reading) await checkPaint(done);
+      assert.ok(await back.isEnabled(), "Кнопка «Назад» недоступна");
+      await checkVisibleControl(back);
+      if (!reading) await checkVisibleControl(done);
       await back.tap();
       await links.first().waitFor();
     }
