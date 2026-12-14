@@ -1,7 +1,7 @@
 // Программа человека на сегодня: открытые практики, отметки, навигатор. Только серверный код.
 // Доступ к программе проверяет вызывающий код. Дни – по часам телефона человека (его часовой пояс
 // в настройках); пока телефон его не сообщил – по Минску.
-import { and, asc, count, eq, lt, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 
 import { getMyBirthReading, weakElements } from "@/entities/birth-reading/server";
 import { DEFAULT_TIME_ZONE, localDay, localHourToMoment } from "@/entities/daily-phrase";
@@ -31,13 +31,15 @@ import {
   chainPosition,
   navigatorDay,
   navigatorPosition,
+  programDayNumber,
   programWeek,
+  weekStart,
   weekDays,
   type NavigatorDay,
 } from "../model/program-day";
 import { listPractices, type Practice, type PracticeVariant } from "./program-content.server";
 import type { DailyPractices, OfflineWeek } from "../model/offline-week";
-import { enterProgram, legacyDays, visitDays, visitNumber } from "./program-visits.server";
+import { enterProgram, visitDays, visitNumber } from "./program-visits.server";
 
 async function timeZoneFor(userId: string): Promise<string> {
   const [row] = await db
@@ -93,12 +95,12 @@ async function navigatorSequence(userId: string, start: typeof programStart.$inf
     .orderBy(asc(navigatorMessage.position), asc(navigatorMessage.createdAt));
   if (messages.length === 0) return [];
 
-  const [{ completed }] = await db.select({ completed: count() }).from(navigatorRead).where(and(
-    eq(navigatorRead.userId, userId), lt(navigatorRead.day, today),
-    start.trackingFrom ? gte(navigatorRead.day, start.trackingFrom) : undefined,
-  ));
-  const first = legacyDays(start, today) + completed + 1;
-  const positions = Array.from({ length }, (_, index) => navigatorPosition(first + index));
+  const first = programDayNumber(weekStart(start.startedOn), today);
+  // Разовый переход тестовой группы: в понедельник завершаем прошлое послание.
+  const finishPrevious = today === "2026-12-14" && start.startedOn === "2026-12-08" && start.trackingFrom === today;
+  const positions = Array.from({ length }, (_, index) =>
+    navigatorPosition(finishPrevious && index === 0 ? 7 : first + index),
+  );
   const ids = new Set(positions.map(pos => messages[pos.messageNumber % messages.length].id));
   const parts = await db.select().from(navigatorPart).where(inArray(navigatorPart.messageId, [...ids]));
   const [read] = await db

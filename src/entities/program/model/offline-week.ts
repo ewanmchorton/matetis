@@ -9,17 +9,17 @@ export type OfflineWeek = {
   variants: Record<string, DailyPractices[]>;
 };
 
-/** Посещения двигают практики, прочитанные дни независимо двигают послания. */
+/** Посещения двигают практики, дата определяет часть послания. */
 export function programFromWeek(pack: OfflineWeek, today: string, visits: string[], reads: string[]): MyProgram | undefined {
   const { base } = pack;
-  const day = pack.days.find(item => item.date === today);
+  const offset = pack.days.findIndex(item => item.date === today);
+  const day = pack.days[offset];
   if (!day) return;
   const dates = new Set(pack.days.map(item => item.date));
   const progress = new Set(visits.filter(date => dates.has(date) && date > base.today && date <= today));
   if (today > base.today) progress.add(today);
   const completed = new Set(reads.filter(date => dates.has(date) && date <= today));
   if (base.navigator?.read) completed.add(base.today);
-  const offset = [...completed].filter(date => date < today).length;
   const message = pack.messages[offset];
   const practices = pack.variants[day.season.elementId]?.[progress.size];
   if (!practices) return;

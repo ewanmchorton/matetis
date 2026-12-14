@@ -650,55 +650,60 @@ describe("Варианты практик", () => {
 });
 
 describe("Навигатор дня", () => {
-  it("при переходе сохраняет текущий шаг и не считает старые прочтения дважды", async () => {
+  it("пропуски не сдвигают календарь, практика зависит от посещений", async () => {
+    await addMessage("Сурия", 1);
+    await addMessage("Эль Морья", 2);
+    expect(await getMyProgram(anna, day(1))).toMatchObject({ programDay: 1, navigator: { cycleDay: 5 } });
+    expect(await getMyProgram(anna, day(3))).toMatchObject({ programDay: 2, navigator: { cycleDay: 7, kind: "full" } });
+    const seen = await getMyNavigator(anna, day(3));
+    expect(await markNavigatorRead(anna, day(4), seen!)).toMatchObject({ marked: false });
+    expect(await getMyProgram(anna, day(4))).toMatchObject({
+      programDay: 3, navigator: { cycleDay: 1, masterName: "Эль Морья", read: false },
+    });
+    await Promise.all([markNavigatorRead(anna, day(4)), markNavigatorRead(anna, day(4))]);
+    expect(await getMyNavigator(anna, day(4))).toMatchObject({ cycleDay: 1, read: true });
+    expect(await getMyNavigator(anna, day(12))).toMatchObject({ cycleDay: 2, masterName: "Сурия" });
+  });
+
+  it("при переходе на учёт визитов сохраняет дни практик независимо от чтений", async () => {
     await addMessage("Сурия", 1);
     await db.insert(programStart).values({ userId: anna, startedOn: "2026-12-25", trackingFrom: "2026-12-27" });
     await db.insert(navigatorRead).values({ userId: anna, day: "2026-12-25" });
-    expect(await getMyProgram(anna, day(10))).toMatchObject({ programDay: 3, navigator: { cycleDay: 3 } });
-    expect(await getMyProgram(anna, day(12))).toMatchObject({ programDay: 4, navigator: { cycleDay: 3 } });
+    expect(await getMyProgram(anna, day(10))).toMatchObject({ programDay: 3, navigator: { cycleDay: 7 } });
+    expect(await getMyProgram(anna, day(12))).toMatchObject({ programDay: 4, navigator: { cycleDay: 2 } });
   });
 
-  it("пропуски и повторные заходы: программа по визитам, послания только по прочтению", async () => {
-    await addMessage("Сурия", 1);
-    await Promise.all([getMyProgram(anna, day(1)), getMyProgram(anna, day(1))]);
-    expect(await getMyProgram(anna, day(7))).toMatchObject({ programDay: 2, navigator: { cycleDay: 1 } });
-    await Promise.all([markNavigatorRead(anna, day(7)), markNavigatorRead(anna, day(7))]);
-    expect(await getMyNavigator(anna, day(7))).toMatchObject({ cycleDay: 1, read: true });
-    const seen = await getMyNavigator(anna, day(7));
-    expect(await markNavigatorRead(anna, day(19), seen!)).toMatchObject({ marked: false });
-    expect(await getMyProgram(anna, day(19))).toMatchObject({ programDay: 3, navigator: { cycleDay: 2, read: false } });
-    expect(await getMyProgram(anna, day(21))).toMatchObject({ programDay: 4, navigator: { cycleDay: 2 } });
-  });
+  const mondayDay = (n: number) => day(n + 3);
 
   it("первый день – первая часть первого послания для типа человека", async () => {
     await addMessage("Сурия", 1);
-    await getMyProgram(anna, day(1));
-    const navigator = await getMyNavigator(anna, day(1));
+    await getMyProgram(anna, mondayDay(1));
+    const navigator = await getMyNavigator(anna, mondayDay(1));
     expect(navigator).toMatchObject({ masterName: "Сурия", cycleDay: 1, task: "Сурия: задание 1", newTask: false });
     expect(navigator?.parts.map((item) => item.title)).toEqual(["Заголовок 1"]);
   });
 
   it("второй день – тот же текст и новое задание, третий – вторая часть", async () => {
     await addMessage("Сурия", 1);
-    await getMyProgram(anna, day(1));
-    await markNavigatorRead(anna, day(1));
-    expect(await getMyNavigator(anna, day(2))).toMatchObject({ newTask: true, task: "Сурия: задание 2" });
-    await markNavigatorRead(anna, day(2));
-    const third = await getMyNavigator(anna, day(3));
+    await getMyProgram(anna, mondayDay(1));
+    await markNavigatorRead(anna, mondayDay(1));
+    expect(await getMyNavigator(anna, mondayDay(2))).toMatchObject({ newTask: true, task: "Сурия: задание 2" });
+    await markNavigatorRead(anna, mondayDay(2));
+    const third = await getMyNavigator(anna, mondayDay(3));
     expect(third).toMatchObject({ title: "Заголовок 2", task: "задание 3", newTask: false });
     // Своего задания 4-го дня нет – повторяется задание 3-го.
-    await markNavigatorRead(anna, day(3));
-    expect(await getMyNavigator(anna, day(4))).toMatchObject({ task: "задание 3", newTask: false });
-    await markNavigatorRead(anna, day(4));
-    expect(await getMyNavigator(anna, day(5))).toMatchObject({ title: "Заголовок 3", task: "задание 5" });
+    await markNavigatorRead(anna, mondayDay(3));
+    expect(await getMyNavigator(anna, mondayDay(4))).toMatchObject({ task: "задание 3", newTask: false });
+    await markNavigatorRead(anna, mondayDay(4));
+    expect(await getMyNavigator(anna, mondayDay(5))).toMatchObject({ title: "Заголовок 3", task: "задание 5" });
   });
 
   it("седьмой день – послание полностью с названием, автором и датой, восьмой – следующее послание", async () => {
     await addMessage("Сурия", 1);
     await addMessage("Эль Морья", 2);
-    await getMyProgram(anna, day(1));
-    for (let n = 1; n <= 6; n++) await markNavigatorRead(anna, day(n));
-    const seventh = await getMyNavigator(anna, day(7));
+    await getMyProgram(anna, mondayDay(1));
+    for (let n = 1; n <= 6; n++) await markNavigatorRead(anna, mondayDay(n));
+    const seventh = await getMyNavigator(anna, mondayDay(7));
     expect(seventh).toMatchObject({
       kind: "full",
       title: "Послание Сурия",
@@ -709,16 +714,16 @@ describe("Навигатор дня", () => {
       task: "Задание 7-го дня",
     });
     expect(seventh?.parts).toHaveLength(3);
-    await markNavigatorRead(anna, day(7));
-    expect((await getMyNavigator(anna, day(8)))?.masterName).toBe("Эль Морья");
+    await markNavigatorRead(anna, mondayDay(7));
+    expect((await getMyNavigator(anna, mondayDay(8)))?.masterName).toBe("Эль Морья");
   });
 
   it("когда послания закончились – снова с первого", async () => {
     await addMessage("Сурия", 1);
     await addMessage("Эль Морья", 2);
-    await getMyProgram(anna, day(1));
-    for (let n = 1; n <= 14; n++) await markNavigatorRead(anna, day(n));
-    expect((await getMyNavigator(anna, day(15)))?.masterName).toBe("Сурия");
+    await getMyProgram(anna, mondayDay(1));
+    for (let n = 1; n <= 14; n++) await markNavigatorRead(anna, mondayDay(n));
+    expect((await getMyNavigator(anna, mondayDay(15)))?.masterName).toBe("Сурия");
   });
 
   it("послание для другого типа не показывается; одно послание может быть у нескольких типов", async () => {
@@ -782,7 +787,7 @@ describe("Видео библиотеки", () => {
   });
 });
 
-it("готовит неделю без фиктивных посещений и продвигает Навигатор только после чтения", async () => {
+it("готовит неделю без фиктивных посещений и выбирает послание по дате без чтений", async () => {
   await addMessage("Сурия", 1);
   await savePractice(manager, { title: "Третья", body: "Текст", frequency: "daily", daypart: "morning", opensOnDay: 3 });
   await getMyProgram(anna, day(1));
@@ -793,16 +798,16 @@ it("готовит неделю без фиктивных посещений и 
   const skipped = programFromWeek(pack, "2026-12-27", [], []);
   expect(skipped?.programDay).toBe(2);
   expect(skipped?.morning).toHaveLength(0);
-  expect(skipped?.navigator?.cycleDay).toBe(1);
+  expect(skipped?.navigator?.cycleDay).toBe(7);
   const resumed = programFromWeek(pack, "2026-12-27", ["2026-12-26"], ["2026-12-25"]);
   expect(resumed?.programDay).toBe(3);
   expect(resumed?.morning[0].title).toBe("Третья");
-  expect(resumed?.navigator?.cycleDay).toBe(2);
+  expect(resumed?.navigator?.cycleDay).toBe(7);
   expect(programFromWeek(pack, "2027-01-02", [], [])).toBeUndefined();
   await markNavigatorRead(anna, day(1));
   const short = await offlineWeek(anna, day(2), day(1));
   expect(short.days).toHaveLength(2);
-  expect(programFromWeek(short, "2026-12-26", [], [])?.navigator?.cycleDay).toBe(2);
+  expect(programFromWeek(short, "2026-12-26", [], [])?.navigator?.cycleDay).toBe(6);
 });
 
 it("показывает те же части, задания и следующее послание все восемь дней без сети", async () => {
@@ -815,9 +820,9 @@ it("показывает те же части, задания и следующ�
     const saved = programFromWeek(pack, date, reads, reads);
     const online = await getMyProgram(anna, day(index + 1));
     expect(saved?.navigator).toEqual(online.navigator);
-    expect(saved?.navigator?.cycleDay).toBe(index % 7 + 1);
-    expect(saved?.navigator?.parts).toHaveLength(index === 6 ? 3 : 1);
-    expect(saved?.navigator?.masterName).toBe(index === 7 ? "Второй" : "Первый");
+    expect(saved?.navigator?.cycleDay).toBe((index + 4) % 7 + 1);
+    expect(saved?.navigator?.parts).toHaveLength(index === 2 ? 3 : 1);
+    expect(saved?.navigator?.masterName).toBe(index >= 3 ? "Второй" : "Первый");
     await markNavigatorRead(anna, day(index + 1));
     reads.push(date);
     expect(programFromWeek(pack, date, reads, reads)?.navigator?.read).toBe(true);
