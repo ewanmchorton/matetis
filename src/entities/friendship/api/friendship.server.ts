@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, eq, ilike, ne, or } from "drizzle-orm";
 
 import { db, friendInvite, friendRequest, user } from "@/shared/db";
+import { visibleParticipant } from "@/shared/db/visible-participant";
 import { AppError } from "@/shared/lib/app-error";
 
 /** Всё, что о человеке может узнать другой человек. Больше полей сюда не добавлять. */
@@ -51,7 +52,7 @@ async function isParticipant(id: string) {
   const [row] = await db
     .select({ id: user.id })
     .from(user)
-    .where(and(eq(user.id, id), eq(user.role, "user")))
+    .where(and(eq(user.id, id), visibleParticipant))
     .limit(1);
   return Boolean(row);
 }
@@ -67,7 +68,7 @@ export async function searchPeople(viewerId: string, query: string): Promise<Pub
   return db
     .select(publicPersonColumns)
     .from(user)
-    .where(and(ilike(user.name, `%${escapeLike(text)}%`), ne(user.id, viewerId), eq(user.role, "user")))
+    .where(and(ilike(user.name, `%${escapeLike(text)}%`), ne(user.id, viewerId), visibleParticipant))
     .orderBy(asc(user.name))
     .limit(SEARCH_LIMIT);
 }
@@ -80,7 +81,7 @@ export async function getPublicProfile(
   const [person] = await db
     .select(publicPersonColumns)
     .from(user)
-    .where(and(eq(user.id, personId), eq(user.role, "user")))
+    .where(and(eq(user.id, personId), visibleParticipant))
     .limit(1);
   if (!person) return null;
 
@@ -216,7 +217,7 @@ export async function listFriends(viewerId: string): Promise<PublicPerson[]> {
         and(eq(friendRequest.toUserId, viewerId), eq(user.id, friendRequest.fromUserId)),
       ),
     )
-    .where(and(eq(friendRequest.status, "accepted"), eq(user.role, "user")))
+    .where(and(eq(friendRequest.status, "accepted"), visibleParticipant))
     .orderBy(asc(user.name));
 }
 
@@ -250,7 +251,7 @@ export async function acceptInvite(viewerId: string, code: unknown): Promise<{ f
     .select({ userId: friendInvite.userId })
     .from(friendInvite)
     .innerJoin(user, eq(user.id, friendInvite.userId))
-    .where(and(eq(friendInvite.code, code.trim().toLowerCase()), eq(user.role, "user")));
+    .where(and(eq(friendInvite.code, code.trim().toLowerCase()), visibleParticipant));
   if (!invite || !(await isParticipant(viewerId))) throw new AppError("invite_not_found", "Приглашение не найдено");
   if (invite.userId === viewerId) return { friend: null };
 
@@ -274,6 +275,6 @@ export async function listIncomingRequests(viewerId: string): Promise<PublicPers
     .select(publicPersonColumns)
     .from(friendRequest)
     .innerJoin(user, eq(user.id, friendRequest.fromUserId))
-    .where(and(eq(friendRequest.toUserId, viewerId), eq(friendRequest.status, "pending"), eq(user.role, "user")))
+    .where(and(eq(friendRequest.toUserId, viewerId), eq(friendRequest.status, "pending"), visibleParticipant))
     .orderBy(asc(friendRequest.createdAt));
 }

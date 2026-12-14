@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { acceptFriendRequest, sendFriendRequest } from "@/entities/friendship/server";
+import { acceptFriendRequest, getPublicProfile, searchPeople, sendFriendRequest } from "@/entities/friendship/server";
 import { updateMySettings } from "@/entities/person-settings/server";
 import { savePractice, setPracticeDone } from "@/entities/program/server";
 import { accessPeriod, db, feedEvent, feedReaction, jointPractice, jointPracticeMember, practiceMark, programStart, user } from "@/shared/db";
@@ -308,6 +308,25 @@ describe("Лента событий друзей", () => {
     await supportEvent(olga, b.id, false);
     expect((await jointEvent(anna)).mySupport).toBeNull();
     expect((await jointEvent(boris)).mySupport).toBeNull();
+  });
+
+  it("тестовый аккаунт с отметкой скрыт от людей, одноимённый участник виден", async () => {
+    const id = "matetis-release-qa-01";
+    const name = "Тестовый участник";
+    const email = "release-qa@matetis.invalid";
+    await db.insert(user).values({ id, name, email, consentedAt: new Date() });
+    await db.insert(programStart).values({ userId: id, startedOn: "2026-11-01" });
+    await db.insert(accessPeriod).values({ contact: email, startsAt: nov2, endsAt: day("2027-01-01") });
+    await db.update(user).set({ name }).where(eq(user.id, boris));
+    await mark(id, smile, nov2);
+    await mark(boris, smile, nov2);
+    expect((await getTogether(olga, nov2)).people.map((p) => p.id)).toEqual([boris]);
+    expect((await searchPeople(anna, name)).map((p) => p.id)).toEqual([boris]);
+    expect(await getPublicProfile(anna, id)).toBeNull();
+    await expect(sendFriendRequest(anna, id)).rejects.toThrow("Человек не найден");
+    await updateMySettings(boris, { autoMatchConsent: false });
+    await updateMySettings(olga, { autoMatchConsent: false });
+    expect((await getTogether(anna, day("2026-11-04"))).card).toBeNull();
   });
 
   it("«Люди в МАТЭТИС» – только кто занимался последние 7 дней", async () => {

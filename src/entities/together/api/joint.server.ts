@@ -8,6 +8,7 @@ import { DEFAULT_TIME_ZONE } from "@/entities/daily-phrase";
 import { practicesVisibleTo, setPracticeDone, todayFor, type Practice } from "@/entities/program/server";
 import { getCurrentTypeIds } from "@/entities/type-test-attempt/server";
 import { db, feedEvent, jointPractice, jointPracticeMember, personSettings, practice, practiceMark, programStart, user } from "@/shared/db";
+import { visibleParticipant } from "@/shared/db/visible-participant";
 import { AppError } from "@/shared/lib/app-error";
 
 import { answerDeadline, answerExpired, jointEndsOn, MATCH_PERIOD_DAYS, MONTHLY_MATCH_FROM_DAY } from "../model/days";
@@ -358,7 +359,7 @@ function eligibleForMatch(conn: Tx | typeof db, now: Date) {
   return conn.select({ id: user.id }).from(user)
     .innerJoin(programStart, eq(programStart.userId, user.id))
     .leftJoin(personSettings, eq(personSettings.userId, user.id))
-    .where(and(eq(user.role, "user"), sql`coalesce(${personSettings.autoMatchConsent}, true)`,
+    .where(and(visibleParticipant, sql`coalesce(${personSettings.autoMatchConsent}, true)`,
       sql`${dayOffset} >= ${MONTHLY_MATCH_FROM_DAY - 1}`, notExists(previousOffer)));
 }
 
@@ -398,7 +399,7 @@ export async function offerMonthlyMatch(userId: string, now = new Date()) {
     .where(
       and(
         ne(user.id, userId),
-        eq(user.role, "user"),
+        visibleParticipant,
         notInArray(user.id, taken),
         notInArray(user.id, finishing),
         inArray(user.id, eligible),

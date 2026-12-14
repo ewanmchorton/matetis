@@ -6,6 +6,7 @@ import { getPublicProfile, listFriends, type FriendshipStatus } from "@/entities
 import { todayFor } from "@/entities/program/server";
 import { getCurrentTypeIds } from "@/entities/type-test-attempt/server";
 import { db, feedEvent, feedReaction, friendRequest, jointPracticeMember, practiceMark, user } from "@/shared/db";
+import { visibleParticipant } from "@/shared/db/visible-participant";
 import { AppError } from "@/shared/lib/app-error";
 
 import { ACTIVE_DAYS, addDays, isComeback } from "../model/days";
@@ -90,7 +91,7 @@ export async function listFeed(viewerId: string): Promise<FeedItem[]> {
           .select({ jointId: jointPracticeMember.jointId, id: user.id, name: user.name })
           .from(jointPracticeMember)
           .innerJoin(user, eq(user.id, jointPracticeMember.userId))
-          .where(and(inArray(jointPracticeMember.jointId, jointIds), eq(user.role, "user"))),
+          .where(and(inArray(jointPracticeMember.jointId, jointIds), visibleParticipant)),
     db
       .select({ eventId: feedEvent.id, jointId: feedEvent.jointId })
       .from(feedReaction)
@@ -145,7 +146,7 @@ async function listMySupport(eventIds: string[], jointIds: string[]) {
   }).from(feedReaction)
     .innerJoin(feedEvent, eq(feedEvent.id, feedReaction.eventId))
     .innerJoin(user, eq(user.id, feedReaction.userId))
-    .where(and(or(inArray(feedEvent.id, eventIds), inArray(feedEvent.jointId, jointIds)), eq(user.role, "user")))
+    .where(and(or(inArray(feedEvent.id, eventIds), inArray(feedEvent.jointId, jointIds)), visibleParticipant))
     .groupBy(group, user.id, user.name).as("supporters");
   const rows = await db.selectDistinctOn([supporters.groupId], {
     groupId: supporters.groupId,
@@ -210,7 +211,7 @@ export async function suggestPeople(viewerId: string, now = new Date()): Promise
     .where(
       and(
         ne(user.id, viewerId),
-        eq(user.role, "user"),
+        visibleParticipant,
         ne(user.name, ""),
         inArray(user.id, active),
         notInArray(user.id, related),
