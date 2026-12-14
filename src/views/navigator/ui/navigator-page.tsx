@@ -4,6 +4,7 @@ import { saveOfflineMarks, sendOrQueueMark } from "@/entities/program/api/offlin
 
 import { XIcon } from "lucide-react";
 import { openOfflineScreen } from "@/shared/pwa/offline-navigation";
+import { useProgramDate } from "@/entities/program/api/use-program-date";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -46,15 +47,20 @@ const partTitleClass = "font-display text-[26px] leading-[1.2] font-medium text-
 
 /** Экран навигатора дня: часть послания (на 7-й день – послание полностью), источник, задание, «Прочитано». */
 export function NavigatorPage() {
+  const day = useProgramDate(routes.navigator);
+  return <NavigatorForDay key={day} day={day} />;
+}
+
+function NavigatorForDay({ day }: { day: string }) {
   const router = useRouter();
   function goBack() {
     if (!openOfflineScreen(routes.program)) router.push(routes.program);
   }
   const save = useBackgroundSave();
   const previous = useRemembered<{ program: MyProgram }>("program");
-  const [state, setState, remember] = useTabState<State>("navigator", () => {
+  const [state, setState, remember] = useTabState<State>(`navigator:${day}`, () => {
     const program = isStaticPrototype ? demoProgram() : previous?.program;
-    if (!program) return { status: "loading" };
+    if (!program || (!isStaticPrototype && program.today !== day)) return { status: "loading" };
     const navigator = program.navigator;
     return { status: "ready", navigator: navigator && { ...navigator, imageSrc: program.backgrounds.practice[0] ?? program.backgrounds.main } };
   });

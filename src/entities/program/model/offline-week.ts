@@ -2,7 +2,10 @@ import type { MyProgram, NavigatorToday } from "../api/my-program.server";
 import { weekDays } from "./program-day";
 
 export type DailyPractices = Pick<MyProgram, "morning" | "evening" | "weekly" | "awareness">;
+// Меняем только при несовместимых изменениях расписания. В старых копиях шаг зависел от прочтений.
+export const calendarVersion = 2;
 export type OfflineWeek = {
+  calendarVersion?: number;
   base: MyProgram;
   messages: NavigatorToday[];
   days: { date: string; season: MyProgram["season"]; backgrounds: MyProgram["backgrounds"] }[];
@@ -11,6 +14,7 @@ export type OfflineWeek = {
 
 /** Посещения двигают практики, дата определяет часть послания. */
 export function programFromWeek(pack: OfflineWeek, today: string, visits: string[], reads: string[]): MyProgram | undefined {
+  if (pack.calendarVersion !== calendarVersion) return;
   const { base } = pack;
   const offset = pack.days.findIndex(item => item.date === today);
   const day = pack.days[offset];

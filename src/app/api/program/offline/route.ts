@@ -33,9 +33,9 @@ export async function POST(request: Request) {
       return { ok: true };
     }
     if (kind === "read" && typeof id === "string" && typeof cycleDay === "number") {
-      const result = await markNavigatorRead(user.id, moment, { messageId: id, cycleDay });
-      if (!result.marked) throw new AppError("stale", "Послание в программе изменилось");
-      return result;
+      // Как и онлайн, отвечаем marked: false, если задание сменилось.
+      // Повтор такого запроса никогда не поможет, а за ним в очереди могут быть практики.
+      return markNavigatorRead(user.id, moment, { messageId: id, cycleDay });
     }
     if (kind !== "practice" || typeof id !== "string" || typeof done !== "boolean") {
       throw new AppError("invalid", "Неизвестная отметка");

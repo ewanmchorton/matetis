@@ -38,7 +38,7 @@ import {
   type NavigatorDay,
 } from "../model/program-day";
 import { listPractices, type Practice, type PracticeVariant } from "./program-content.server";
-import type { DailyPractices, OfflineWeek } from "../model/offline-week";
+import { calendarVersion, type DailyPractices, type OfflineWeek } from "../model/offline-week";
 import { enterProgram, visitDays, visitNumber } from "./program-visits.server";
 
 async function timeZoneFor(userId: string): Promise<string> {
@@ -653,5 +653,5 @@ export async function offlineWeek(userId: string, until: Date, now = new Date())
       options.push(dailyPractices(open, date, []));
     }
   }
-  return { base, days, messages, variants };
+  return { calendarVersion, base, days, messages, variants };
 }

@@ -10,8 +10,7 @@ import { loadMyProgram, programDeviceTimeZone } from "@/entities/program";
 import type { MyProgram } from "@/entities/program/server";
 import { request, type RequestError } from "@/shared/api/request";
 import { isDevelopment, isStaticPrototype } from "@/shared/config/env";
-import { inOfflineShell, openOfflineScreen } from "@/shared/pwa/offline-navigation";
-import { toDateKey } from "@/shared/lib/date";
+import { useProgramDate } from "@/entities/program/api/use-program-date";
 import { useContentRefresh } from "@/shared/lib/use-content-refresh";
 import { usePendingSaves, useTabState } from "@/shared/lib/tab-memory";
 
@@ -48,11 +47,19 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
   useEffect(() => {
     if (state.status !== "ready" || isStaticPrototype) return;
     const controller = new AbortController();
-    const handle = window.setTimeout(() => {
-      void prepareWeek(state.program.userId, controller.signal).catch(() => undefined);
-    }, 1000);
+    const userId = state.program.userId;
+    let handle: number;
+    function schedule() {
+      window.clearTimeout(handle);
+      handle = window.setTimeout(() => {
+        void prepareWeek(userId, controller.signal).catch(() => undefined);
+      }, 1000);
+    }
+    schedule();
+    window.addEventListener("online", schedule);
     return () => {
       controller.abort();
+      window.removeEventListener("online", schedule);
       window.clearTimeout(handle);
     };
   }, [state]);
@@ -98,29 +105,10 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
     void loadMyProgram().then((program) => accept({ status: "ready", program }));
   }, [setState, accept]);
 
-  const [day, setDay] = useState(() => toDateKey(new Date()));
-  useEffect(() => {
-    if (isStaticPrototype) return;
-    let timer: ReturnType<typeof setTimeout>;
-    function checkDay() {
-      const now = new Date();
-      const today = toDateKey(now);
-      if (today !== day && !inOfflineShell() && openOfflineScreen("/program")) return;
-      setDay(today);
-      setState(current => current.status === "ready" && current.program.today !== today
-        ? { status: "loading" } : current);
-      const midnight = new Date(now);
-      midnight.setHours(24, 0, 0, 0);
-      clearTimeout(timer);
-      timer = setTimeout(checkDay, midnight.getTime() - now.getTime());
-    }
-    checkDay();
-    document.addEventListener("visibilitychange", checkDay);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", checkDay);
-    };
-  }, [day, setState]);
+  const day = useProgramDate("/program", today => {
+    setState(current => current.status === "ready" && current.program.today !== today
+      ? { status: "loading" } : current);
+  });
 
   useContentRefresh(async (signal) => {
     const zone = programDeviceTimeZone();

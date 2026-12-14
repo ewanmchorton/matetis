@@ -134,3 +134,17 @@ it("не переносит старую отметку на другую дат
     expect(pendingMarks(base.userId)).toHaveLength(1);
   }
 });
+
+it("старая отметка не закрашивает другое задание и не мешает синхронизации практики", async () => {
+  const stale = { kind: "read", id: "previous", cycleDay: 4 } as const;
+  expect(saveOfflineMarks([stale, mark])).toBe(true);
+  const current = { ...base, navigator: { ...base.navigator!, messageId: "current", cycleDay: 7, read: false } };
+  expect(reconcileProgram(current).navigator?.read).toBe(false);
+  vi.stubGlobal("navigator", { onLine: true });
+  const post = vi.fn().mockResolvedValueOnce(Response.json({ ok: true, marked: false }))
+    .mockResolvedValueOnce(Response.json({ ok: true }));
+  vi.stubGlobal("fetch", post);
+  await syncOfflineMarks();
+  expect(post).toHaveBeenCalledTimes(2);
+  expect(pendingMarks(base.userId)).toHaveLength(0);
+});

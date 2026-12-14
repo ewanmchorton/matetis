@@ -5,14 +5,15 @@ import { toDateKey } from "@/shared/lib/date";
 import { inOfflineShell } from "@/shared/pwa/offline-navigation";
 import { saveBackground } from "@/shared/pwa/offline-backgrounds";
 import { saveAudio } from "@/shared/pwa/offline-audio";
-import { programFromWeek, type OfflineWeek } from "../model/offline-week";
+import { calendarVersion, programFromWeek, type OfflineWeek } from "../model/offline-week";
 import { programAudioSrc, programDeviceTimeZone } from "./my-program";
 import { applyMarks, pendingMarks, saveOfflineMarks, weekKey } from "./offline-marks";
 
 export async function prepareWeek(owner: string, signal: AbortSignal) {
   if (inOfflineShell() || !navigator.onLine || offlineMember()?.owner !== owner || pendingMarks(owner).length) return;
   const pack = await request<OfflineWeek>("/api/program/offline", { signal, priority: "low" });
-  if (signal.aborted || pack.base.userId !== owner || offlineMember()?.owner !== owner) return;
+  if (signal.aborted || pack.calendarVersion !== calendarVersion ||
+      pack.base.userId !== owner || offlineMember()?.owner !== owner) return;
   if (pendingMarks(owner).length) return;
   localStorage.setItem(weekKey, JSON.stringify(pack));
   const pictures = new Set(pack.days.flatMap(({ backgrounds }) =>
@@ -38,13 +39,17 @@ export function restoreDay(owner: string, now: Date) {
     const raw = localStorage.getItem(weekKey);
     if (!raw || offlineMember()?.owner !== owner) return;
     const pack: OfflineWeek = JSON.parse(raw);
-    if (pack.base.userId !== owner || pack.base.timeZone !== programDeviceTimeZone()) return;
+    if (pack.calendarVersion !== calendarVersion || pack.base.userId !== owner || pack.base.timeZone !== programDeviceTimeZone()) return;
     const today = toDateKey(now);
     if (!pack.days.some(item => item.date === today)) return;
     if (today > pack.base.today) saveOfflineMarks([{ kind: "visit" }]);
     const items = pendingMarks(owner).map(entry => entry.item);
     const visits = items.filter(item => item.kind === "visit").map(item => item.day);
-    const reads = items.filter(item => item.kind === "read").map(item => item.day);
+    const reads = items.filter(item => {
+      if (item.kind !== "read") return false;
+      const message = pack.messages[pack.days.findIndex(day => day.date === item.day)];
+      return item.id === message?.messageId && item.cycleDay === message.cycleDay;
+    }).map(item => item.day);
     const program = programFromWeek(pack, today, visits, reads);
     if (!program) return;
     const snapshot = { status: "ready", program: applyMarks(program, items) };
