@@ -46,7 +46,7 @@ const feed: FeedItem[] = [
     createdAt: "2026-11-15T12:00:00.000Z",
     author: { id: "denis", name: "Денис", typeId: "t4" },
     partner: null,
-    supported: false,
+    supported: true,
   },
   {
     id: "demo-anna-first",
@@ -74,7 +74,11 @@ const people: SuggestedPerson[] = [
 ];
 
 /** Когда друзья есть: под лентой – те, кто ещё не в друзьях. */
-const strangers: SuggestedPerson[] = [{ id: "pavel", name: "Павел", typeId: "t6", friendship: "none" }];
+const strangers: SuggestedPerson[] = [
+  { id: "pavel", name: "Павел", typeId: "t6", friendship: "none" },
+  { id: "tatiana", name: "Татьяна", typeId: "t4", friendship: "none" },
+  { id: "kat", name: "Кэт", typeId: "t2", friendship: "none" },
+];
 
 /** Какое состояние показать. Без параметра – приглашение, как на первом макете. */
 export function demoTogether(kind: DemoKind = "invite"): Together {

@@ -5,11 +5,12 @@ import type { NextConfig } from "next";
 import sharp from "sharp";
 
 const isGithubPages = process.env.GITHUB_PAGES === "true";
+const localPreview = isGithubPages && process.env.NODE_ENV === "development";
 // Сборка для сервера (Dockerfile): только нужные для запуска файлы, без pnpm install на сервере.
 const isStandalone = process.env.NEXT_OUTPUT === "standalone";
 // На сервере Caddy направляет с корня домена в /app. На компьютере адрес без префикса,
 // прототип на GitHub Pages остаётся на /matetis.
-const basePath = isGithubPages ? "/matetis" : isStandalone ? "/app" : "";
+const basePath = isGithubPages && !localPreview ? "/matetis" : isStandalone ? "/app" : "";
 const backgroundsDirectory = join(process.cwd(), "public/backgrounds");
 const backgroundVersions = isStandalone ? Object.fromEntries(
   readdirSync(backgroundsDirectory).filter((file) => file.endsWith(".webp")).map((file) => [
@@ -33,6 +34,16 @@ const nextConfig: NextConfig = {
   // Открыть локальный сервер с телефона в той же Wi-Fi-сети.
   allowedDevOrigins: ["127.0.0.1", "*.local", "192.168.*.*", "10.*.*.*", "172.*.*.*"],
   devIndicators: false,
+  ...(localPreview && !basePath && {
+    // В прототипе нет серверных таймеров, базы и отправки уведомлений.
+    webpack(config) {
+      config.resolve.alias[join(process.cwd(), "src/instrumentation.ts")] = false;
+      return config;
+    },
+    async redirects() {
+      return [{ source: "/matetis/:path*", destination: "/:path*", permanent: false }];
+    },
+  }),
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
     NEXT_PUBLIC_DESIGN_VERSIONS: JSON.stringify(designVersions),
@@ -43,7 +54,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_SERVER_BUILD: isStandalone ? "true" : "",
   },
   ...(basePath ? { basePath } : {}),
-  ...(isGithubPages
+  ...(isGithubPages && !localPreview
     ? {
         output: "export",
         trailingSlash: true,
