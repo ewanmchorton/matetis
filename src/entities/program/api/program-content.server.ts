@@ -16,7 +16,7 @@ import {
   programVideo,
 } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
-import type { StrengthPlan } from "../model/strength";
+import { legacyStrengthTitle, strengthTitle, type StrengthPlan } from "../model/strength";
 import { listStrengthPlans } from "./strength.server";
 
 const elementIds = ["wood", "fire", "earth", "metal", "water"] as const;
@@ -153,6 +153,7 @@ export const listPractices = cache(async (): Promise<Practice[]> => {
   ]);
   return practices.map((item) => ({
     ...item,
+    title: item.title.toLowerCase() === legacyStrengthTitle.toLowerCase() ? strengthTitle : item.title,
     strength: plans.get(item.id),
     variants: variants
       .filter((variant) => variant.practiceId === item.id)

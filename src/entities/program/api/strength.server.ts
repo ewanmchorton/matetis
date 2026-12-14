@@ -5,7 +5,7 @@ import { getPersonTypes } from "@/entities/person-type";
 import { assertStaff } from "@/shared/auth/assert-admin";
 import { db, practice, strengthExcerpt, strengthMeditation, strengthPlan, strengthQuality } from "@/shared/db";
 import { AppError } from "@/shared/lib/app-error";
-import { emptyMeditation, strengthTitle, type StrengthPlan } from "../model/strength";
+import { emptyMeditation, legacyStrengthTitle, strengthTitle, type StrengthPlan } from "../model/strength";
 
 export async function listStrengthPlans() {
   return db.transaction(async (tx) => {
@@ -88,7 +88,7 @@ export async function saveStrengthPlan(viewerId: string, input: Record<string, u
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('strength_plan'))`);
     let [parent] = await tx.select().from(practice).where(and(
       eq(practice.frequency, "weekly"),
-      sql`lower(${practice.title}) = lower(${strengthTitle})`,
+      sql`lower(${practice.title}) in (lower(${strengthTitle}), lower(${legacyStrengthTitle}))`,
     )).limit(1);
     if (!parent) {
       [parent] = await tx.insert(practice).values({

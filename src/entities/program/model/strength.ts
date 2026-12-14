@@ -1,4 +1,6 @@
-export const strengthTitle = "Медитация на качество Силы";
+export const strengthTitle = "Медитация на качество персональной силы";
+// По прежнему названию находим уже заполненную практику в базе.
+export const legacyStrengthTitle = "Медитация на качество Силы";
 
 export type StrengthExcerpt = { title: string; body: string };
 

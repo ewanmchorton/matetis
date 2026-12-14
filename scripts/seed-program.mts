@@ -36,7 +36,7 @@ const practices: Seed[] = [
   { title: "Мини-зарядка", frequency: "daily", daypart: "morning", opensOnDay: 1 },
   { title: "Целительные звуки", frequency: "daily", daypart: "evening", opensOnDay: 4 },
   { title: "Мышление по навигатору дня", frequency: "daily", daypart: "evening", opensOnDay: 2 },
-  { title: "Медитация на качество силы", frequency: "weekly", daypart: null, opensOnDay: 8, alternation: "first" },
+  { title: "Медитация на качество персональной силы", frequency: "weekly", daypart: null, opensOnDay: 8, alternation: "first" },
   { title: "Медитация на слабую стихию", frequency: "weekly", daypart: null, opensOnDay: 8, alternation: "second" },
   { title: "Прогулка без телефона", frequency: "weekly", daypart: null, opensOnDay: 15, spanWeeks: 1 },
   { title: "Полный цикл зарядки", frequency: "weekly", daypart: null, opensOnDay: 1 },
@@ -51,7 +51,7 @@ try {
   for (const [index, item] of practices.entries()) {
     const result = await client.query(
       `insert into practice (title, frequency, daypart, position, opens_on_day, span_weeks, alternation)
-       select $1, $2, $3, $4, $5, $6, $7 where not exists (select 1 from practice where title = $1 or title = $8)`,
+       select $1, $2, $3, $4, $5, $6, $7 where not exists (select 1 from practice where title = $1 or lower(title) = lower($8))`,
       [
         item.title,
         item.frequency,
@@ -60,7 +60,8 @@ try {
         item.opensOnDay,
         item.spanWeeks ?? null,
         item.alternation ?? null,
-        item.title === "Осознания мастеров" ? "Осознание по книге «2 жизни»" : item.title,
+        item.title === "Осознания мастеров" ? "Осознание по книге «2 жизни»"
+          : item.title === "Медитация на качество персональной силы" ? "Медитация на качество силы" : item.title,
       ],
     );
     added += result.rowCount ?? 0;

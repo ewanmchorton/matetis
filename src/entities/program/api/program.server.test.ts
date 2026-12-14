@@ -112,12 +112,14 @@ describe("Наполнение программы", () => {
   });
 
   it("медитация на Силу начинает с первого отрывка в назначенный день, сохраняя все материалы", async () => {
+    const existing = await savePractice(manager, { title: "Медитация на качество силы", frequency: "weekly", alternation: "first", opensOnDay: 8 });
     const meditation = emptyMeditation();
     meditation.qualities.t1 = "Согласованность";
     meditation.excerpts[0] = { title: "Начало", body: "Первый текст" };
     const plan = { instructions: "Задание", meditations: [meditation] };
     const { revision } = await saveStrengthPlan(manager, { ...plan, revision: null });
     const [practice] = await listPracticesForStaff(manager);
+    expect(practice).toMatchObject({ id: existing.id, title: "Медитация на качество персональной силы" });
     await savePractice(manager, {
       title: "Медитация на слабую стихию", frequency: "weekly", body: "Стихия",
       alternation: "second", opensOnDay: 1, spanWeeks: 2,
@@ -127,7 +129,7 @@ describe("Наполнение программы", () => {
     await visitThrough(anna, 7);
     expect((await getMyProgram(anna, day(7))).weekly.map((item) => item.body)).toEqual(["Стихия"]);
     expect((await getMyProgram(anna, day(8))).weekly).toMatchObject([
-      { body: "Задание", strength: { quality: "Согласованность", excerpt: meditation.excerpts[0] } },
+      { title: "Медитация на качество персональной силы", body: "Задание", strength: { quality: "Согласованность", excerpt: meditation.excerpts[0] } },
     ]);
   });
 
