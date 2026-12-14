@@ -35,8 +35,11 @@ jobs:
 
       # Pages показывает только экраны прототипа. Серверная часть (вход, база)
       # там работать не может, поэтому перед сборкой её убираем.
-      - name: Remove server routes
-        run: rm -rf src/app/api
+      - name: Prepare static prototype
+        run: |
+          rm -rf src/app/api
+          # Тесты импортируют удалённые маршруты. Их проверяет сборка серверного образа.
+          node -e "const ts = require('./tsconfig.json'); ts.exclude.push('src/**/*.test.ts'); require('fs').writeFileSync('tsconfig.json', JSON.stringify(ts, null, 2))"
 
       - name: Build static site
         run: pnpm build
