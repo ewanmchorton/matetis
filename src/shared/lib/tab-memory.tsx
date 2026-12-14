@@ -65,6 +65,13 @@ export function TabMemory({ children, owner, offline }: { children: ReactNode; o
   }, [owner, offline]);
   const [saves, setSaves] = useState<Save[]>([]);
   const writes = useRef(new Map<string, Promise<void>>());
+  useLayoutEffect(() => {
+    function beforeUpdate(event: Event) {
+      if (offline || writes.current.size || saves.length) event.preventDefault();
+    }
+    window.addEventListener("matetis-before-update", beforeUpdate);
+    return () => window.removeEventListener("matetis-before-update", beforeUpdate);
+  }, [offline, saves]);
   function save(key: string, write: Save["write"]) {
     const resource = key.replace(/^(done|note):/, "practice:");
     const task = { key, resource, write, failed: false };

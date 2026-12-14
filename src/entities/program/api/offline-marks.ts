@@ -83,7 +83,8 @@ export function applyMarks(program: MyProgram, items: Pending[]) {
   const morning = map(program.morning);
   const evening = map(program.evening);
   const weekly = map(program.weekly, true);
-  const read = marks.some(item => item.kind === "read" && item.day === program.today);
+  const read = marks.some(item => item.kind === "read" && item.day === program.today &&
+    item.id === program.navigator?.messageId && item.cycleDay === program.navigator.cycleDay);
   const navigator = read && program.navigator ? { ...program.navigator, read: true } : program.navigator;
   const week = program.week.map(row => {
     const updates = marks.filter(item => item.day === row.day && item.kind !== "visit");

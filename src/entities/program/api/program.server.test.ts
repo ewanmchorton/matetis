@@ -829,3 +829,18 @@ it("показывает те же части, задания и следующ�
   }
   expect(reads).toHaveLength(8);
 });
+
+it("после перехода 14 декабря и пропусков без нажатий календарь совпадает в сети и без неё", async () => {
+  await addMessage("Первый", 1);
+  await addMessage("Второй", 2);
+  await db.insert(programStart).values({ userId: anna, startedOn: "2026-12-08", trackingFrom: "2026-12-14" });
+  const pack = await offlineWeek(anna, day(1), new Date("2026-12-14T12:00:00+03:00"));
+  expect(pack.base.navigator?.cycleDay).toBe(7);
+  for (const [date, cycleDay] of [["2026-12-15", 2], ["2026-12-17", 4], ["2026-12-20", 7]] as const) {
+    const saved = programFromWeek(pack, date, [], []);
+    expect(saved?.navigator).toMatchObject({ masterName: "Второй", cycleDay, read: false });
+    expect(saved?.navigator).toEqual(await getMyNavigator(anna, new Date(date + "T12:00:00+03:00")));
+  }
+  const old = { ...pack, calendarVersion: undefined };
+  expect(programFromWeek(old, "2026-12-17", [], [])).toBeUndefined();
+});
