@@ -110,7 +110,7 @@ export function TogetherFeed({
                     >
                       <span className={cn(
                         "inline-flex h-9 items-center gap-2 rounded-full border px-3 type-caption",
-                        item.supported ? "border-current/30 bg-current/10" : "border-white/60 bg-background/40",
+                        item.supported ? "border-current/30 bg-current/10" : "border-white/60 bg-white/[0.82]",
                       )}>
                         <span
                           aria-hidden="true"
