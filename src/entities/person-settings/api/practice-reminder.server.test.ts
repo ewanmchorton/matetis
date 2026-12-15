@@ -40,7 +40,7 @@ beforeEach(async () => {
 });
 
 describe("Напоминания о практиках", () => {
-  it("по умолчанию утро приходит в 9:00, а не в 8:00: восьмой час вне промежутка с 9 до 21", async () => {
+  it("по умолчанию утро приходит с началом интервала в 9:00", async () => {
     expect(await sendPracticeReminders(at8)).toBe(0);
     expect(await sendPracticeReminders(at9)).toBe(1);
     expect(sent.messages).toEqual([{ endpoint: "https://push.example/anna", title: "Утренние практики", body: "Начните день с внутренней настройки." }]);
@@ -81,9 +81,13 @@ describe("Напоминания о практиках", () => {
     expect(sent.messages.map((message) => message.body)).toEqual(["Время для размышления."]);
   });
 
-  it("если 8:00 и 20:00 входят в промежуток, напоминания остаются на этих часах", async () => {
-    await updateMySettings(anna, { phraseFromHour: 7, phraseToHour: 22, eveningReminder: true });
-    expect(await sendPracticeReminders(at8)).toBe(1);
+  it.each([6, 7, 8])("отправляет утро один раз в выбранные %i:00 и сохраняет вечер в 20:00", async (hour) => {
+    await updateMySettings(anna, { phraseFromHour: hour, phraseToHour: 22, eveningReminder: true });
+    const start = new Date(Date.UTC(2026, 11, 25, hour - 3));
+    expect(await sendPracticeReminders(new Date(start.getTime() - 1000))).toBe(0);
+    expect(await sendPracticeReminders(start)).toBe(1);
+    expect(await sendPracticeReminders(new Date(start.getTime() + 300_000))).toBe(0);
+    expect(await sendPracticeReminders(at8)).toBe(0);
     expect(await sendPracticeReminders(at20)).toBe(1);
     expect(sent.messages.map((message) => message.body)).toEqual([
       "Начните день с внутренней настройки.",
@@ -91,7 +95,13 @@ describe("Напоминания о практиках", () => {
     ]);
   });
 
-  it("промежуток мимо 8 и 20: утро в час «с», вечер в час «до»", async () => {
+  it("учитывает часовой пояс и сохранённый час «с» даже при выключенной фразе дня", async () => {
+    await updateMySettings(anna, { phraseFromHour: 6, phraseNotifications: false, timeZone: "Asia/Yekaterinburg" });
+    expect(await sendPracticeReminders(new Date("2026-12-25T01:00:00Z"))).toBe(1);
+    expect(sent.messages[0].title).toBe("Утренние практики");
+  });
+
+  it("при коротком интервале утро в час «с», вечер в час «до»", async () => {
     await updateMySettings(anna, { phraseFromHour: 10, phraseToHour: 15, eveningReminder: true });
     expect(await sendPracticeReminders(at8)).toBe(0);
     expect(await sendPracticeReminders(at20)).toBe(0);

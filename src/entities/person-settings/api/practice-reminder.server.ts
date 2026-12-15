@@ -1,7 +1,5 @@
 // Напоминания о практиках в главное приложение. Только серверный код.
-// Обычно утро в 8:00 и вечер в 20:00 по часам телефона.
-// Если этот час не входит в промежуток уведомлений из профиля, напоминание уходит на границу промежутка:
-// утро – в час «с», вечер – в час «до».
+// Время берём из промежутка «Фразы дня» по часам телефона.
 import { and, desc, eq, lte, max, sql } from "drizzle-orm";
 
 import { hasAccess } from "@/entities/access/server";
@@ -14,22 +12,20 @@ import { sendPushToUser } from "@/shared/push/subscriptions.server";
 
 import { reminderContent, type ReminderPart } from "../model/reminder-content";
 
-const MORNING_HOUR = 8;
 const EVENING_HOUR = 20;
 /** Промежуток уведомлений, если человек его ещё не менял: с 9 до 21. */
 const DEFAULT_FROM_HOUR = 9;
 const DEFAULT_TO_HOUR = 21;
 
 /**
- * В какой час отправить утро и вечер.
- * 8 и 20 остаются, если они внутри промежутка «с–до». Иначе утро – нижняя граница, вечер – верхняя.
+ * Утро всегда в час «с». Вечер в 20:00, если этот час входит в промежуток, иначе в час «до».
  * «До 24:00» – это полночь, час 0.
  */
 export function practiceReminderHours(fromHour: number, toHour: number): { morning: number; evening: number } {
-  const inside = (hour: number) => hour >= fromHour && hour < toHour;
+  const eveningInside = EVENING_HOUR >= fromHour && EVENING_HOUR < toHour;
   return {
-    morning: inside(MORNING_HOUR) ? MORNING_HOUR : fromHour,
-    evening: inside(EVENING_HOUR) ? EVENING_HOUR : toHour === 24 ? 0 : toHour,
+    morning: fromHour,
+    evening: eveningInside ? EVENING_HOUR : toHour === 24 ? 0 : toHour,
   };
 }
 

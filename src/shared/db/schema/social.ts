@@ -74,7 +74,7 @@ export const personSettings = pgTable(
     /** Промежуток, когда может прийти фраза: с какого часа (включительно) и до какого (не включительно). */
     phraseFromHour: smallint("phrase_from_hour").notNull().default(9),
     phraseToHour: smallint("phrase_to_hour").notNull().default(21),
-    /** Утром – напоминание о практике дня. В 8:00, либо в час «с», если 8:00 вне промежутка уведомлений. */
+    /** Утреннее напоминание в час «с» из настроек «Фразы дня». */
     morningReminder: boolean("morning_reminder").notNull().default(true),
     /** Вечером – размышление или медитация. В 20:00, либо в час «до», если 20:00 вне промежутка. По умолчанию выключено. */
     eveningReminder: boolean("evening_reminder").notNull().default(false),

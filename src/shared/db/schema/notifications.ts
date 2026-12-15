@@ -81,7 +81,7 @@ export const practiceReminderDelivery = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** День по часовому поясу телефона человека. */
     day: date("day").notNull(),
-    /** morning – практика дня в 8:00, evening – размышление в 20:00. */
+    /** morning – практика дня в час «с», evening – вечернее размышление. */
     part: text("part").notNull(),
     /** У старых, стандартных и удалённых текстов остаётся только отметка отправки. */
     textId: uuid("text_id").references(() => practiceReminderText.id, { onDelete: "set null" }),

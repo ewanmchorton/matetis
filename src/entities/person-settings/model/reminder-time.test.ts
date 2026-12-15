@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { IN_APP_MS, isInTheApp, countsAsMorningActivity, reminderDueNow } from "./reminder-time";
+import { IN_APP_MS, isInTheApp, countsAsMorningActivity, reminderDueNow, nextReminderDelay } from "./reminder-time";
 
 describe("Когда приходит напоминание о практике", () => {
+  it("после запуска в 05:58:37 проверяет расписание в 06:00, затем в 06:05", () => {
+    expect(nextReminderDelay(Date.parse("2026-12-25T05:58:37+03:00"))).toBe(83_000);
+    expect(nextReminderDelay(Date.parse("2026-12-25T06:00:00+03:00"))).toBe(300_000);
+  });
+
   it("только в назначенный час, прошедший час не досылается", () => {
     expect(reminderDueNow(8, 9)).toBe(false);
     expect(reminderDueNow(9, 9)).toBe(true);

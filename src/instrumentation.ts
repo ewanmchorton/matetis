@@ -44,6 +44,7 @@ export async function register() {
 
   const { sendDailyPhrases } = await import("@/entities/daily-phrase/server");
   const { sendPracticeReminders } = await import("@/entities/person-settings/server");
+  const { nextReminderDelay } = await import("@/entities/person-settings/model/reminder-time");
   const { prunePushAttempts } = await import("@/shared/push/attempts.server");
   const cleanHistory = () =>
     prunePushAttempts().catch(() => console.error("Не удалось очистить журнал уведомлений"));
@@ -51,10 +52,17 @@ export async function register() {
   void cleanHistory();
   const sendPhrases = () =>
     sendDailyPhrases().catch((error: unknown) => console.error("Фразы дня не отправлены", error));
-  const sendReminders = () =>
-    sendPracticeReminders().catch((error: unknown) => console.error("Напоминания о практиках не отправлены", error));
+  // Первая проверка сразу, следующие в :00, :05 и далее независимо от минуты запуска.
+  async function sendReminders() {
+    try {
+      await sendPracticeReminders();
+    } catch (error) {
+      console.error("Напоминания о практиках не отправлены", error);
+    } finally {
+      setTimeout(sendReminders, nextReminderDelay(Date.now())).unref();
+    }
+  }
   setInterval(sendPhrases, PHRASE_CHECK_MS).unref();
-  setInterval(sendReminders, PHRASE_CHECK_MS).unref();
   void sendPhrases();
   void sendReminders();
 }

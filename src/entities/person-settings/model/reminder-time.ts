@@ -1,5 +1,11 @@
 import { localDay, localHour } from "@/entities/daily-phrase/model/zoned-time";
 
+/** Ближайшая пятиминутная граница по часам, включая начало каждого часа. */
+export function nextReminderDelay(nowMs: number): number {
+  const interval = 5 * 60 * 1000;
+  return interval - (nowMs % interval);
+}
+
 /**
  * Напоминание уходит только в тот час по часам телефона, на который оно назначено.
  * Если этот час уже прошёл, днём и вечером оно не досылается.
