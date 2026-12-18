@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { saveMyBirthDate } from "@/entities/birth-reading/server";
 import { updateMySettings } from "@/entities/person-settings/server";
 import { saveMyTypeTest } from "@/entities/type-test-attempt/server";
-import { db, programStart, navigatorRead } from "@/shared/db";
+import { db, programStart, navigatorRead, strengthPlan, strengthMeditation, strengthQuality, strengthExcerpt } from "@/shared/db";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
 import { readProgramAudio, saveProgramAudio } from "./practice-audio.server";
@@ -34,7 +34,7 @@ import { programFromWeek } from "../model/offline-week";
 import { offlineWeek } from "./my-program.server";
 import { enterProgram, visitDays } from "./program-visits.server";
 import { saveStrengthPlan } from "./strength.server";
-import { emptyMeditation } from "../model/strength";
+import { emptyStrengthWeek } from "../model/strength";
 
 async function visitThrough(userId: string, last: number) {
   for (let n = 1; n <= last; n++) await enterProgram(userId, day(n).toISOString().slice(0, 10));
@@ -113,10 +113,10 @@ describe("Наполнение программы", () => {
 
   it("медитация на Силу начинает с первого отрывка в назначенный день, сохраняя все материалы", async () => {
     const existing = await savePractice(manager, { title: "Медитация на качество силы", frequency: "weekly", alternation: "first", opensOnDay: 8 });
-    const meditation = emptyMeditation();
+    const meditation = emptyStrengthWeek();
     meditation.qualities.t1 = "Согласованность";
-    meditation.excerpts[0] = { title: "Начало", body: "Первый текст" };
-    const plan = { instructions: "Задание", meditations: [meditation] };
+    meditation.excerpt = { title: "Начало", body: "Первый текст" };
+    const plan = { instructions: "Задание", weeks: [meditation] };
     const { revision } = await saveStrengthPlan(manager, { ...plan, revision: null });
     const [practice] = await listPracticesForStaff(manager);
     expect(practice).toMatchObject({ id: existing.id, title: "Медитация на качество персональной силы" });
@@ -129,58 +129,86 @@ describe("Наполнение программы", () => {
     await visitThrough(anna, 7);
     expect((await getMyProgram(anna, day(7))).weekly.map((item) => item.body)).toEqual(["Стихия"]);
     expect((await getMyProgram(anna, day(8))).weekly).toMatchObject([
-      { title: "Медитация на качество персональной силы", body: "Задание", strength: { quality: "Согласованность", excerpt: meditation.excerpts[0] } },
+      { title: "Медитация на качество персональной силы", body: "Задание", strength: { quality: "Согласованность", excerpt: meditation.excerpt } },
     ]);
   });
 
-  it("общий отрывок меняется через семь посещений, качество меняется через четыре недели", async () => {
-    const first = emptyMeditation();
+  it("качество и общий отрывок меняются вместе через семь посещений", async () => {
+    const first = emptyStrengthWeek();
     first.qualities = { t1: "Согласованность", t2: "Тактичность" };
-    first.excerpts[0] = { title: "Начало", body: "Первый текст" };
-    first.excerpts[1] = { title: "Продолжение", body: "Второй текст" };
-    const second = emptyMeditation();
-    second.qualities = { t1: "Другое качество" };
-    const plan = { revision: null, instructions: "Общее задание", meditations: [first, second] };
+    first.excerpt = { title: "Начало", body: "Первый текст" };
+    const second = emptyStrengthWeek();
+    second.qualities = { t1: "Другое качество", t2: "Усердие" };
+    second.excerpt = { title: "Продолжение", body: "Второй текст" };
+    const plan = { revision: null, instructions: "Общее задание", weeks: [first, second] };
     await expect(saveStrengthPlan(anna, plan)).rejects.toThrow("сотрудникам");
     const { revision } = await saveStrengthPlan(manager, plan);
     await expect(saveStrengthPlan(manager, plan)).rejects.toThrow("уже изменены");
     const [practice] = await listPracticesForStaff(manager);
     expect(practice.strength?.revision).toBe(revision);
-    expect(practice.strength?.meditations).toHaveLength(2);
+    expect(practice.strength?.weeks).toHaveLength(2);
     const vera = await createPerson("Вера");
     await saveMyTypeTest(vera, { group1: "В", group2: "2" });
     for (const id of [anna, vera]) await visitThrough(id, 8);
     const [current] = (await getMyProgram(anna, day(8))).weekly;
-    expect(current.strength).toEqual({ quality: "Согласованность", excerpt: first.excerpts[0] });
+    expect(current.strength).toEqual({ quality: "Согласованность", excerpt: first.excerpt });
     expect(current.body).toBe(plan.instructions);
     expect(current.meditationWeeks).toBeUndefined();
     expect((await getMyProgram(vera, day(8))).weekly[0].strength)
-      .toEqual({ quality: "Тактичность", excerpt: first.excerpts[0] });
-    expect((await getMyProgram(vera, day(30))).weekly[0].strength?.excerpt).toEqual(first.excerpts[0]);
+      .toEqual({ quality: "Тактичность", excerpt: first.excerpt });
+    expect((await getMyProgram(vera, day(30))).weekly[0].strength?.excerpt).toEqual(first.excerpt);
     await visitThrough(anna, 15);
     expect((await getMyProgram(anna, day(15))).weekly[0].strength)
-      .toEqual({ quality: "Согласованность", excerpt: first.excerpts[1] });
-    await visitThrough(anna, 35);
-    expect((await getMyProgram(anna, day(35))).weekly[0].strength).toEqual({ quality: "Согласованность" });
-    expect((await getMyProgram(anna, day(36))).weekly[0].strength?.quality).toBe("Другое качество");
+      .toEqual({ quality: "Другое качество", excerpt: second.excerpt });
+    const maria = await createPerson("Мария");
+    await saveMyTypeTest(maria, { group1: "В", group2: "2" });
+    await visitThrough(maria, 15);
+    expect((await getMyProgram(maria, day(15))).weekly[0].strength)
+      .toEqual({ quality: "Усердие", excerpt: second.excerpt });
+    await visitThrough(anna, 22);
+    expect((await getMyProgram(anna, day(22))).weekly[0].strength).toEqual(current.strength);
   });
 
-  it("сохраняет скрытый отрывок, пропускает заготовку и чередуется со слабой стихией", async () => {
-    const first = emptyMeditation();
-    first.weeks = 2;
-    first.qualities.t1 = "Согласованность";
-    first.excerpts[3] = { title: "Четвёртая", body: "Текст" };
-    await saveStrengthPlan(manager, { revision: null, instructions: "Задание", meditations: [first, emptyMeditation()] });
+  it("старые блоки раскрываются в независимые недели, скрытые отрывки сохраняются черновиками", async () => {
+    const { id } = await savePractice(manager, { title: "Медитация на качество силы", frequency: "weekly", alternation: "first", opensOnDay: 8 });
+    await db.insert(strengthPlan).values({ practiceId: id, instructions: "Задание" });
+    const [first, second] = await db.insert(strengthMeditation).values([
+      { practiceId: id, position: 1, weeks: 2 }, { practiceId: id, position: 2, weeks: 4 },
+    ]).returning();
+    await db.insert(strengthQuality).values([
+      { meditationId: first.id, typeId: "t1", quality: "Согласованность" },
+      { meditationId: second.id, typeId: "t1", quality: "Усердие" },
+    ]);
+    await db.insert(strengthExcerpt).values([
+      { meditationId: first.id, week: 1, title: "Первый", body: "Текст" },
+      { meditationId: first.id, week: 4, title: "Скрытый", body: "Черновик" },
+      { meditationId: second.id, week: 4, title: "Шестой", body: "Конец" },
+    ]);
     const [saved] = await listPracticesForStaff(manager);
-    expect(saved.strength?.meditations[0].excerpts[3]).toEqual(first.excerpts[3]);
+    const plan = saved.strength!;
+    expect(plan.weeks.map(w => w.qualities.t1)).toEqual([
+      "Согласованность", "Согласованность", "Усердие", "Усердие", "Усердие", "Усердие", undefined,
+    ]);
+    plan.weeks[1].qualities.t1 = "Тактичность";
+    await saveStrengthPlan(manager, plan);
+    const [updated] = await listPracticesForStaff(manager);
+    expect(updated.strength?.weeks).toEqual(plan.weeks);
+    expect(plan.weeks[0].qualities.t1).toBe("Согласованность");
+    expect(plan.weeks.map(w => w.excerpt.title)).toEqual(["Первый", "", "", "", "", "Шестой", "Скрытый"]);
+  });
+
+  it("пропускает заготовку и чередуется со слабой стихией", async () => {
+    const first = emptyStrengthWeek();
+    first.qualities.t1 = "Согласованность";
+    await saveStrengthPlan(manager, { revision: null, instructions: "Задание", weeks: [first, emptyStrengthWeek()] });
     await savePractice(manager, {
       title: "Медитация на слабую стихию", frequency: "weekly", opensOnDay: 8,
       alternation: "second", spanWeeks: 2, body: "Слабая стихия",
     });
     await visitThrough(anna, 22);
     expect((await getMyProgram(anna, day(22))).weekly.map((item) => item.body)).toEqual(["Слабая стихия"]);
-    await visitThrough(anna, 36);
-    expect((await getMyProgram(anna, day(36))).weekly.map((item) => item.strength?.quality)).toEqual(["Согласованность"]);
+    await visitThrough(anna, 29);
+    expect((await getMyProgram(anna, day(29))).weekly.map((item) => item.strength?.quality)).toEqual(["Согласованность"]);
   });
 
   it("предпросмотр до первого входа не начинает программу", async () => {

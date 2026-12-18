@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { getPersonTypes } from "@/entities/person-type";
-import { emptyMeditation, type StrengthPlan } from "@/entities/program";
+import { emptyStrengthWeek, type StrengthPlan } from "@/entities/program";
 import { request } from "@/shared/api/request";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -16,7 +16,7 @@ export function StrengthEditor({ initial, onSave }: {
   onSave: (plan: StrengthPlan) => void;
 }) {
   const [plan, setPlan] = useState<StrengthPlan>(() => initial ?? {
-    instructions: "", revision: null, meditations: [emptyMeditation(), emptyMeditation()],
+    instructions: "", revision: null, weeks: [emptyStrengthWeek(), emptyStrengthWeek()],
   });
   const [open, setOpen] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
@@ -32,7 +32,7 @@ export function StrengthEditor({ initial, onSave }: {
   async function save() {
     if (pending) return;
     if (!plan.instructions.trim()) {
-      setError("Заполните общее задание для всех медитаций.");
+      setError("Заполните общее задание для всех недель.");
       return;
     }
     setPending(true);
@@ -57,7 +57,7 @@ export function StrengthEditor({ initial, onSave }: {
     <div className="space-y-2">
       {error && <p role="alert" className="text-destructive">{error}</p>}
       <Button type="button" className="w-full" disabled={pending} onClick={save}>
-        {pending ? "Сохраняем…" : "Сохранить медитации"}
+        {pending ? "Сохраняем…" : "Сохранить недели"}
       </Button>
     </div>
   );
@@ -65,74 +65,50 @@ export function StrengthEditor({ initial, onSave }: {
   return (
     <fieldset disabled={pending} className="min-w-0 space-y-4 border-t p-4 text-sm">
       <details className="rounded-xl border p-3" open={!initial}>
-        <summary className="cursor-pointer font-medium">Общее задание для всех медитаций</summary>
+        <summary className="cursor-pointer font-medium">Общее задание для всех недель</summary>
         <Textarea className="mt-3" rows={5} aria-label="Общее задание" value={plan.instructions}
           onChange={(event) => change({ ...plan, instructions: event.target.value })} />
       </details>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Медитации</h3>
+        <h3 className="font-semibold">Недели</h3>
         <Button type="button" onClick={() => {
-          setOpen(plan.meditations.length);
-          change({ ...plan, meditations: [...plan.meditations, emptyMeditation()] });
-        }}>Добавить медитацию</Button>
+          setOpen(plan.weeks.length);
+          change({ ...plan, weeks: [...plan.weeks, emptyStrengthWeek()] });
+        }}>Добавить неделю</Button>
       </div>
-      {plan.meditations.map((item, index) => {
+      {plan.weeks.map((item, index) => {
         const expanded = open === index;
-        const excerpts = item.excerpts.slice(0, item.weeks);
-        const filled = excerpts.filter((entry) => entry.title.trim() && entry.body.trim()).length;
+        const filled = item.excerpt.title.trim() && item.excerpt.body.trim();
         const count = types.filter((type) => item.qualities[type.id]?.trim()).length;
         function update(values: Partial<typeof item>) {
-          const meditations = [...plan.meditations];
-          meditations[index] = { ...item, ...values };
-          change({ ...plan, meditations });
-        }
-        function editExcerpt(week: number, field: "title" | "body", value: string) {
-          const next = [...item.excerpts];
-          next[week] = { ...next[week], [field]: value };
-          update({ excerpts: next });
+          const weeks = [...plan.weeks];
+          weeks[index] = { ...item, ...values };
+          change({ ...plan, weeks });
         }
         return (
           <section key={index} className="rounded-xl border">
             <button type="button" aria-expanded={expanded} className="flex w-full items-center justify-between gap-3 p-3 text-left"
               onClick={() => setOpen(expanded ? null : index)}>
               <span>
-                <strong className="block text-base">Медитация {index + 1}</strong>
+                <strong className="block text-base">Неделя {index + 1}</strong>
                 <span className="text-xs text-muted-foreground">
-                  {item.weeks} недели · Отрывки {filled}/{item.weeks} · Качества {count}/{types.length}
+                  {filled ? "Отрывок заполнен" : "Нет отрывка"} · Качества {count}/{types.length}
                 </span>
               </span>
-              <span className="font-medium text-primary">{expanded ? "Свернуть" : "Заполнить"}</span>
+              <span className="font-medium text-primary">{expanded ? "Свернуть" : "Открыть"}</span>
             </button>
             {expanded && (
               <div className="space-y-5 border-t p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">Срок работы с качеством</span>
-                  <div className="flex flex-wrap gap-1">
-                    {[2, 3, 4].map((weeks) => (
-                      <Button type="button" key={weeks} aria-pressed={item.weeks === weeks}
-                        variant={item.weeks === weeks ? "default" : "outline"}
-                        onClick={() => update({ weeks })}>{weeks} недели</Button>
-                    ))}
-                  </div>
-                </div>
-                <fieldset className="min-w-0">
-                  <legend className="font-semibold">Отрывки из «Двух жизней»</legend>
-                  <p className="my-2 text-muted-foreground">Один отрывок на неделю для всех типов</p>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {excerpts.map((entry, week) => (
-                      <fieldset key={week} className="min-w-0 space-y-2 rounded-xl bg-muted/50 p-3">
-                        <legend className="float-left w-full font-medium">Неделя {week + 1}</legend>
-                        <label className="block">Заголовок
-                          <Input className="mt-1" value={entry.title}
-                            onChange={(event) => editExcerpt(week, "title", event.target.value)} />
-                        </label>
-                        <label className="block">Текст
-                          <Textarea className="mt-1 max-h-80" rows={5} value={entry.body}
-                            onChange={(event) => editExcerpt(week, "body", event.target.value)} />
-                        </label>
-                      </fieldset>
-                    ))}
-                  </div>
+                <fieldset className="grid min-w-0 gap-3">
+                  <legend className="mb-3 font-semibold">Отрывок из «Двух жизней»</legend>
+                  <label className="block min-w-0">Заголовок
+                    <Input className="mt-1" value={item.excerpt.title}
+                      onChange={(event) => update({ excerpt: { ...item.excerpt, title: event.target.value } })} />
+                  </label>
+                  <label className="block min-w-0">Текст
+                    <Textarea className="mt-1 max-h-80" rows={5} value={item.excerpt.body}
+                      onChange={(event) => update({ excerpt: { ...item.excerpt, body: event.target.value } })} />
+                  </label>
                 </fieldset>
                 <fieldset className="grid min-w-0 gap-3 md:grid-cols-2">
                   <legend className="mb-3 font-semibold">Качества по типам</legend>
@@ -149,7 +125,7 @@ export function StrengthEditor({ initial, onSave }: {
           </section>
         );
       })}
-      {saved && <p role="status">Медитации сохранены</p>}
+      {saved && <p role="status">Недели сохранены</p>}
       {open === null && saveButton}
     </fieldset>
   );

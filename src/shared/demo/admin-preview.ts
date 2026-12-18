@@ -3,7 +3,7 @@
 import { accessStatsMonths } from "@/entities/access/model/months";
 import { getElementGuide, getElements, type ElementId } from "@/entities/element";
 import { getPersonType } from "@/entities/person-type";
-import { emptyMeditation, strengthTitle } from "@/entities/program/model/strength";
+import { emptyStrengthWeek, strengthTitle } from "@/entities/program/model/strength";
 import { demoProgram } from "@/entities/program/model/demo-program";
 
 const amounts = { "1": 2000, "3": 1000, "12": null };
@@ -67,7 +67,7 @@ export const previewCalendar = {
 export function previewSectionPractices() {
   const program = demoProgram();
   const meditation = program.weekly.find((item) => item.title === strengthTitle);
-  const first = emptyMeditation();
+  const first = emptyStrengthWeek();
   first.qualities.t1 = meditation?.strength?.quality ?? "";
   const awareness = program.awareness[0];
   return [
@@ -76,7 +76,7 @@ export function previewSectionPractices() {
       opensOnDay: 8,
       title: strengthTitle,
       frequency: "weekly" as const,
-      strength: { revision: null, instructions: meditation?.body ?? "", meditations: [first, emptyMeditation()] },
+      strength: { revision: null, instructions: meditation?.body ?? "", weeks: [first, emptyStrengthWeek()] },
       variants: [],
     },
     {

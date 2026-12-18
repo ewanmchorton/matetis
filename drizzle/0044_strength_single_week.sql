@@ -1,0 +1,2 @@
+ALTER TABLE "strength_meditation" DROP CONSTRAINT "strength_meditation_weeks";--> statement-breakpoint
+ALTER TABLE "strength_meditation" ADD CONSTRAINT "strength_meditation_weeks" CHECK ("strength_meditation"."weeks" between 1 and 4);

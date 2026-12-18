@@ -4,22 +4,17 @@ export const legacyStrengthTitle = "Медитация на качество С�
 
 export type StrengthExcerpt = { title: string; body: string };
 
-export type StrengthMeditation = {
-  weeks: number;
+export type StrengthWeek = {
   qualities: Record<string, string>;
-  excerpts: StrengthExcerpt[];
+  excerpt: StrengthExcerpt;
 };
 
 export type StrengthPlan = {
   revision: string | null;
   instructions: string;
-  meditations: StrengthMeditation[];
+  weeks: StrengthWeek[];
 };
 
-export function emptyMeditation(): StrengthMeditation {
-  return {
-    weeks: 4,
-    qualities: {},
-    excerpts: Array.from({ length: 4 }, () => ({ title: "", body: "" })),
-  };
+export function emptyStrengthWeek(): StrengthWeek {
+  return { qualities: {}, excerpt: { title: "", body: "" } };
 }

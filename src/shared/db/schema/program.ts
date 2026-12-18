@@ -307,7 +307,7 @@ export const strengthMeditation = pgTable("strength_meditation", {
   weeks: smallint("weeks").notNull(),
 }, (table) => [
   unique("strength_meditation_position").on(table.practiceId, table.position),
-  check("strength_meditation_weeks", sql`${table.weeks} between 2 and 4`),
+  check("strength_meditation_weeks", sql`${table.weeks} between 1 and 4`),
 ]);
 
 export const strengthQuality = pgTable("strength_quality", {

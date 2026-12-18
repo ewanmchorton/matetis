@@ -227,7 +227,7 @@ type Step = {
   item: Practice;
   variant: PracticeVariant | null;
   span: number | null;
-  meditation?: { quality: string; excerpts: StrengthExcerpt[] };
+  meditation?: { quality: string; excerpt: StrengthExcerpt };
 };
 
 function gcd(a: number, b: number): number {
@@ -256,10 +256,11 @@ function contentsOf(item: Practice, person: Person): Step[] {
   if (item.strength) {
     const typeId = person.typeId;
     if (!typeId) return [];
-    return item.strength.meditations.flatMap(({ qualities, weeks, excerpts }) => {
-      const quality = qualities[typeId];
-      return quality ? [{ item, variant: null, span: weeks, meditation: { quality, excerpts } }] : [];
-    });
+    // Пустые заготовки пропускаем. У всех типов один и тот же номер отрывка.
+    return item.strength.weeks.filter(({ qualities }) => Object.values(qualities).some(Boolean))
+      .map(({ qualities, excerpt }) => ({
+        item, variant: null, span: 1, meditation: { quality: qualities[typeId], excerpt },
+      }));
   }
   const step = (variant: PracticeVariant | null): Step => ({
     item,
@@ -276,7 +277,7 @@ function contentsOf(item: Practice, person: Person): Step[] {
 /**
  * Ключ пары, где на экране только одна практика.
  * Медитации чередуются: качество силы, потом слабая стихия, потом снова качество силы.
- * Сколько недель держится каждая – число в админке. Пустое число – эта медитация на всю стихию, дальше очередь не идёт.
+ * Качество меняется по неделям, срок слабой стихии задаётся в админке. Пустое число – эта медитация на всю стихию, дальше очередь не идёт.
  * Осознания не сменяют друг друга: каждое видно со своего дня.
  */
 function rotationKey(item: Practice): string | null {
@@ -310,7 +311,8 @@ function activeInGroups(practices: Practice[], person: Person, programDay: numbe
     const position = chainPosition(steps.map((step) => step.span), since);
     const { item, variant, meditation } = steps[position.index];
     if (meditation) {
-      const current = meditation.excerpts[position.into];
+      if (!meditation.quality) continue;
+      const current = meditation.excerpt;
       const excerpt = current?.title && current.body ? current : undefined;
       active.set(key, { item, variant, strength: { quality: meditation.quality, excerpt } });
     } else {
