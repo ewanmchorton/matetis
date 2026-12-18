@@ -3,11 +3,14 @@ import type { ElementId } from "@/entities/element";
 
 import { stageNames, type CompanionStage } from "./stage";
 
+export type CompanionText = { title: string; text: string };
+export type CompanionEntry = CompanionText & { element: ElementId; stage: CompanionStage };
+
 /** Какой экран спутника показать поверх программы. */
 export type CompanionScreen =
-  | { kind: "transition"; from: CompanionStage; to: TransitionStage }
+  | { kind: "transition"; from: CompanionStage; to: TransitionStage; copy?: CompanionText }
   | { kind: "intro" }
-  | { kind: "new-period"; elementId: ElementId };
+  | { kind: "new-period"; elementId: ElementId; copy?: CompanionText };
 
 export type TransitionStage = Exclude<CompanionStage, 1>;
 
@@ -37,6 +40,11 @@ export const newPeriodText = {
   title: "Новый виток вашего пути",
   text: "Гармония снова в Пробуждении. Начинаем новый цикл вместе.",
 };
+
+export function defaultCompanionText(stage: CompanionStage): CompanionText {
+  const { title, text } = stage === 1 ? newPeriodText : transitionText(stage);
+  return { title, text };
+}
 
 /** Фоны превращения сменяют друг друга от состояния к состоянию. */
 const transitionBackgrounds = ["07_transition_curtains", "07_transition_steps", "07_transition_path"] as const;

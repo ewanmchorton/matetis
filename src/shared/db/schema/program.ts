@@ -277,6 +277,22 @@ export const companionSeen = pgTable(
   ],
 );
 
+/** Тексты экранов спутника, изменённые в админке. Первый экран – «Новая стихия». */
+export const companionText = pgTable(
+  "companion_text",
+  {
+    element: text("element").notNull(),
+    stage: smallint("stage").notNull(),
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.element, table.stage] }),
+    check("companion_text_element", sql`${table.element} in ('wood', 'fire', 'earth', 'metal', 'water')`),
+    check("companion_text_stage", sql`${table.stage} between 1 and 6`),
+  ],
+);
+
 /**
  * Видео раздела «Библиотека»: приветственное (welcome) и по каждой стихии (wood, fire, earth, metal, water).
  * Ссылка на YouTube и текст под видео.

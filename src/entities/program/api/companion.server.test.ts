@@ -5,6 +5,7 @@ import { db, navigatorRead, practiceMark, programStart } from "@/shared/db";
 
 import { clearDatabase, createPerson } from "../../../../tests/people";
 import { getCompanionStages, getMyCompanion, markMyCompanionSeen } from "./companion.server";
+import { getCompanionText, listCompanionTexts, saveCompanionText } from "./companion-text.server";
 import { enterProgram } from "./program-visits.server";
 import { savePractice } from "./program-content.server";
 
@@ -13,6 +14,7 @@ const now = new Date("2026-11-10T12:00:00+03:00");
 
 let anna: string;
 let smile: string;
+let manager: string;
 
 async function mark(...days: string[]) {
   await db.insert(practiceMark).values(days.map((day) => ({ userId: anna, practiceId: smile, day })));
@@ -20,9 +22,52 @@ async function mark(...days: string[]) {
 
 beforeEach(async () => {
   await clearDatabase();
-  const manager = await createPerson("Мария", "content_manager");
+  manager = await createPerson("Мария", "content_manager");
   anna = await createPerson("Анна");
   smile = (await savePractice(manager, { title: "Улыбка", frequency: "daily", daypart: "morning", position: 1 })).id;
+});
+
+describe("Тексты спутника", () => {
+  it("отдаёт 30 пар и сохраняет каждое состояние для каждой стихии отдельно", async () => {
+    const entries = await listCompanionTexts(manager);
+    expect(entries).toHaveLength(30);
+    expect(new Set(entries.map(({ element, stage }) => element + stage)).size).toBe(30);
+    const changed = entries.map((entry) => ({
+      ...entry, title: `Стихия ${entry.element}`, text: `Состояние ${entry.stage}`,
+    }));
+    for (const entry of changed) await saveCompanionText(manager, entry);
+    const admin = await createPerson("Иван", "admin");
+    expect(await listCompanionTexts(admin)).toEqual(changed);
+    await saveCompanionText(admin, entries[0]);
+    expect(await getCompanionText(entries[0].element, entries[0].stage)).toBeUndefined();
+    expect(await listCompanionTexts(manager)).toEqual([entries[0], ...changed.slice(1)]);
+  });
+
+  it("на экранах новой стихии и превращения использует тексты активной стихии", async () => {
+    await db.insert(programStart).values({ userId: anna, startedOn: "2026-10-01" });
+    await mark("2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-09", "2026-11-10");
+    const first = { title: "Новый цикл", text: "Приходит Металл" };
+    const second = { title: "Раскрытие", text: "Вы меняетесь" };
+    await saveCompanionText(manager, { element: "metal", stage: 1, ...first });
+    await saveCompanionText(manager, { element: "metal", stage: 2, ...second });
+    await saveCompanionText(manager, { element: "water", stage: 2, ...first });
+    expect((await getMyCompanion(anna, now)).screen).toEqual({ kind: "new-period", elementId: "metal", copy: first });
+    await markMyCompanionSeen(anna, now);
+    expect((await getMyCompanion(anna, now)).screen).toEqual({ kind: "transition", from: 1, to: 2, copy: second });
+    await markMyCompanionSeen(anna, now);
+    await saveCompanionText(manager, { element: "metal", stage: 2, ...first });
+    expect((await getMyCompanion(anna, now)).screen).toBeNull();
+  });
+
+  it("не даёт участникам менять тексты и отклоняет некорректные поля", async () => {
+    const entry = { element: "fire", stage: 6, title: "Огонь", text: "Пробуждение" };
+    await expect(listCompanionTexts(anna)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(saveCompanionText(anna, entry)).rejects.toMatchObject({ code: "forbidden" });
+    for (const fields of [{ element: "ice" }, { stage: 7 }, { stage: 1.5 }, { title: " " }, { text: null }]) {
+      await expect(saveCompanionText(manager, { ...entry, ...fields })).rejects.toThrow();
+    }
+    expect(await getCompanionText("fire", 6)).toBeUndefined();
+  });
 });
 
 describe("Спутник", () => {

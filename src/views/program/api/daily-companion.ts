@@ -15,8 +15,15 @@ export function rememberCompanion(program: Day, screen: CompanionScreen | null) 
 // тоже сохраняем. Непросмотренный экран остаётся до подтверждения «Дальше».
 export async function dailyCompanion(program: Day, signal?: AbortSignal) {
   const saved = readSnapshot<Saved>(program.userId, "companion");
-  if (saved?.day === program.today && saved.element === program.season.elementId) return saved.screen;
-  const { screen } = await request<{ screen: CompanionScreen | null }>("/api/program/companion", { signal });
-  if (!signal?.aborted) rememberCompanion(program, screen);
-  return screen;
+  const current = saved?.day === program.today && saved.element === program.season.elementId;
+  if (current && (!saved.screen || saved.screen.kind === "intro")) return saved.screen;
+  // Пока экран не подтверждён, его текст мог измениться в админке.
+  try {
+    const { screen } = await request<{ screen: CompanionScreen | null }>("/api/program/companion", { signal });
+    if (!signal?.aborted) rememberCompanion(program, screen);
+    return screen;
+  } catch (error) {
+    if (current && !signal?.aborted && error instanceof TypeError) return saved.screen;
+    throw error;
+  }
 }

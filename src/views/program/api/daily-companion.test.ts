@@ -42,6 +42,15 @@ it("оставляет знакомство до подтверждения и �
   expect(request).toHaveBeenCalledTimes(2);
 });
 
+it("обновляет текст ожидающего экрана, без сети оставляет последнюю версию", async () => {
+  const screen = { kind: "new-period", elementId: "water" } as const;
+  rememberCompanion(day, screen);
+  const updated = { ...screen, copy: { title: "Зима", text: "Время Воды" } };
+  vi.mocked(request).mockResolvedValueOnce({ screen: updated }).mockRejectedValueOnce(new TypeError("offline"));
+  expect(await dailyCompanion(day)).toEqual(updated);
+  expect(await dailyCompanion(day)).toEqual(updated);
+});
+
 it("не сохраняет ошибку и отменённый ответ как успешную проверку", async () => {
   vi.mocked(request).mockRejectedValueOnce(new Error("offline"));
   await expect(dailyCompanion(day)).rejects.toThrow("offline");

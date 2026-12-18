@@ -14,6 +14,7 @@ import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
 import { Label } from "@/shared/ui/label";
 import { Textarea } from "@/shared/ui/textarea";
+import { CompanionEditor } from "./companion-editor";
 import { StrengthEditor } from "./strength-editor";
 
 type GroupBy = "type" | "weak" | "season";
@@ -463,6 +464,7 @@ export function PracticeSections({ frequency }: { frequency: Frequency }) {
           </section>
         );
       })}
+      {frequency === "weekly" && !isStaticPrototype && <CompanionEditor />}
     </div>
   );
 }

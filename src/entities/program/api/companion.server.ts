@@ -12,6 +12,7 @@ import { getCurrentSeasonPeriod, type SeasonPeriod } from "@/entities/element/se
 import { companionSeen, db, navigatorRead, practiceMark, programStart } from "@/shared/db";
 
 import { companionProgress } from "../model/companion-progress";
+import { getCompanionText } from "./companion-text.server";
 import { visitDays, visitNumber } from "./program-visits.server";
 import { weekStart } from "../model/program-day";
 import { personFor, todayFor, visiblePractices } from "./my-program.server";
@@ -135,14 +136,17 @@ export async function getMyCompanion(userId: string, now = new Date()): Promise<
     seenStage(userId, period),
   ]);
   if (seen === null && startedOn && startedOn < period.firstDay) {
-    return { stage, screen: { kind: "new-period", elementId: period.elementId } };
+    const copy = await getCompanionText(period.elementId, 1);
+    return { stage, screen: { kind: "new-period", elementId: period.elementId, copy } };
   }
   if (seen === null && start) {
     const today = await todayFor(userId, now);
     return { stage, screen: visitNumber(start, await visitDays(userId, today), today) >= 2 ? { kind: "intro" } : null };
   }
   const from = (seen ?? 1) as CompanionStage;
-  return { stage, screen: stage > from ? { kind: "transition", from, to: stage as TransitionStage } : null };
+  if (stage <= from) return { stage, screen: null };
+  const copy = await getCompanionText(period.elementId, stage);
+  return { stage, screen: { kind: "transition", from, to: stage as TransitionStage, copy } };
 }
 
 /** Человек нажал «Дальше» на экране спутника: этот экран больше не показываем. */

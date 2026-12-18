@@ -24,10 +24,10 @@ export function CompanionScreen({ screen, onNext }: { screen: Screen; onNext: ()
   const transition = screen.kind === "transition" ? screen : null;
   const text =
     screen.kind === "transition"
-      ? transitionText(screen.to)
+      ? { ...transitionText(screen.to), ...screen.copy }
       : screen.kind === "intro"
         ? introText
-        : { ...newPeriodText, caption: `Стихия ${getElement(screen.elementId).name}` };
+        : { ...(screen.copy ?? newPeriodText), caption: `Стихия ${getElement(screen.elementId).name}` };
 
   // Поверх всего экрана, включая нижнее меню: каркас экрана – отдельный слой, из него окно не выйдет.
   return createPortal(
@@ -70,7 +70,7 @@ export function CompanionScreen({ screen, onNext }: { screen: Screen; onNext: ()
             </div>
           }
           title={<span className="companion-reveal">{typograph(text.title)}</span>}
-          subtitle={<span className="companion-reveal block text-balance">{typograph(text.text)}</span>}
+          subtitle={<span className="companion-reveal block whitespace-pre-line text-balance">{typograph(text.text)}</span>}
           actions={
             <Button size="cta" className="companion-reveal w-full" onClick={onNext}>
               Дальше
