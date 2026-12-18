@@ -9,6 +9,7 @@ import { awarenessPreview, opensPracticeScreen, programAudioSrc } from "@/entiti
 import type { MyProgram, ProgramPractice } from "@/entities/program/server";
 import { PhrasePrompt } from "@/features/phrase-notifications";
 import { routes } from "@/shared/config/routes";
+import { useIsClient } from "@/shared/lib/use-is-client";
 import { typograph } from "@/shared/lib/typograph";
 import { Button } from "@/shared/ui/button";
 import { GlassCard } from "@/shared/ui/glass-card";
@@ -36,7 +37,10 @@ function longDate(day: string) {
 const weeksFormat = new Intl.NumberFormat("ru", { style: "unit", unit: "week", unitDisplay: "long" });
 
 function seasonalPracticeMeta(practice: ProgramPractice) {
-  if (practice.strength) return "В течение недели";
+  if (practice.strength) {
+    const count = practice.strengthDays?.length ?? (practice.doneOn ? 1 : 0);
+    return ["3 раза в неделю", "Вернитесь ещё дважды", "Вернитесь ещё раз"][count] ?? "Возвращайтесь по отклику";
+  }
   if (practice.meditationWeeks === undefined) return "Раз в неделю";
   return practice.meditationWeeks === null ? "На всю стихию" : weeksFormat.format(practice.meditationWeeks);
 }
@@ -51,7 +55,7 @@ function practiceMeta(practice: ProgramPractice) {
  * Заголовок как в макете 04_01: «Доброе утро, Ваня». По часам телефона:
  * 3–12 – утро, 12–17 – день, 17–23 – вечер, 23–3 – ночь.
  */
-function greeting(name: string, hour = new Date().getHours()) {
+function greeting(name: string, hour: number) {
   const words =
     hour >= 3 && hour < 12
       ? "Доброе утро"
@@ -143,7 +147,9 @@ function NavigatorCard({ navigator }: { navigator: NonNullable<MyProgram["naviga
 // При переходе с конца длинной программы на короткую карточку iOS сбрасывает
 // прокрутку документа и перестраивает закреплённые слои. Прокручиваем только список.
 // Переносим отступ от меню из рамки вкладок внутрь прокручиваемой области.
-export function ProgramPage(props: { initialProgram?: MyProgram | null }) {
+type ProgramPageProps = { initialProgram?: MyProgram | null; initialHour?: number | null };
+
+export function ProgramPage(props: ProgramPageProps) {
   return (
     <div data-program-scroll className="h-dvh flex-none overflow-y-auto -mb-[calc(var(--nav-inset)+var(--nav-height))] pb-[calc(var(--nav-inset)+var(--nav-height))]">
       <ProgramContent {...props} />
@@ -151,7 +157,9 @@ export function ProgramPage(props: { initialProgram?: MyProgram | null }) {
   );
 }
 
-function ProgramContent({ initialProgram = null }: { initialProgram?: MyProgram | null }) {
+function ProgramContent({ initialProgram = null, initialHour = null }: ProgramPageProps) {
+  // При первом рендере повторяем час из HTML, даже если за время загрузки уже наступил полдень.
+  const hour = useIsClient() ? new Date().getHours() : initialHour;
   const {
     state, actionError, companionScreen, markCompanionSeen, setDone,
     markElementVideoSeen, markWelcomeVideoSeen,
@@ -240,7 +248,9 @@ function ProgramContent({ initialProgram = null }: { initialProgram?: MyProgram 
                     meta={seasonalPracticeMeta(practice)}
                     href={opensPracticeScreen(practice) ? `${routes.practice}/${practice.id}` : undefined}
                     done={Boolean(practice.doneOn)}
-                    onDone={(done) => void setDone([practice.id], done)}
+                    onDone={practice.strength && practice.doneOn && practice.doneOn !== program.today
+                      ? undefined
+                      : (done) => void setDone([practice.id], done)}
                   />
                 ))}
               </GlassCard>
@@ -301,7 +311,7 @@ function ProgramContent({ initialProgram = null }: { initialProgram?: MyProgram 
       localBackground
       background="04_earth_01_program"
       imageSrc={program?.backgrounds.main}
-      title={program ? greeting(program.person.name) : "Программа"}
+      title={program && hour !== null ? greeting(program.person.name, hour) : "Программа"}
       subtitle={
         program && element ? [
           <span key="type" className="inline-flex flex-wrap items-center gap-2">

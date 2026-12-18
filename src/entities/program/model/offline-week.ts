@@ -1,4 +1,5 @@
 import type { MyProgram, NavigatorToday } from "../api/my-program.server";
+import { strengthProgress } from "./strength";
 import { weekDays } from "./program-day";
 
 export type DailyPractices = Pick<MyProgram, "morning" | "evening" | "weekly" | "awareness">;
@@ -31,9 +32,14 @@ export function programFromWeek(pack: OfflineWeek, today: string, visits: string
   const week = days.map(date => ({
     day: date, done: completed.has(date) || base.week.some(item => item.day === date && item.done),
   }));
-  const weekly = practices.weekly.map(item => ({
-    ...item, doneOn: base.weekly.find(old => old.id === item.id && old.doneOn && days.includes(old.doneOn))?.doneOn ?? null,
-  }));
+  const weekly = practices.weekly.map(item => {
+    const old = base.weekly.find(previous => previous.id === item.id);
+    if (item.strength) {
+      const dates = old?.strengthDays ?? (old?.doneOn ? [old.doneOn] : []);
+      return { ...item, ...strengthProgress(today, dates.filter(date => days.includes(date))) };
+    }
+    return { ...item, doneOn: old?.doneOn && days.includes(old.doneOn) ? old.doneOn : null };
+  });
   return {
     ...base,
     ...(today === base.today ? {} : { ...practices, weekly }),

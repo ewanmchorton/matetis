@@ -26,7 +26,7 @@ import {
 import { AppError } from "@/shared/lib/app-error";
 
 import { hasPracticeContent } from "../model/has-practice-content";
-import { strengthTitle, type StrengthExcerpt } from "../model/strength";
+import { strengthProgress, strengthTitle, type StrengthExcerpt } from "../model/strength";
 import {
   chainPosition,
   navigatorDay,
@@ -360,6 +360,7 @@ export async function practicesVisibleTo(userId: string, now = new Date()): Prom
 
 export type ProgramPractice = {
   strength?: VisiblePractice["strength"];
+  strengthDays?: string[];
   id: string;
   /** Какой вариант текста видит человек. null – текст самой практики. */
   variantId: string | null;
@@ -497,7 +498,7 @@ export async function getMyNavigator(userId: string, now = new Date()) {
 
 /**
  * Отметить практику выполненной сегодня или снять отметку.
- * Ежедневная – одна отметка в день, еженедельная – одна в неделю. Закрытую практику отметить нельзя.
+ * Ежедневная и медитация на качество – одна отметка в день, еженедельная – одна в неделю. Закрытую практику отметить нельзя.
  */
 export async function setPracticeDone(userId: string, practiceId: unknown, done: boolean, now = new Date()) {
   if (typeof practiceId !== "string") throw new AppError("not_found", "Практика не найдена");
@@ -511,7 +512,7 @@ export async function setPracticeDone(userId: string, practiceId: unknown, done:
   const item = visible.find((entry) => entry.item.id === practiceId)?.item;
   if (!item) throw new AppError("not_found", "Практика не найдена");
 
-  const days = item.frequency === "weekly" ? weekDays(today) : [today];
+  const days = item.frequency === "weekly" && !item.strength ? weekDays(today) : [today];
   const period = and(
     eq(practiceMark.userId, userId),
     eq(practiceMark.practiceId, practiceId),
@@ -613,9 +614,9 @@ function dailyPractices(open: VisiblePractice[], today: string, marks: { practic
     audioVersion: item.frequency === "daily" ? item.audioPath ?? undefined : undefined,
     videoUrl: strength ? null : (variant ?? item).videoUrl,
     weakElement: variant?.weakElement ?? null,
-    doneOn:
-      marks.find((mark) => mark.practiceId === item.id && (item.frequency === "weekly" || mark.day === today))?.day ??
-      null,
+    ...(strength
+      ? strengthProgress(today, marks.filter(mark => mark.practiceId === item.id).map(mark => mark.day))
+      : { doneOn: marks.find(mark => mark.practiceId === item.id && (item.frequency === "weekly" || mark.day === today))?.day ?? null }),
   });
   return {
     morning: open.filter(({ item }) => item.daypart === "morning").map(view),

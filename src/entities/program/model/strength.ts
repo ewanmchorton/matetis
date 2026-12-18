@@ -18,3 +18,10 @@ export type StrengthPlan = {
 export function emptyStrengthWeek(): StrengthWeek {
   return { qualities: {}, excerpt: { title: "", body: "" } };
 }
+
+/** До третьего дня галочка действует только сегодня, затем до воскресенья включительно. */
+export function strengthProgress(today: string, dates: string[]) {
+  const strengthDays = [...new Set(dates.filter(day => day <= today))].sort();
+  const last = strengthDays.at(-1);
+  return { strengthDays, doneOn: last && (last === today || strengthDays.length >= 3) ? last : null };
+}

@@ -1,3 +1,4 @@
+import { strengthProgress } from "../model/strength";
 import { request } from "@/shared/api/request";
 import { toDateKey } from "@/shared/lib/date";
 import { offlineMember, snapshotOwnerKey } from "@/shared/lib/member-snapshots";
@@ -69,10 +70,19 @@ export async function sendOrQueueMark(change: Exclude<Change, { kind: "visit" }>
   }
 }
 
-export function applyMarks(program: MyProgram, items: Pending[]) {
+export function applyMarks(program: MyProgram, items: (Change & { day: string })[]) {
   const days = new Set(program.week.map(row => row.day));
   const marks = items.filter(item => days.has(item.day));
   const map = (list: MyProgram["morning"], weekly = false) => list.map(practice => {
+    if (practice.strength) {
+      const dates = new Set(practice.strengthDays ?? (practice.doneOn ? [practice.doneOn] : []));
+      for (const item of marks) {
+        if (item.kind !== "practice" || item.id !== practice.id) continue;
+        if (item.done) dates.add(item.day);
+        else dates.delete(item.day);
+      }
+      return { ...practice, ...strengthProgress(program.today, [...dates]) };
+    }
     let doneOn = practice.doneOn;
     for (const item of marks) {
       if (item.kind !== "practice" || practice.id !== item.id || (!weekly && item.day !== program.today)) continue;

@@ -1,4 +1,4 @@
-export { DEFAULT_TIME_ZONE, localDay, localHourToMoment } from "./model/zoned-time";
+export { DEFAULT_TIME_ZONE, localDay, localHour, localHourToMoment } from "./model/zoned-time";
 
 /** Фраза дня, как её получает админка (GET /api/admin/phrases). */
 export type DailyPhraseDto = {

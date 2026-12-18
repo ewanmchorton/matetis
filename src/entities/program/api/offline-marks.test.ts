@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { clearMemberSnapshots, confirmOfflineAccess, offlineMember, openMemberSnapshots, snapshotOwnerKey } from "@/shared/lib/member-snapshots";
 import { demoProgram } from "../model/demo-program";
-import { sendOrQueueMark, pendingMarks, reconcileProgram, saveOfflineMarks, syncOfflineMarks, weekKey } from "./offline-marks";
+import { applyMarks, sendOrQueueMark, pendingMarks, reconcileProgram, saveOfflineMarks, syncOfflineMarks, weekKey } from "./offline-marks";
 
 const base = demoProgram();
 const mark = { kind: "practice", id: base.morning[0].id, done: true } as const;
@@ -147,4 +147,16 @@ it("старая отметка не закрашивает другое зад�
   await syncOfflineMarks();
   expect(post).toHaveBeenCalledTimes(2);
   expect(pendingMarks(base.userId)).toHaveLength(0);
+});
+
+it("без сети повторная синхронизация не удваивает дни медитации", () => {
+  const program = demoProgram(new Date("2026-12-18T12:00:00Z"));
+  const id = program.weekly[0].id;
+  const changes = program.week.slice(0, 3).map(({ day }) => ({ kind: "practice" as const, id, day, done: true }));
+  const two = applyMarks(program, changes.slice(0, 2));
+  expect(two.weekly[0].doneOn).toBeNull();
+  const three = applyMarks(two, changes);
+  expect(three.weekly[0].strengthDays).toHaveLength(3);
+  expect(three.weekly[0].doneOn).toBe(changes[2].day);
+  expect(applyMarks(three, [{ ...changes[2], done: false }]).weekly[0]).toEqual(two.weekly[0]);
 });

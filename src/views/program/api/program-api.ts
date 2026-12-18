@@ -1,5 +1,6 @@
 "use client";
 
+import { strengthProgress } from "@/entities/program/model/strength";
 import { applyMarks, pendingMarks, saveOfflineMarks, sendOrQueueMark } from "@/entities/program/api/offline-marks";
 
 import { useCallback, useEffect, useState } from "react";
@@ -159,15 +160,8 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
     setState((current) => {
       if (current.status !== "ready") return current;
       const program = current.program;
-      const mark = (list: MyProgram["morning"]) =>
-        list.map((item) => (practiceIds.includes(item.id) ? { ...item, doneOn: done ? program.today : null } : item));
-      const marked = { morning: mark(program.morning), evening: mark(program.evening), weekly: mark(program.weekly) };
-      // Буква дня закрашивается, если сегодня отмечена хоть одна практика или прочитан навигатор – как на сервере.
-      const todayDone =
-        [...marked.morning, ...marked.evening, ...marked.weekly].some((item) => item.doneOn === program.today) ||
-        Boolean(program.navigator?.read);
-      const week = program.week.map((day) => (day.day === program.today ? { ...day, done: todayDone } : day));
-      return { status: "ready", program: { ...program, ...marked, week } };
+      const changes = practiceIds.map(id => ({ kind: "practice" as const, id, done, day: program.today }));
+      return { status: "ready", program: applyMarks(program, changes) };
     });
     return run(() =>
       Promise.all(
@@ -187,7 +181,9 @@ export function useMyProgram(initialProgram: MyProgram | null = null) {
   if (state.status === "ready" && pending.length) {
     const program = state.program;
     const mark = (list: MyProgram["morning"]) => list.map((item) =>
-      pending.includes(`done:${item.id}`) ? { ...item, doneOn: program.today } : item,
+      !pending.includes(`done:${item.id}`) ? item : item.strength
+        ? { ...item, ...strengthProgress(program.today, [...(item.strengthDays ?? []), program.today]) }
+        : { ...item, doneOn: program.today },
     );
     visibleState = { status: "ready", program: {
       ...program,

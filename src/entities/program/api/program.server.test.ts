@@ -133,6 +133,29 @@ describe("Наполнение программы", () => {
     ]);
   });
 
+  it("медитация – три разных дня, отмена только за сегодня и сброс в понедельник", async () => {
+    const meditation = emptyStrengthWeek();
+    meditation.qualities.t1 = "Согласованность";
+    meditation.excerpt = { title: "Начало", body: "Текст" };
+    await saveStrengthPlan(manager, { instructions: "Задание", weeks: [meditation], revision: null });
+    await visitThrough(anna, 10);
+    const read = async (n: number) => (await getMyProgram(anna, day(n))).weekly[0];
+    const { id } = await read(11);
+    const mark = (n: number, done = true) => setPracticeDone(anna, id, done, day(n));
+    await mark(11);
+    await mark(11);
+    expect((await read(11)).strengthDays).toHaveLength(1);
+    expect((await read(12)).doneOn).toBeNull();
+    await mark(12);
+    await mark(12, false);
+    expect((await read(12)).strengthDays).toEqual(["2027-01-04"]);
+    await mark(12);
+    expect((await read(13)).doneOn).toBeNull();
+    await mark(13);
+    expect((await read(14)).doneOn).toBe("2027-01-06");
+    expect(await read(18)).toMatchObject({ doneOn: null, strengthDays: [] });
+  });
+
   it("качество и общий отрывок меняются вместе через семь посещений", async () => {
     const first = emptyStrengthWeek();
     first.qualities = { t1: "Согласованность", t2: "Тактичность" };

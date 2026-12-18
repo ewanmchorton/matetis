@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
+import { localHour } from "@/entities/daily-phrase";
 import { demoProgram } from "@/entities/program";
 
 import { useMyProgram } from "../api/program-api";
@@ -79,16 +80,16 @@ it.each([[4, "4 недели"], [6, "6 недель"], [null, "На всю ст�
   },
 );
 
-it("всегда показывает «В течение недели» под медитацией на качество персональной силы", () => {
+it.each([
+  [0, "3 раза в неделю"],
+  [1, "Вернитесь ещё дважды"],
+  [2, "Вернитесь ещё раз"],
+  [3, "Возвращайтесь по отклику"],
+] as const)("подпись медитации после %i дней", (count, label) => {
   const program = demoProgram();
-  const label = "В течение недели";
+  program.weekly[0].strengthDays = program.week.slice(0, count).map(row => row.day);
   vi.mocked(useMyProgram).mockReturnValue(modelFor(program));
-  const render = () => renderToStaticMarkup(createElement(ProgramPage)).replace(/\u00a0/g, " ");
-  expect(render()).toContain(label);
-  program.weekly[0].doneOn = program.today;
-  expect(render()).toContain(label);
-  program.weekly[0].doneOn = null;
-  expect(render()).toContain(label);
+  expect(renderToStaticMarkup(createElement(ProgramPage))).toContain(label);
 });
 
 it("скрывает число недель медитации на качество персональной силы", () => {
@@ -98,4 +99,33 @@ it("скрывает число недель медитации на качес�
   const page = renderToStaticMarkup(createElement(ProgramPage)).replace(/\u00a0/g, " ");
   expect(page).toContain("Медитация на качество персональной силы");
   expect(page).not.toContain("4 недели");
+});
+
+it.each([
+  ["UTC", "Доброе утро"],
+  ["Europe/Minsk", "Добрый день"],
+  ["Asia/Tokyo", "Добрый вечер"],
+  ["Pacific/Auckland", "Доброй ночи"],
+])("первое приветствие совпадает на сервере и телефоне для %s", (zone, greeting) => {
+  const now = new Date("2026-12-18T11:54:00Z");
+  const program = demoProgram(now);
+  program.timeZone = zone;
+  program.person.name = "Ваня";
+  vi.mocked(useMyProgram).mockReturnValue(modelFor(program));
+  const initialHour = localHour(now, program.timeZone);
+  const render = () => renderToStaticMarkup(createElement(ProgramPage, { initialProgram: program, initialHour }))
+    .replace(/\u00a0/g, " ").match(/<h1[^>]*>(.*?)<\/h1>/)?.[1];
+  const clock = vi.spyOn(Date.prototype, "getHours");
+  try {
+    clock.mockReturnValue(now.getUTCHours());
+    const server = render();
+    expect(server).toContain(greeting + ", Ваня");
+    clock.mockReturnValue(initialHour);
+    expect(render()).toBe(server);
+    // Даже если за время загрузки пересекли границу смены приветствия.
+    clock.mockReturnValue(12);
+    expect(render()).toBe(server);
+  } finally {
+    clock.mockRestore();
+  }
 });
